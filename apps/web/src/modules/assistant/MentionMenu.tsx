@@ -1,6 +1,6 @@
 import type { AssistantMention } from '@erxes/core-contract';
 import { useTranslation } from 'react-i18next';
-import { MentionSuggestions } from '~/modules/activity/NoteComposer';
+import { MentionSuggestions } from '~/modules/activity/MentionSuggestions';
 import { RecordIcon } from './RecordChip';
 import type { useComposerMentions } from './useComposerMentions';
 

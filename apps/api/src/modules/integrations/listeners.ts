@@ -10,7 +10,7 @@ import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { inOrder } from '~/lib/sequence';
 import { HOOK_CHANNEL, triggerOf } from './apps';
-import { listable, usable } from './scopes';
+import { listable } from './connectable';
 import { enqueueSync } from './subscriptionSync';
 
 const CONNECTION_OFF = 'The connection is off';
@@ -41,7 +41,7 @@ export const appSubscriptionsOf = async (client: Db, key: string) => {
         integrationConnections,
         eq(integrationConnections.id, integrationSubscriptions.connectionId),
       )
-      .where(and(eq(integrationConnections.key, app.key), usable(app)))
+      .where(eq(integrationConnections.key, app.key))
       .orderBy(asc(integrationConnections.createdAt), asc(integrationSubscriptions.createdAt))
       .limit(limit),
   );

@@ -33,7 +33,7 @@ import type { CustomProvider } from '~/envFields';
 import { lockedProvider, redactIdentity } from './locked';
 import { findModelsDevModel, listModelsDevModels } from './modelsDev';
 
-/** On SaaS the platform signs each workspace's Erxes AI key, so nobody connects one. */
+/** On SaaS the platform signs each workspace's erxes AI key, so nobody connects one. */
 export const platformManaged = (provider: string) => config.saas.enabled && provider === 'erxes';
 
 export const customProviderOf = (provider: string): CustomProvider | undefined =>
@@ -141,13 +141,19 @@ const CUSTOM_FAMILIES = {
 
 export const customFamilyOf = (custom: CustomProvider) => CUSTOM_FAMILIES[custom.api];
 
-const familyModel = (custom: CustomProvider, id: string) =>
-  BASES[customFamilyOf(custom)]()
-    .known.filter((model) => hasApi(model, custom.api))
-    .find((model) => model.id === id);
+export const knownModelOf = (provider: AssistantProvider, id: string) => {
+  const custom = customProviderOf(provider);
+  const family = custom ? customFamilyOf(custom) : builtinOf(provider);
+
+  return family
+    ? BASES[family]().known.find(
+        (model) => model.id === id.trim() && (!custom || hasApi(model, custom.api)),
+      )
+    : undefined;
+};
 
 const customTraits = (custom: CustomProvider, id: string) => {
-  const known = familyModel(custom, id);
+  const known = knownModelOf(custom.id, id);
   const described = findModelsDevModel(customFamilyOf(custom), id);
   const images = (known?.input ?? described?.modalities?.input ?? []).includes('image');
   const input: Model<Api>['input'] = images ? ['text', 'image'] : ['text'];

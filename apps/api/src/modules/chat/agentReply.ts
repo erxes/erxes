@@ -20,6 +20,7 @@ import { visibleChannel } from './channelRows';
 import { openDirect } from './channels.service';
 import { answeringAgents } from './settings.service';
 import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
+import { safeUiBody } from '~/modules/assistant/ui';
 import { defineJob } from '~/modules/jobs/jobs';
 import { afterSend } from './messageEffects';
 import { insertMessage } from './messageWrites';
@@ -123,7 +124,7 @@ const task = (asked: Asked, lines: string) => {
       ? `the team chat channel #${asked.channel.name}${asked.channel.topic ? ` (topic: ${asked.channel.topic})` : ''}`
       : 'a direct conversation in the team chat';
 
-  return `You are ${asked.agentName ?? 'an AI employee'}, a teammate in ${place}. A teammate wrote to you; your answer is posted as your chat message. Answer in Markdown, short and conversational as in a chat: no interface blocks, forms or questions to fill in. Look records up first when the message is about them. When they ask for a report, a table or a document, deliver it with createArtifact: every file you make that way is attached to your message for everyone in the conversation, so say in one sentence what it holds and never paste its content or blocks into the answer.\n\nRecent conversation:\n${lines}\n\nThe message to answer:\n${asked.body}${pickedParts(asked.sections)}`;
+  return `You are ${asked.agentName ?? 'an AI employee'}, a teammate in ${place}. A teammate wrote to you; your answer is posted as your chat message. Reply in 1–10 simple words by default, and never exceed 100 visible words total (prose + visible words inside A2UI components; A2UI component markup itself does not count). Put structured data, metrics, tables, charts, videos, choices or Suggestions in compact <a2ui> components with crisp labels and zero filler text or button instructions (load a2ui-design for rich layouts). Only when the teammate genuinely needs a detailed report or document requiring over 100 words, deliver it via createArtifact (attached to your message) and still keep the chat reply itself to 1–10 simple words (max 100). When they ask for a video, load create-video, call renderVideo, and embed viewPath with Video(...) in <a2ui>. Look records up first when the message is about them.\n\nRecent conversation:\n${lines}\n\nThe message to answer:\n${asked.body}${pickedParts(asked.sections)}`;
 };
 
 type Answer = { body: string; artifacts: ChatArtifact[] };
@@ -148,7 +149,7 @@ const answerOf = (orgId: string, payload: Payload, asked: Asked, lines: string):
     },
   }).then(
     (done) => ({
-      body: done.answer,
+      body: safeUiBody(done.answer),
       // The newest files win when the run made more than a message holds.
       artifacts: done.artifacts.slice(-CHAT_ARTIFACTS_MAX),
     }),
@@ -218,6 +219,7 @@ export const postDirectFromAgent = async (
   agentId: string,
   body: string,
   automation?: { id: string; name: string },
+  artifacts?: ChatArtifact[],
 ) => {
   const employee = await chatWriter(orgId, agentId);
 
@@ -227,7 +229,7 @@ export const postDirectFromAgent = async (
 
   const message = await enterScope(employee, orgId, () =>
     withOrg(orgId, (tx) =>
-      insertMessage(tx, { channelId: channel.id, body: body || '…', automation }),
+      insertMessage(tx, { channelId: channel.id, body: body || '…', automation, artifacts }),
     ),
   );
 

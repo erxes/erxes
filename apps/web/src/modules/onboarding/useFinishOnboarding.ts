@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { LANDING } from '~/lib/landing';
 import { paths } from '~/lib/paths';
+import { detectedTimeZone } from '~/lib/timeZones';
 import { type WelcomeLead, welcomeChatAction } from '~/modules/assistant/assistantState';
 import { hasAiProvider } from '~/modules/assistant/providers';
 import { useCan } from '~/modules/auth/session';
@@ -55,7 +56,11 @@ export const useFinishOnboarding = () => {
 
   return useMutation({
     mutationKey: FINISH_ONBOARDING_KEY,
-    mutationFn: (_: Finish) => orpc.auth.onboarded.call(),
+    mutationFn: (_: Finish) => {
+      const timezone = detectedTimeZone();
+
+      return orpc.auth.onboarded.call(timezone ? { timezone } : undefined);
+    },
     onSuccess: (session, { via }) => {
       const landing = goal?.path ?? paths.home;
 

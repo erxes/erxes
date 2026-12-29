@@ -1,4 +1,4 @@
-import type { ChatMessage, User } from '@erxes/core-contract';
+import type { ChatChannel, ChatMessage, User } from '@erxes/core-contract';
 import { IconPinFilled } from '@tabler/icons-react';
 import { Badge, cn, useFormat } from 'erxes-ui';
 import { Suspense, useState } from 'react';
@@ -112,6 +112,40 @@ const Gutter = ({ message, grouped }: { message: ChatMessage; grouped: boolean }
   );
 };
 
+const EditableBody = ({
+  message,
+  members,
+  channelKind,
+  live,
+  inThread,
+  editing,
+  onDone,
+}: {
+  message: ChatMessage;
+  members: Map<string, User>;
+  channelKind?: ChatChannel['kind'];
+  live: boolean;
+  inThread: boolean;
+  editing: boolean;
+  onDone: () => void;
+}) => {
+  const body = (
+    <MessageBody
+      message={message}
+      members={members}
+      channelKind={channelKind}
+      live={live}
+      inThread={inThread}
+    />
+  );
+
+  return (
+    <Suspense fallback={body}>
+      {editing ? <EditBox message={message} onDone={onDone} /> : body}
+    </Suspense>
+  );
+};
+
 /**
  * One message: the writer's picture and name (left out when it follows their previous one),
  * the text and files, reactions, its thread's summary and the hover toolbar.
@@ -121,6 +155,8 @@ export const MessageItem = ({
   grouped,
   members,
   canManage,
+  channelKind,
+  live = false,
   inThread = false,
   highlighted = false,
   readBy = null,
@@ -130,6 +166,8 @@ export const MessageItem = ({
   grouped: boolean;
   members: Map<string, User>;
   canManage: boolean;
+  channelKind?: ChatChannel['kind'];
+  live?: boolean;
   inThread?: boolean;
   highlighted?: boolean;
   /** Who has read it, for the member's own in a direct chat or a group. */
@@ -161,13 +199,15 @@ export const MessageItem = ({
           </span>
         )}
         {message.replyTo && <Quote quote={message.replyTo} channelId={message.channelId} />}
-        <Suspense fallback={<MessageBody message={message} members={members} />}>
-          {editing ? (
-            <EditBox message={message} onDone={() => setEditing(false)} />
-          ) : (
-            <MessageBody message={message} members={members} />
-          )}
-        </Suspense>
+        <EditableBody
+          message={message}
+          members={members}
+          channelKind={channelKind}
+          live={live}
+          inThread={inThread}
+          editing={editing}
+          onDone={() => setEditing(false)}
+        />
         {message.editedAt && !message.deletedAt && !editing && (
           <span className="text-2xs text-muted-foreground">{t('edited', '(edited)')}</span>
         )}

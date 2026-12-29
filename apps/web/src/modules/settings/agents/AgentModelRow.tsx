@@ -11,9 +11,9 @@ import type { SaveAgent } from './useSaveAgent';
 
 type AgentModels = ReturnType<typeof useAgentModels>;
 
-/** Why a provider the member connected offers no model here, and where to fix it. */
+/** Why a connected provider offers no model here, and where to fix it. */
 const ProviderNotes = ({
-  models: { catalog, failed, personal, providersError },
+  models: { catalog, failed, providersError },
   manages,
 }: {
   models: AgentModels;
@@ -23,7 +23,7 @@ const ProviderNotes = ({
   const erxesAiOnly = useErxesAiOnly();
   const error = catalog.error ?? providersError;
 
-  if (!error && !failed.length && !personal.length) return null;
+  if (!error && !failed.length) return null;
 
   return (
     <div className="space-y-1.5 rounded-lg bg-muted px-3 py-2.5 text-xs">
@@ -37,15 +37,6 @@ const ProviderNotes = ({
           {label}: {reason}
         </p>
       ))}
-      {personal.length > 0 && (
-        <p>
-          {t(
-            'model-personal',
-            "Connected only for you: {{providers}}. AI employees run on the organization's providers.",
-            { providers: personal.map(({ label }) => label).join(', ') },
-          )}
-        </p>
-      )}
       {manages && !erxesAiOnly && (
         <DetourLink
           to={paths.settings.aiIntegrations}

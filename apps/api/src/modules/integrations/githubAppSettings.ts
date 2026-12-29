@@ -16,10 +16,9 @@ import { fail } from '~/http/errors';
 import { createPrivateKey } from '~/lib/crypto';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { saveSecret } from '~/modules/secrets/vault';
+import { connectable } from './connectable';
 import { appProfile, ownApp } from './githubApp';
 import { providerLink } from './oauth';
-import { keyedOf } from './registry';
-import { ownerFor } from './scopes';
 
 const CALLBACK = '/core/v1/integrations/github/app/callback';
 
@@ -58,7 +57,7 @@ const forOwnApp = () => {
   if (config.integrations.githubApp)
     throw fail('NOT_ALLOWED', "This server's GitHub App is set in its .env");
 
-  ownerFor(keyedOf('github'), 'org');
+  connectable('github');
 };
 
 const checkedKey = (privateKey: string) => {

@@ -1,5 +1,4 @@
 import { IconArrowRight, IconPencil } from '@tabler/icons-react';
-import { Button, Input } from 'erxes-ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -41,13 +40,15 @@ const OtherField = ({
 
   return (
     <div className="flex items-center gap-2">
-      <Input
+      <input
         ref={input}
+        type="text"
         value={text}
         disabled={disabled}
         maxLength={200}
         placeholder={placeholder}
         aria-label={placeholder}
+        className="a2-input flex-1"
         onChange={(event) => onText(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || !oneTap) return;
@@ -57,14 +58,15 @@ const OtherField = ({
         }}
       />
       {oneTap && (
-        <Button
-          size="icon"
+        <button
+          type="button"
           aria-label={t('ui.other-send', 'Send')}
           disabled={disabled || !text.trim()}
+          className="a2-btn a2-btn-primary size-9 shrink-0 p-0!"
           onClick={onSend}
         >
-          <IconArrowRight />
-        </Button>
+          <IconArrowRight aria-hidden className="size-4" />
+        </button>
       )}
     </div>
   );

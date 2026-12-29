@@ -12,10 +12,8 @@ const STRANGERS_INSTALLATION = 9900;
 
 const APP_TOKEN = 'ghs_installation_acme';
 
-const MEMBER_TOKEN = 'ghp_member_own';
-
-/** The organisation's GitHub through the server's GitHub App; a member's own through a PAT. */
-describe('Personal and organisation-wide GitHub connections', { timeout: 300_000 }, () => {
+/** Every integration connection belongs to the organisation: GitHub connects through the GitHub App. */
+describe('Organisation-wide GitHub App connections', { timeout: 300_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
@@ -34,8 +32,6 @@ describe('Personal and organisation-wide GitHub connections', { timeout: 300_000
       `GET ${GITHUB}/installation/repositories`,
       { repositories: [{ name: 'shop', owner: { login: 'acme' } }] },
     ],
-    [`GET ${GITHUB}/user/repos`, [{ name: 'notes', owner: { login: 'dana' } }]],
-    [`GET ${GITHUB}/user`, { login: 'dana' }],
   ]);
 
   const authUsed = (path: string) =>
@@ -55,7 +51,6 @@ describe('Personal and organisation-wide GitHub connections', { timeout: 300_000
   };
 
   let orgId = '';
-  let personalId = '';
 
   beforeAll(async () => {
     const realFetch = globalThis.fetch;
@@ -71,15 +66,6 @@ describe('Personal and organisation-wide GitHub connections', { timeout: 300_000
     orgId = (
       await t.owner().githubApp.connect({ ticket: await signedIn(), installationId: INSTALLATION })
     ).id;
-
-    personalId = (
-      await t.member().integrations.connect({
-        key: 'github',
-        name: 'acme',
-        scope: 'personal',
-        keys: { accessToken: MEMBER_TOKEN },
-      })
-    ).id;
   });
 
   afterAll(() => {
@@ -89,8 +75,8 @@ describe('Personal and organisation-wide GitHub connections', { timeout: 300_000
   it('connects the organisation to an installation the owner manages, named after its account', async () => {
     const owners = await t.owner().integrations.connections({ key: 'github' });
 
-    expect(owners.data.map(({ id, name, ownerId }) => ({ id, name, ownerId }))).toEqual([
-      { id: orgId, name: 'acme', ownerId: null },
+    expect(owners.data.map(({ id, name }) => ({ id, name }))).toEqual([
+      { id: orgId, name: 'acme' },
     ]);
   });
 
@@ -120,7 +106,7 @@ describe('Personal and organisation-wide GitHub connections', { timeout: 300_000
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 
-  it('refuses a personal access token for the organisation’s GitHub', async () => {
+  it('refuses a personal access token for GitHub', async () => {
     await expect(
       t.owner().integrations.connect({
         key: 'github',
@@ -130,35 +116,29 @@ describe('Personal and organisation-wide GitHub connections', { timeout: 300_000
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 
-  it('runs the owner’s calls on the App’s token and the member’s on their own', async () => {
+  it('runs the owner’s calls on the App’s token', async () => {
     const orgRepos = await t.owner().integrations.records({ key: 'github', recordType: 'owner' });
-    const ownRepos = await t.member().integrations.records({ key: 'github', recordType: 'owner' });
 
     expect(orgRepos.data).toEqual([{ value: 'acme', label: 'acme' }]);
-    expect(ownRepos.data).toEqual([{ value: 'dana', label: 'dana' }]);
     expect(authUsed('/installation/repositories')).toEqual([`Bearer ${APP_TOKEN}`]);
-    expect(authUsed('/user/repos')).toEqual([`Bearer ${MEMBER_TOKEN}`]);
   });
 
-  it('keeps a personal connection to the member who added it, out of the owner’s reach', async () => {
-    const mine = await t.member().integrations.connections({ key: 'github' });
-
-    expect(mine.data.map(({ id, ownerId }) => ({ id, ownerId }))).toEqual([
-      { id: personalId, ownerId: t.ids.member },
-    ]);
+  it('refuses a member whose role does not manage integrations', async () => {
+    await expect(t.member().integrations.connections({ key: 'github' })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
     await expect(
-      t.owner().integrations.remove({ key: 'github', id: personalId }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
-  });
-
-  it('refuses a personal connection of an integration that serves the whole organisation only', async () => {
+      t.member().integrations.records({ key: 'github', recordType: 'owner' }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
     await expect(
-      t.owner().integrations.connect({
+      t.member().integrations.connect({
         key: 'stripe',
         name: 'Mine',
-        scope: 'personal',
         keys: { secretKey: 'sk_test_mine' },
       }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(
+      t.member().integrations.remove({ key: 'github', id: orgId }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 });

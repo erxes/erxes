@@ -4,7 +4,7 @@ import { config } from '~/config';
 import { chat, userMessage } from './assistantChat';
 import { askThroughAutomation } from './automationAsk';
 import { useTestDatabase } from './db';
-import { connectProvider, fakeModel, lastToolResult, type Script } from './fakeModel';
+import { connectProvider, fakeModel, lastToolResult, type Script, systemOf } from './fakeModel';
 import { type CoreClient, useTwoOrgs } from './support';
 import { giveEmployeeRole, teamAgent } from './teamAgent';
 
@@ -267,5 +267,35 @@ describe('an agent in the team', { timeout: 120_000 }, () => {
           .map((request) => request.model),
       ),
     ).toEqual(new Set(['kimi-k3.1-pro']));
+  });
+
+  it('can be hired with just a name and learns what to do in chat', async () => {
+    model.script(() => ({ text: 'Got it, I will remember that.' }));
+
+    const agent = await t.owner().agents.create({
+      name: 'Maya',
+      inTeam: true,
+    });
+
+    expect(agent.instructions).toBe('');
+    expect(agent.userId).toBeTruthy();
+
+    const before = model.chats().length;
+
+    await chat(t.owner(), {
+      actsAs: agent.userId ?? '',
+      message: userMessage('Always reply with bullet points.'),
+      model: 'kimi-k3',
+    });
+
+    const request = model.chats().slice(before)[0];
+
+    if (!request) throw new Error('Expected a chat request');
+
+    const sent = systemOf(request);
+
+    expect(sent).toContain('You are Maya');
+    expect(sent).toContain('use remember');
+    expect(sent).not.toContain('Your own instructions:');
   });
 });

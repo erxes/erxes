@@ -40,7 +40,7 @@ const Part = ({ part, typing, state }: { part: UiPart; typing: boolean; state: R
   if (part.type === 'surface') {
     return (
       <ErrorBoundary fallback={<Undrawn />}>
-        <section className="flex min-w-0 flex-col text-sm">
+        <section className="a2ui-root flex min-w-0 flex-col text-sm">
           <A2uiSurface surface={part.surface} />
         </section>
       </ErrorBoundary>

@@ -1,8 +1,15 @@
 import { TZDate } from '@date-fns/tz';
-import { timeZones } from '@erxes/core-contract';
+import { isTimeZone, timeZones } from '@erxes/core-contract';
 import { format } from 'date-fns';
-import { zoneOffset } from 'erxes-ui';
+import { localTimeZone, zoneOffset } from 'erxes-ui';
 import type { RegionOption } from './region';
+
+/** The browser's IANA time zone when valid, to default an organisation's clock from its origin. */
+export const detectedTimeZone = (): string | undefined => {
+  const zone = localTimeZone();
+
+  return zone && isTimeZone(zone) ? zone : undefined;
+};
 
 /** "UTC+8" for a zone, "UTC+0" for one on UTC. */
 const offsetOf = (zone: string) => {

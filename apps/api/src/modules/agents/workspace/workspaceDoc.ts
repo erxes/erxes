@@ -57,6 +57,10 @@ const CONTENT_TYPES: Record<string, string> = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.gif': 'image/gif',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
 };
 
 const hasControlChar = (value: string) => {
@@ -114,6 +118,8 @@ export const inferContentType = (path: string) => {
 };
 
 export const workspaceFileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+
+export const workspaceViewPath = (fileId: string) => `/core/v1/files/${fileId}/download`;
 
 export const workspaceDownloadPath = (fileId: string) =>
   `/core/v1/files/${fileId}/download?download=1`;

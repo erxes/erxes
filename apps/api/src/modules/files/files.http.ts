@@ -2,7 +2,7 @@ import { files, requestOrgId, withOrg, withSystem } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { link, rm } from 'node:fs/promises';
+import { link, rm, stat } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { Router } from 'express';
 import { config } from '~/config';
@@ -79,33 +79,101 @@ signedFilesRouter.put('/:token', async (req, res) => {
   res.status(204).end();
 });
 
-signedFilesRouter.get('/:token', (req, res, next) => {
+const parseRange = (header: string, size: number): [number, number] | 'invalid' | null => {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+
+  if (!match) return 'invalid';
+
+  const [, rawStart = '', rawEnd = ''] = match;
+
+  if (!rawStart && !rawEnd) return 'invalid';
+
+  if (!rawStart) {
+    const suffix = Number(rawEnd);
+
+    if (!Number.isInteger(suffix) || suffix <= 0) return 'invalid';
+
+    return [Math.max(0, size - suffix), size - 1];
+  }
+
+  const start = Number(rawStart);
+  const end = rawEnd ? Math.min(Number(rawEnd), size - 1) : size - 1;
+
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start > end || start >= size) {
+    return 'invalid';
+  }
+
+  return [start, end];
+};
+
+signedFilesRouter.get('/:token', async (req, res, next) => {
   const grant = readGrant(req.params.token);
 
   if (config.files.driver !== 'local' || !grant || grant.op !== 'get') {
     throw fail('INVALID_SIGNATURE', 'This link is not valid or has expired');
   }
 
-  const stream = createReadStream(localPath(grant.key));
+  const target = localPath(grant.key);
+  const info = await stat(target).catch(() => null);
+
+  if (!info?.isFile()) {
+    next(notFound('File'));
+
+    return;
+  }
+
+  res.setHeader('Content-Type', grant.contentType ?? 'application/octet-stream');
+  res.setHeader(
+    'Content-Disposition',
+    contentDisposition(grant.name ?? 'file', Boolean(grant.inline)),
+  );
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  // Even a file shown inline can't run scripts or reach erxes.
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+  );
+  res.setHeader('Cache-Control', `private, max-age=${config.files.linkTtlSeconds}`);
+
+  const rangeHeader = req.get('range');
+
+  if (rangeHeader && info.size > 0) {
+    const range = parseRange(rangeHeader, info.size);
+
+    if (range === 'invalid') {
+      res.setHeader('Content-Range', `bytes */${info.size}`);
+      res.status(416).end();
+
+      return;
+    }
+
+    if (range) {
+      const [start, end] = range;
+
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${info.size}`);
+      res.setHeader('Content-Length', String(end - start + 1));
+
+      const stream = createReadStream(target, { start, end });
+
+      stream.on('error', () => {
+        if (!res.headersSent) next(notFound('File'));
+      });
+      stream.pipe(res);
+
+      return;
+    }
+  }
+
+  res.setHeader('Content-Length', String(info.size));
+
+  const stream = createReadStream(target);
 
   stream.on('error', () => {
     if (!res.headersSent) next(notFound('File'));
   });
-  stream.on('open', () => {
-    res.setHeader('Content-Type', grant.contentType ?? 'application/octet-stream');
-    res.setHeader(
-      'Content-Disposition',
-      contentDisposition(grant.name ?? 'file', Boolean(grant.inline)),
-    );
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    // Even a file shown inline can't run scripts or reach erxes.
-    res.setHeader(
-      'Content-Security-Policy',
-      "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
-    );
-    res.setHeader('Cache-Control', `private, max-age=${config.files.linkTtlSeconds}`);
-    stream.pipe(res);
-  });
+  stream.pipe(res);
 });
 
 /**

@@ -39,10 +39,10 @@ const DashboardTileEditOverlay = ({
       {/* The whole tile drags while editing, so its content can't be clicked */}
       <div
         onPointerDown={(event) => handlers.onMoveStart(event, item)}
-        className="absolute inset-0 z-10 cursor-move touch-none rounded-xl bg-background/40 ring-2 ring-primary/40"
+        className="absolute inset-0 z-10 cursor-move touch-none rounded-2xl bg-background/45 ring-2 ring-primary/45 backdrop-blur-xs"
       >
         {/* Covers the tile's own header, whose actions can't be used now */}
-        <div className="absolute inset-x-0 top-0 flex h-11 items-center gap-2 rounded-t-xl border-b bg-card px-2">
+        <div className="absolute inset-x-0 top-0 flex h-13 items-center gap-2 rounded-t-2xl border-b border-foreground/10 bg-card/95 px-3">
           <IconGripVertical className="size-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">
             {getText(widget).label}

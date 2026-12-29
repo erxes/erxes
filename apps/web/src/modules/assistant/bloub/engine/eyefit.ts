@@ -48,6 +48,7 @@ const footprints = (face: Face, sil: Silhouette, radii: number[]): Footprint[] =
     const hw = Math.max(cfg.w * R, 0.01) / 2;
     const hh = Math.max(cfg.h * R, 0.01) / 2;
     const r = Math.min(hw, hh);
+    const arch = (Math.abs(cfg.bend) * R) / 2;
     const tall = hh > hw;
     const half = tall ? hh - r : hw - r;
     const fit = radiusAtAngle(radii, Math.atan2(e.y, e.x) - sil.rot);
@@ -58,7 +59,7 @@ const footprints = (face: Face, sil: Silhouette, radii: number[]): Footprint[] =
         y: e.y * fit,
         ax: (tall ? cx : ax) * half,
         ay: (tall ? cy : ay) * half,
-        r,
+        r: r + arch,
         m: [ax, ay, cx, cy],
       },
     ];

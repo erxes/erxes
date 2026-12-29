@@ -62,7 +62,7 @@ const KeyedPage = ({ slug }: { slug: string | undefined }) => {
     return <PluginIntegration integration={integration} plugin={integration.plugin} />;
   }
 
-  // On SaaS the platform holds Erxes AI's key: there is nothing to connect.
+  // On SaaS the platform holds erxes AI's key: there is nothing to connect.
   if (integration.key === 'erxes' && !integration.keyed) {
     return <ErxesAiIntegration integration={integration} />;
   }

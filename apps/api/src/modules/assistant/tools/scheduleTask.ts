@@ -7,7 +7,7 @@ import { hires, WorkerInput, workerOf } from './hireEmployee';
 import { startedByWorkflow } from './workflowRun';
 
 const SCHEDULES =
-  'A schedule repeats: every "minute" takes an interval of 5 to 59 and every "hour" one of 1 to 23; every "day", "week" and "month" take no interval. Days of the week go in weekdays with every "week", 1 = Monday … 7 = Sunday. Times are on the organisation’s clock. There is no one-time schedule. The result has the next run in UTC and the time zone to tell it in.';
+  'A schedule repeats: every "minute" takes an interval of 5 to 59 and every "hour" one of 1 to 23; every "day", "week" and "month" take no interval. Days of the week go in weekdays with every "week", 1 = Monday … 7 = Sunday. Times are on the organisation’s clock. There is no one-time schedule. The result has nextRunLocal already formatted in timeZone — always report times in that time zone, never UTC.';
 
 /** The assistant gives an AI employee, hired for it when nobody fits, work that repeats. */
 export const scheduleTask = (team: TeamScope) =>

@@ -19,6 +19,8 @@ export const fieldTextVariants = {
   otp: 'font-mono tracking-widest text-center',
   // The name of the record the form edits.
   title: 'text-base font-medium',
+  // A message: larger where its `@container` has the room, and on a phone, which zooms into less.
+  prose: 'text-sm leading-6 max-sm:text-lg @md:text-lg',
 };
 
 export const inputVariants = cva(

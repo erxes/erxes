@@ -52,18 +52,20 @@ export const shownBlocks = (entries: readonly EntryRecord[]) => {
 };
 
 const UI_CHECK = '[UI check]';
+const WORD_LIMIT = '[Word limit]';
 const UI_BLOCK = /<a2ui>[\s\S]*?(?:(?<!`)<\/a2ui>|$)/g;
 
 type UserContent = Extract<NonNullable<EntryRecord['model']>[number], { role: 'user' }>['content'];
 
-const startsWithCheck = (content: UserContent) =>
+const startsWithMarker = (content: UserContent, marker: string) =>
   typeof content === 'string'
-    ? content.startsWith(UI_CHECK)
-    : content.some((part) => part.type === 'text' && part.text.startsWith(UI_CHECK));
+    ? content.startsWith(marker)
+    : content.some((part) => part.type === 'text' && part.text.startsWith(marker));
 
-const isUiCheck = (entry: EntryRecord) =>
-  entry.model?.some((message) => message.role === 'user' && startsWithCheck(message.content)) ??
-  false;
+const hasMarker = (entry: EntryRecord, marker: string) =>
+  entry.model?.some(
+    (message) => message.role === 'user' && startsWithMarker(message.content, marker),
+  ) ?? false;
 
 /**
  * When a reply's interface failed and core asked for the corrected block alone (`[UI check]`),
@@ -76,11 +78,13 @@ export const replyWithUiFix = (entries: readonly EntryRecord[], answer: EntryId)
   if (index < 0 || !text.includes('<a2ui>')) return text;
 
   const before = entries.slice(0, index);
-  const checked = before.findLastIndex(isUiCheck);
+  const shortened = before.findLastIndex((entry) => hasMarker(entry, WORD_LIMIT));
+  const scope = shortened < 0 ? before : before.slice(shortened + 1);
+  const checked = scope.findLastIndex((entry) => hasMarker(entry, UI_CHECK));
 
   if (checked < 0) return text;
 
-  const prior = before
+  const prior = scope
     .slice(0, checked)
     .findLast((entry) => entry.model?.some((message) => message.role === 'assistant'));
 
@@ -89,5 +93,9 @@ export const replyWithUiFix = (entries: readonly EntryRecord[], answer: EntryId)
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
-  return prose ? `${prose}\n\n${text}` : text;
+  if (!prose) return text;
+
+  const repaired = text.match(UI_BLOCK)?.join('\n\n').trim();
+
+  return repaired ? `${prose}\n\n${repaired}` : prose;
 };

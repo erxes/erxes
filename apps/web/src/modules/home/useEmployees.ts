@@ -8,6 +8,16 @@ import { useAgents } from '~/modules/settings/agents/useTeamAgent';
 import { useAiMembers } from './hooks';
 import { HOME_NS } from './i18n';
 
+/** First clean plain-text line of an agent's instructions so teammates can scan its role quickly. */
+const briefOf = (instructions: string | null | undefined) => {
+  const cleaned = instructions
+    ?.replace(/^#+\s*/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return cleaned || null;
+};
+
 /** The AI employees of the team as this member may read them: with their pages, or by name only. */
 const useRoster = () => {
   const can = useCan();
@@ -21,7 +31,9 @@ const useRoster = () => {
         ? [
             {
               id: agent.userId,
+              agentId: agent.id,
               name: agent.name,
+              brief: briefOf(agent.instructions),
               look: agentAppearance(agent),
               to: paths.aiTeam.of(agent.id),
             },
@@ -34,7 +46,9 @@ const useRoster = () => {
 
   const employees = (members.data ?? []).map((member) => ({
     id: member.id,
+    agentId: null,
     name: memberName(member),
+    brief: null,
     look: agentAppearance(),
     to: paths.settings.teamMembers,
   }));
@@ -63,7 +77,7 @@ const TONES = { needs: 'text-warning-text', working: 'text-primary-text' } as co
 export const useStateCaption = () => {
   const { t } = useTranslation(HOME_NS);
 
-  return ({ dot, routines }: EmployeeState) => {
+  return ({ dot, routines }: Pick<EmployeeState, 'dot' | 'routines'>) => {
     if (dot === 'needs' || dot === 'working') return { text: t(`rail.${dot}`), tone: TONES[dot] };
 
     return {

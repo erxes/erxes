@@ -192,6 +192,7 @@ export const MessageList = ({
         {messages.map((message, index) => {
           const previous = messages[index - 1];
           const newDay = isNewDay(previous, message);
+          const canReply = Boolean(channel.membership && !channel.archivedAt && channel.canPost);
 
           return (
             <Fragment key={message.id}>
@@ -202,6 +203,8 @@ export const MessageList = ({
                 grouped={!newDay && message.id !== firstUnread && followsOn(previous, message)}
                 members={members}
                 canManage={channel.canManage}
+                channelKind={channel.kind}
+                live={canReply && index === messages.length - 1}
                 highlighted={message.id === highlightId || message.id === target}
                 readBy={readBy(message)}
                 onOpenThread={onOpenThread}

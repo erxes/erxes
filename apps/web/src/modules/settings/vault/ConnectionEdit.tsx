@@ -15,6 +15,7 @@ import {
   useConnectionsChanged,
 } from '../integrations/ConnectionFields';
 import { ConnectionNameInput, useConnectionName } from './ConnectionName';
+import { connectsThroughApp } from './GithubAppPicker';
 
 export const useConnectionChanges = (onRemoved?: () => void) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.connection' });
@@ -129,7 +130,7 @@ export const ConnectionEdit = ({
         taken={taken}
         onChange={setName}
       />
-      {integration.fields.length > 0 && (
+      {integration.fields.length > 0 && !connectsThroughApp(integration.key) && (
         <div className="space-y-3 rounded-lg border p-3">
           <ConnectionFieldInputs
             integration={integration}

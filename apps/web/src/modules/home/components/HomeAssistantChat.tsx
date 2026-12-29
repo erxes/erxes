@@ -1,5 +1,5 @@
 import { IconArrowsMaximize, IconPlus } from '@tabler/icons-react';
-import { Button, IconTip, Spinner, storedFamily } from 'erxes-ui';
+import { IconTip, Spinner, storedFamily } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,9 @@ import { useSession } from '~/modules/auth/session';
 
 const TileChat = lazyNamed(() => import('~/modules/assistant/TileChat'), 'TileChat');
 
+const ICON_ACTION =
+  'inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-transparent text-muted-foreground transition-colors outline-none hover:border-foreground/10 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:shadow-focus';
+
 /** The chat Today shows, kept per member so it is still there when they come back. */
 const homeChatState = storedFamily({
   key: 'erxes:home:chat',
@@ -20,7 +23,7 @@ const homeChatState = storedFamily({
   initial: { key: 'first', threadId: null },
 });
 
-/** The member's own assistant on Today: they ask, read and answer without leaving the page. */
+/** The member's own assistant studio on Today: guided playbooks, live context and inline chat. */
 export const HomeAssistantChat = () => {
   const { t } = useTranslation('assistant');
   const { user } = useSession();
@@ -34,38 +37,41 @@ export const HomeAssistantChat = () => {
   return (
     <section
       aria-label={t('title', 'Assistant')}
-      className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-xs"
+      className="home-studio-panel flex h-full min-w-0 flex-col overflow-hidden rounded-2xl"
     >
-      <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b px-4">
-        <div className="flex min-w-0 items-center gap-2">
-          <AssistantAvatar size={20} state="idle" />
-          <h2 className="truncate text-sm font-semibold">{t('title', 'Assistant')}</h2>
+      <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-foreground/[0.06] px-4 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-xl bg-primary/12 ring-1 ring-primary/20">
+            <AssistantAvatar size={19} state="idle" />
+          </span>
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="truncate text-sm font-semibold tracking-tight text-foreground">
+              {t('title', 'Assistant')}
+            </h2>
+            <span className="hidden rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-2xs font-medium text-primary-text sm:inline-flex">
+              {t('studio.role-pill', 'Personal AI')}
+            </span>
+          </div>
         </div>
-        <div className="-mr-2 flex items-center">
+        <div className="-mr-1 flex items-center gap-1">
           <IconTip label={t('new-chat', 'New chat')}>
-            <Button
-              variant="ghost"
-              size="icon"
-              tone="muted"
+            <button
+              type="button"
               aria-label={t('new-chat', 'New chat')}
               onClick={newChat}
+              className={ICON_ACTION}
             >
-              <IconPlus />
-            </Button>
+              <IconPlus aria-hidden className="size-4" />
+            </button>
           </IconTip>
           <IconTip label={t('expand', 'Open as a page')}>
-            <Button
-              variant="ghost"
-              size="icon"
-              tone="muted"
+            <Link
               aria-label={t('expand', 'Open as a page')}
-              nativeButton={false}
-              render={
-                <Link to={chat.threadId ? paths.assistantThread(chat.threadId) : paths.assistant} />
-              }
+              to={chat.threadId ? paths.assistantThread(chat.threadId) : paths.assistant}
+              className={ICON_ACTION}
             >
-              <IconArrowsMaximize />
-            </Button>
+              <IconArrowsMaximize aria-hidden className="size-4" />
+            </Link>
           </IconTip>
         </div>
       </header>

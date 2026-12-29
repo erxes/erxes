@@ -23,7 +23,6 @@ const ProviderKeys = ({ integration }: { integration: Integration }) => {
   const { t } = useTranslation(ONBOARDING_NS);
 
   const form = useKeysForm(integration, {
-    scope: 'org',
     onConnected: () => undefined,
     onError: () => undefined,
   });

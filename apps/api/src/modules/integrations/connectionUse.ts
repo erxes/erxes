@@ -7,7 +7,6 @@ import { wholeList } from '~/lib/keyset';
 import { connectionsWithSecret } from './connections';
 import { appClientOf, freshKeys } from './oauth';
 import { keyedOf } from './registry';
-import { withinReach } from './scopes';
 
 // Plugins use the organisation's connections of core's integrations (decision 52): the
 // organisation connects an account once, and every plugin the owner approved uses it.
@@ -32,9 +31,7 @@ export const usableConnections = async (client: Db, key: string) => {
         .select()
         .from(integrationConnections)
         .where(
-          withinReach(
-            and(eq(integrationConnections.key, key), eq(integrationConnections.status, 'active')),
-          ),
+          and(eq(integrationConnections.key, key), eq(integrationConnections.status, 'active')),
         )
         .orderBy(asc(integrationConnections.createdAt), asc(integrationConnections.id))
         .limit(limit),

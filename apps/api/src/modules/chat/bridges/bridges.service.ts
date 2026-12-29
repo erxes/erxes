@@ -10,7 +10,7 @@ import {
   withOrg,
 } from '@erxes/core-db';
 import { CHAT_BRIDGE_PROVIDERS } from '@erxes/core-db/enums';
-import { and, asc, eq, getTableColumns, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, sql, type SQL } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { wholeList } from '~/lib/keyset';
 import { recordAudit } from '~/modules/audit/audit.service';
@@ -80,11 +80,10 @@ const managedBridge = async (client: Db, id: string) => {
   return bridge;
 };
 
-/** The organisation's own connections (not a member's personal one) a channel can bridge through. */
+/** Active connections a channel can bridge through. */
 const bridgeable = and(
   inArray(integrationConnections.key, [...CHAT_BRIDGE_PROVIDERS]),
   eq(integrationConnections.status, 'active'),
-  isNull(integrationConnections.ownerId),
 );
 
 export const listConnections = async (client: Db) => ({

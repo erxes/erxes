@@ -6,8 +6,7 @@ import {
   hasFixedCatalog,
   type ProviderModelEntry,
 } from './modelCatalog';
-import type { OrgScope } from '~/modules/integrations/scopes';
-import { modelDisplayName, modelThinking } from './modelThinking';
+import { modelDisplayName, modelThinking, NO_THINKING } from './modelThinking';
 import { fetchProviderModels } from './providerModels';
 import { isModelSelectionLocked, LOCKED_PUBLIC_ID, shownProvider } from './locked';
 import { customProviderOf, defaultModelOf, providerLabel, unreadableKey } from './providers';
@@ -37,7 +36,7 @@ const lockedModels = (provider: string, label: string) => {
         family: '',
         recommended: true,
         name: label,
-        thinking: model ? modelThinking(provider, model) : null,
+        thinking: model ? modelThinking(provider, model) : NO_THINKING,
       },
     ],
   };
@@ -56,24 +55,25 @@ const byOwner = (
   models: Shown[],
   entries: readonly ProviderModelEntry[],
 ) => {
-  const groups = new Map<string, Shown[]>();
+  const groups = new Map<string, { label: string; models: Shown[] }>();
 
   for (const model of models) {
     const entry = entries.find(({ id }) => id === model.id);
-    const owner = entry?.ownedBy ?? label;
 
-    groups.set(owner, [
-      ...(groups.get(owner) ?? []),
-      { ...model, name: entry?.name ?? model.name },
-    ]);
+    const owner =
+      !entry?.ownedBy || entry.ownedBy.toLowerCase() === label.toLowerCase()
+        ? label
+        : entry.ownedBy;
+
+    const key = owner.toLowerCase();
+    const item = { ...model, name: entry?.name ?? model.name };
+    const existing = groups.get(key);
+
+    if (existing) existing.models.push(item);
+    else groups.set(key, { label: owner, models: [item] });
   }
 
-  return [...groups].map(([owner, owned]) => ({
-    provider,
-    label: owner,
-    error: null,
-    models: owned,
-  }));
+  return [...groups.values()].map((group) => ({ provider, ...group, error: null }));
 };
 
 const providerModels = async ({ provider, key }: ConnectedProvider) => {
@@ -121,8 +121,8 @@ export const listProviders = async (client: Db) => ({
   locked: isModelSelectionLocked(),
 });
 
-export const listModels = async (scope?: OrgScope) => {
-  const connected = await withOrg(requestOrgId(), (tx) => connectedProviders(tx, { scope }));
+export const listModels = async () => {
+  const connected = await withOrg(requestOrgId(), (tx) => connectedProviders(tx));
 
   return { data: (await Promise.all(connected.map(providerModels))).flat() };
 };
