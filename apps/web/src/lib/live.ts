@@ -3,11 +3,19 @@ import { type Query, type QueryClient, useQueryClient } from '@tanstack/react-qu
 import { useEffect, useSyncExternalStore } from 'react';
 import { LiveClient } from './liveClient';
 
+type TopicPrefix<T extends string> = T extends `${infer Prefix}:${string}` ? `${Prefix}:` : never;
+
+/** A stream topic, or a prefix ending in `:` matching every topic under it. */
+export type LiveTopic = StreamTopic | TopicPrefix<StreamTopic>;
+
 declare module '@tanstack/react-query' {
   interface Register {
-    queryMeta: { live?: readonly StreamTopic[] };
+    queryMeta: { live?: readonly LiveTopic[] };
   }
 }
+
+const matchesTopic = (want: LiveTopic, topic: StreamTopic) =>
+  want === topic || (want.endsWith(':') && topic.startsWith(want));
 
 /** This tab's share of the browser's one live stream (`LiveClient`). */
 const live = new LiveClient();
@@ -16,7 +24,7 @@ const live = new LiveClient();
 export const useLiveMode = () =>
   useSyncExternalStore(live.subscribeMode, live.getMode, live.getMode);
 
-export const liveOptions = (topics: readonly StreamTopic[], interval: number | false = 30_000) => ({
+export const liveOptions = (topics: readonly LiveTopic[], interval: number | false = 30_000) => ({
   meta: { live: topics },
   refetchInterval: () => (live.getMode() === 'live' ? false : interval),
 });
@@ -45,9 +53,14 @@ export const useLiveUpdates = () => {
         return;
       }
 
-      const changed = new Set(message.data.topics);
+      const topics = message.data.topics;
 
-      refetch(client, (query) => query.meta?.live?.some((topic) => changed.has(topic)) ?? false);
+      refetch(
+        client,
+        (query) =>
+          query.meta?.live?.some((want) => topics.some((topic) => matchesTopic(want, topic))) ??
+          false,
+      );
     });
 
     const unsubscribeMode = live.subscribeMode(() => {

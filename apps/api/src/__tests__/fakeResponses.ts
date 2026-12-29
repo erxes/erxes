@@ -5,6 +5,8 @@ import { z } from 'zod';
 const ResponsesRequest = z.looseObject({
   model: z.string(),
   stream: z.boolean().optional(),
+  instructions: z.string().optional(),
+  tools: z.array(z.unknown()).optional(),
   reasoning: z.looseObject({ effort: z.string().optional() }).optional(),
   input: z.array(z.looseObject({ type: z.string().optional(), output: z.unknown().optional() })),
 });
@@ -103,7 +105,10 @@ const streamAnswer = (res: ServerResponse, reply: Exclude<Reply, { status: numbe
   res.end();
 };
 
-const isTitle = (raw: string) => raw.includes('short title');
+const isTitle = (request: ResponsesRequest) =>
+  !request.tools?.length &&
+  ((request.instructions ?? '').includes('short title') ||
+    JSON.stringify(request.input).includes('short title'));
 
 const toolOutputOf = (request: ResponsesRequest) => {
   const last = request.input.at(-1);
@@ -143,9 +148,10 @@ export const fakeResponses = async (apiKey: string) => {
       }
 
       const request = ResponsesRequest.parse(JSON.parse(raw));
-      const reply = isTitle(raw) ? { text: 'A title' } : script(request);
+      const titleCall = isTitle(request);
+      const reply = titleCall ? { text: 'A title' } : script(request);
 
-      if (!isTitle(raw)) requests.push(request);
+      if (!titleCall) requests.push(request);
 
       if ('status' in reply) {
         res

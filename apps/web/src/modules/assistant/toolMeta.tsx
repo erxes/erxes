@@ -42,6 +42,8 @@ const TOOL_ICONS: Record<string, Icon> = {
   checkMcpServer: IconPlug,
   runCode: IconTerminal2,
   createArtifact: IconFileText,
+  updatePlan: IconListCheck,
+  setThinking: IconBrain,
   reportSteps: IconListCheck,
   askTeam: IconMessageQuestion,
   finishWork: IconFlagCheck,

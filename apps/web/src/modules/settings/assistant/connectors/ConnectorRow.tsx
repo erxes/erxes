@@ -1,9 +1,11 @@
 import type { McpServer } from '@erxes/core-contract/mcpServers';
 import { IconChevronDown } from '@tabler/icons-react';
 import { Badge, Collapsible } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConnectorIcon } from '~/modules/assistant/ConnectorIcon';
-import { ConnectorControls, StatusBadge } from './ConnectorControls';
+import { ConnectorControls } from './ConnectorControls';
+import { ConnectorLine } from './ConnectorLine';
+import { EditConnectorSheet } from './ConnectorSheet';
 import { hostOf } from './hostOf';
 
 const ToolList = ({ server }: { server: McpServer }) => {
@@ -28,33 +30,34 @@ const ToolList = ({ server }: { server: McpServer }) => {
   );
 };
 
-export const ConnectorRow = ({ server, onEdit }: { server: McpServer; onEdit: () => void }) => {
+/** One custom MCP server: its tools, its sign-in, and the rest of what its owner can do. */
+export const ConnectorRow = ({ server, returnTo }: { server: McpServer; returnTo?: string }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
+  const [editing, setEditing] = useState(false);
 
   return (
-    <li className="overflow-hidden rounded-lg border bg-background">
+    <li>
       <Collapsible className="group/connector">
-        <div className="flex items-center gap-3 p-4">
-          <ConnectorIcon iconUrl={server.iconUrl} name={server.name} size="lg" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{server.name}</span>
-            <span className="block truncate text-xs text-muted-foreground">
-              {server.lastError ?? hostOf(server.url)}
-            </span>
-          </span>
-          <StatusBadge status={server.status} />
+        <ConnectorLine server={server} note={server.lastError ?? hostOf(server.url)}>
           <Collapsible.Trigger disabled={!server.tools.length}>
             <span className="flex items-center gap-1 rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted">
               {t('tools', '{{count}} tools', { count: server.tools.length })}
               <IconChevronDown className="size-4 transition-transform group-data-open/connector:rotate-180" />
             </span>
           </Collapsible.Trigger>
-          {server.editable && <ConnectorControls server={server} onEdit={onEdit} />}
-        </div>
+          {server.editable && (
+            <ConnectorControls
+              server={server}
+              returnTo={returnTo}
+              onEdit={() => setEditing(true)}
+            />
+          )}
+        </ConnectorLine>
         <Collapsible.Panel>
           <ToolList server={server} />
         </Collapsible.Panel>
       </Collapsible>
+      {editing && <EditConnectorSheet server={server} onClose={() => setEditing(false)} />}
     </li>
   );
 };

@@ -45,7 +45,7 @@ export const agentTool = <Input extends z.ZodObject>(spec: AgentToolSpec<Input>)
   defineTool({
     name: spec.name,
     description: spec.description,
-    parameters: z.toJSONSchema(spec.input),
+    parameters: z.toJSONSchema(spec.input, { io: 'input' }),
     ...(spec.replay ? { replay: spec.replay } : {}),
     ...(spec.outputLimits ? { outputLimits: spec.outputLimits } : {}),
     execute: async (args, api, context) => {

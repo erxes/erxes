@@ -158,6 +158,16 @@ const FIXED: Record<string, (t: TFunction<'assistant'>) => Record<Status, string
     done: t('step.read-file-done', 'Read a file'),
     failed: t('step.read-file-failed', 'Could not read the file'),
   }),
+  updatePlan: (t) => ({
+    running: t('step.plan-running', 'Updating the plan'),
+    done: t('step.plan-done', 'Updated the plan'),
+    failed: t('step.plan-failed', 'Could not update the plan'),
+  }),
+  setThinking: (t) => ({
+    running: t('step.thinking-running', 'Adjusting reasoning effort'),
+    done: t('step.thinking-done', 'Adjusted reasoning effort'),
+    failed: t('step.thinking-failed', 'Could not adjust reasoning effort'),
+  }),
   reportSteps: (t) => ({
     running: t('step.plan-running', 'Updating the plan'),
     done: t('step.plan-done', 'Updated the plan'),

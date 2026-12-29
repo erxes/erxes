@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
-import { follow } from './assistantChat';
+import { loggedEmails } from '~/modules/email/email';
+import { chat, follow, resultsOf, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel } from './fakeModel';
 import { settle } from './settle';
@@ -64,8 +65,8 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     expect(data.filter((item) => item.id !== id).every((item) => item.kind === 'flow')).toBe(true);
   });
 
-  it('has the AI employee do the goal as the member, in a chat the team sees', async () => {
-    model.script(() => ({ text: '12 customers joined this week.' }));
+  it('has the AI employee deliver the result in direct chat and notify the member', async () => {
+    model.script(() => ({ text: 'Weekly customers ran: 12 customers joined this week.' }));
 
     const { id } = await aiWorkflow('Weekly customers');
     const { run, steps } = await runOnce(id);
@@ -73,13 +74,33 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     expect(run.status).toBe('succeeded');
 
     const output = steps.find((step) => step.stepId === 'ai')?.output;
-    const { threadId } = z.object({ threadId: z.string() }).parse(output);
+
+    const { threadId, channelId, messageId } = z
+      .object({ threadId: z.string(), channelId: z.string(), messageId: z.string() })
+      .parse(output);
 
     expect(output).toEqual({
-      answer: '12 customers joined this week.',
+      answer: 'Weekly customers ran: 12 customers joined this week.',
       threadId,
-      link: `/ai-team/${employeeId}?thread=${threadId}`,
+      channelId,
+      messageId,
+      link: `/ai-team/${employeeId}`,
     });
+
+    const direct = await t.owner().chat.openDirect({ userIds: [agentId] });
+
+    expect(direct.id).toBe(channelId);
+    expect((await t.owner().chatMessages.list({ channelId })).data).toMatchObject([
+      {
+        id: messageId,
+        userId: agentId,
+        automationId: id,
+        automationName: 'Weekly customers',
+        automationSchedule: null,
+        body: 'Weekly customers ran: 12 customers joined this week.',
+        artifacts: [],
+      },
+    ]);
 
     const shown = { title: 'Weekly customers', userId: t.ids.owner };
 
@@ -95,8 +116,33 @@ describe('AI workflows', { timeout: 120_000 }, () => {
       { type: 'data-automation', data: { id: run.automationId, name: 'Weekly customers' } },
       { type: 'text', text: GOAL },
     ]);
+    const lastChat = model.chats().at(-1)?.messages ?? [];
+    const systemPrompt = JSON.stringify(lastChat.filter((message) => message.role === 'system'));
+    const userPrompt = JSON.stringify(lastChat.at(-1));
+
+    expect(systemPrompt).not.toContain('<a2ui>');
+    expect(systemPrompt).not.toContain('When the member asks for a file to keep');
+    expect(userPrompt).toContain('direct chat');
+    expect(userPrompt).toContain('no Markdown tables');
+
+    const schedule = { every: 'week' as const, weekdays: [1], at: '09:00' };
+
+    await t.owner().automations.update({
+      id,
+      definition: {
+        trigger: { kind: 'schedule', ...schedule },
+        steps: [{ id: 'ai', type: 'ai', agentId, goal: GOAL }],
+      },
+    });
+    model.script(() => ({ text: 'Still 12 customers this week, no changes.' }));
+    expect((await startOnce(id)).run.status).toBe('succeeded');
+    expect((await t.owner().chatMessages.list({ channelId })).data[0]).toMatchObject({
+      automationId: id,
+      automationName: 'Weekly customers',
+      automationSchedule: schedule,
+    });
     expect(JSON.stringify(model.chats().at(-1)?.messages.at(-1))).toContain(
-      'nobody is there to answer',
+      'Weekly customers ran: 12 customers joined this week.',
     );
   });
 
@@ -137,6 +183,69 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     expect(
       (await t.member().notifications.list({ kind: 'core.automation.finished' })).data,
     ).toEqual([]);
+  });
+
+  it('strips stray interface blocks, refuses separate HTML reports, and sends optional email', async () => {
+    let triedReport = false;
+
+    model.script(() => {
+      if (!triedReport) {
+        triedReport = true;
+
+        return {
+          tool: 'createArtifact',
+          input: {
+            format: 'report',
+            title: 'Pipeline report',
+            description: 'Separate HTML report',
+            content: '<a2ui>\nsurface("r")\nroot = Stat("Leads", "2")\n</a2ui>',
+          },
+        };
+      }
+
+      return {
+        text: 'Pipeline summary ran: two new leads joined today.\n\n<a2ui>\nsurface("bad")\nroot = Gauge("New leads", "2")\n</a2ui>',
+      };
+    });
+
+    loggedEmails.length = 0;
+
+    await t.owner().notifications.updateSettings({
+      email: true,
+      groups: { automations: 'email' },
+    });
+
+    try {
+      const { id } = await aiWorkflow('Chat only and email');
+      const { run, steps } = await runOnce(id);
+
+      expect(run.status).toBe('succeeded');
+
+      const { channelId, messageId } = z
+        .object({ channelId: z.string(), messageId: z.string() })
+        .parse(steps.find((step) => step.stepId === 'ai')?.output);
+
+      const posted = (await t.owner().chatMessages.list({ channelId })).data.find(
+        (message) => message.id === messageId,
+      );
+
+      expect(posted?.body).toBe('Pipeline summary ran: two new leads joined today.');
+      expect(posted?.artifacts).toEqual([]);
+
+      const [told] = await toldOf(id);
+
+      expect(told).toMatchObject({
+        title: 'Chat only and email',
+        body: 'Pipeline summary ran: two new leads joined today.',
+        link: `/ai-team/${employeeId}`,
+      });
+      const emailed = loggedEmails.find((mail) => mail.subject === 'Chat only and email');
+
+      expect(emailed?.text).toContain('Pipeline summary ran: two new leads joined today.');
+      expect(emailed?.text).toContain(`/ai-team/${employeeId}`);
+    } finally {
+      await t.owner().notifications.updateSettings({ groups: { automations: 'inbox' } });
+    }
   });
 
   it('fails the run on the first failed answer instead of asking the model again', async () => {
@@ -234,5 +343,40 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     const { id } = await aiWorkflow('Private');
 
     await expect(t.other().automations.get({ id })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('auto-activates a draft AI workflow on scheduleTask run_now and runs it immediately', async () => {
+    const draft = await aiWorkflow('Draft then run');
+
+    expect(draft.status).toBe('draft');
+
+    let called = false;
+
+    model.script((request) => {
+      if (request.tools?.some((tool) => tool.function.name === 'scheduleTask')) {
+        if (!called) {
+          called = true;
+
+          return { tool: 'scheduleTask', input: { action: 'run_now', workflowId: draft.id } };
+        }
+
+        return { text: 'Started.' };
+      }
+
+      return { text: 'Manual run finished.' };
+    });
+
+    const { view } = await chat(t.owner(), { message: userMessage('Run Draft then run now') });
+
+    await settle();
+
+    expect(resultsOf(view, 'scheduleTask')[0]).toMatchObject({
+      ok: true,
+      workflow: { id: draft.id, status: 'active' },
+      started: { started: 1, skipped: 0, continuing: false },
+    });
+    expect((await t.owner().automations.runs({ id: draft.id, limit: 5 })).data).toMatchObject([
+      { status: 'succeeded' },
+    ]);
   });
 });

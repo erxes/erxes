@@ -1,6 +1,6 @@
 import type { McpServer } from '@erxes/core-contract/mcpServers';
 import { IconDots, IconLogin2, IconPencil, IconRefresh, IconTrash } from '@tabler/icons-react';
-import { Badge, Button, DropdownMenu, IconTip, Switch, useConfirm } from 'erxes-ui';
+import { Button, DropdownMenu, IconTip, Switch, useConfirm } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import {
   useRemoveConnector,
@@ -8,20 +8,6 @@ import {
   useSyncConnector,
   useUpdateConnector,
 } from './useConnectors';
-
-const STATUS_VARIANT = { active: 'success', needs_auth: 'warning', disabled: 'muted' } as const;
-
-export const StatusBadge = ({ status }: Pick<McpServer, 'status'>) => {
-  const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
-
-  const text = {
-    active: t('status-active', 'Active'),
-    needs_auth: t('status-needs-auth', 'Needs sign-in'),
-    disabled: t('status-disabled', 'Off'),
-  }[status];
-
-  return <Badge variant={STATUS_VARIANT[status]}>{text}</Badge>;
-};
 
 export const EnabledSwitch = ({ server }: { server: McpServer }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
@@ -40,10 +26,12 @@ export const EnabledSwitch = ({ server }: { server: McpServer }) => {
 
 interface ControlsProps {
   server: McpServer;
+  /** The page a sign-in comes back to, when it isn't Connectors. */
+  returnTo?: string;
   onEdit: () => void;
 }
 
-const ControlsMenu = ({ server, onEdit }: ControlsProps) => {
+const ControlsMenu = ({ server, returnTo, onEdit }: ControlsProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const { confirm } = useConfirm();
   const remove = useRemoveConnector(t('removed', 'Connector removed'));
@@ -64,7 +52,7 @@ const ControlsMenu = ({ server, onEdit }: ControlsProps) => {
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end">
         {server.auth === 'oauth' && server.status === 'active' && (
-          <DropdownMenu.Item onClick={() => signIn.mutate({ id: server.id })}>
+          <DropdownMenu.Item onClick={() => signIn.mutate({ id: server.id, returnTo })}>
             <IconLogin2 />
             {t('manage-access', 'Manage access')}
           </DropdownMenu.Item>
@@ -94,7 +82,7 @@ const ControlsMenu = ({ server, onEdit }: ControlsProps) => {
 };
 
 /** Sync or sign in again, pause, and the rest of what its owner can do with a connector. */
-export const ConnectorControls = ({ server, onEdit }: ControlsProps) => {
+export const ConnectorControls = ({ server, returnTo, onEdit }: ControlsProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const sync = useSyncConnector();
   const signIn = useSignIn();
@@ -108,7 +96,7 @@ export const ConnectorControls = ({ server, onEdit }: ControlsProps) => {
           size="sm"
           variant="outline"
           disabled={signIn.isPending}
-          onClick={() => signIn.mutate({ id: server.id })}
+          onClick={() => signIn.mutate({ id: server.id, returnTo })}
         >
           <IconLogin2 />
           {t('reconnect', 'Sign in')}
@@ -127,7 +115,7 @@ export const ConnectorControls = ({ server, onEdit }: ControlsProps) => {
         </IconTip>
       )}
       <EnabledSwitch server={server} />
-      <ControlsMenu server={server} onEdit={onEdit} />
+      <ControlsMenu server={server} returnTo={returnTo} onEdit={onEdit} />
     </>
   );
 };

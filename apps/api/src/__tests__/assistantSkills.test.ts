@@ -1,11 +1,12 @@
 import type { AutomationDefinition } from '@erxes/core-contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { config } from '~/config';
 import { chat, userMessage } from './assistantChat';
 import { field, say } from './broadcasts.fixture';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, inSteps, lastToolResult, systemOf } from './fakeModel';
+import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-tests-0012';
@@ -45,38 +46,77 @@ describe('assistant built-in skills', () => {
     expect((await t.owner().automations.list({})).data).toEqual([]);
   });
 
-  it('authors an automation as a draft that stays off', async () => {
-    model.script(
-      inSteps(
-        { tool: 'loadSkill', input: { name: 'author-automation' } },
-        {
+  it('authors, activates, and manually starts an automation when the member has permission', async () => {
+    const Created = z.object({ result: z.object({ id: z.string() }) });
+    let createdId = '';
+    let step = 0;
+
+    model.script((request) => {
+      step += 1;
+
+      if (step === 1) return { tool: 'loadSkill', input: { name: 'author-automation' } };
+
+      if (step === 2) {
+        return {
           tool: 'callApi',
           input: { procedure: 'automations.check', input: { definition: welcome } },
-        },
-        {
+        };
+      }
+
+      if (step === 3) {
+        return {
           tool: 'callApi',
           input: {
             procedure: 'automations.create',
             input: { name: 'Tag new customers', definition: welcome },
           },
-        },
-        { tool: 'callApi', input: { procedure: 'automations.activate', input: { id: 'any' } } },
-        { text: 'Saved as a draft.' },
-      ),
-    );
+        };
+      }
 
-    await ask('Tag every new customer as vip');
+      if (step === 4) {
+        createdId = Created.parse(JSON.parse(lastToolResult(request) ?? '{}')).result.id;
 
-    const [first, skill, checked] = model.chats().slice(-5);
+        return {
+          tool: 'callApi',
+          input: { procedure: 'automations.activate', input: { id: createdId } },
+        };
+      }
+
+      if (step === 5) {
+        return {
+          tool: 'callApi',
+          input: { procedure: 'automations.start', input: { id: createdId } },
+        };
+      }
+
+      return { text: 'Activated and started.' };
+    });
+
+    await ask('Tag every new customer as vip and run it now');
+    await settle();
+
+    const [first, skill, checked, , activated, started] = model.chats().slice(-6);
 
     expect(first ? systemOf(first) : '').toContain('author-automation');
-    expect(skill ? lastToolResult(skill) : '').toContain('draft');
+    expect(skill ? lastToolResult(skill) : '').toContain('automations.activate');
     expect(checked ? lastToolResult(checked) : '').toContain('"problems":[]');
-    expect(model.lastToolResult()).toContain('"DENIED"');
+    expect(activated ? lastToolResult(activated) : '').toContain('"status":"active"');
+    expect(started ? lastToolResult(started) : '').toContain('"started":1');
 
     const { data } = await t.owner().automations.list({});
 
-    expect(data).toEqual([expect.objectContaining({ name: 'Tag new customers', status: 'draft' })]);
+    expect(data).toEqual([
+      expect.objectContaining({ id: createdId, name: 'Tag new customers', status: 'active' }),
+    ]);
+
+    model.script(
+      inSteps(
+        { tool: 'callApi', input: { procedure: 'automations.activate', input: { id: createdId } } },
+        { text: 'Refused.' },
+      ),
+    );
+    await chat(t.member(), { model: 'kimi-k3', message: userMessage('Turn it on') });
+    expect(model.lastToolResult()).toContain('"NOT_ALLOWED"');
   });
 
   it('drafts a broadcast and refuses to send, test, schedule or start it', async () => {

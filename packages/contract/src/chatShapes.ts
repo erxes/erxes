@@ -1,3 +1,4 @@
+import { AutomationSchedule } from '@erxes/core-db/automationDefinition';
 import {
   CHAT_BRIDGE_DIRECTIONS,
   CHAT_BRIDGE_PROVIDERS,
@@ -246,6 +247,9 @@ export const ChatMessage = createSelectSchema(chatMessages, {
     source: true,
     /** Who wrote a message that came over a bridge. */
     author: true,
+    /** The AI workflow that posted this message, and its name when it ran. */
+    automationId: true,
+    automationName: true,
     body: true,
     mentions: true,
     fileIds: true,
@@ -267,6 +271,8 @@ export const ChatMessage = createSelectSchema(chatMessages, {
   .extend({
     /** The member or AI employee who wrote it (null for a bridged or system message). */
     person: ChatPerson.nullable(),
+    /** The schedule set on the automation that posted this message, when it runs on a schedule. */
+    automationSchedule: AutomationSchedule.nullable(),
     /** The message it answers, quoted. */
     replyTo: ChatQuote.nullable(),
     reactions: z.array(ChatReaction),

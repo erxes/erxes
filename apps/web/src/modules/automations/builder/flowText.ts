@@ -10,6 +10,7 @@ import {
 } from '@erxes/core-contract';
 import { isRule, textOf } from 'erxes-ui';
 import { zoneLabel } from '~/lib/timeZones';
+import { scheduleText } from '../scheduleText';
 import { pathShare } from './flowModel';
 import { readableTemplate } from './templateText';
 import type { FieldInfo } from './useAutomationFields';
@@ -84,8 +85,6 @@ export const describeConditions = (
 
 const unitWord = (amount: number, unit: string) => plural(amount, unit.replace(/s$/, ''));
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
 type Audience = Extract<AutomationTrigger, { kind: 'manual' }>['audience'];
 
 export const triggerConditions = (trigger: AutomationTrigger): ConditionGroup | undefined => {
@@ -119,29 +118,6 @@ const HOOK_KEY_WORDS: Record<HookSubject['by'], string> = {
   primaryEmail: 'email',
   primaryPhone: 'phone',
   primaryName: 'name',
-};
-
-const scheduleText = (trigger: Extract<AutomationTrigger, { kind: 'schedule' }>) => {
-  switch (trigger.every) {
-    case 'minute':
-      return `Every ${plural(trigger.interval ?? 15, 'minute')}`;
-    case 'hour': {
-      const hours = trigger.interval ?? 1;
-
-      return `Every ${hours > 1 ? plural(hours, 'hour') : 'hour'} at :${trigger.at.slice(3)}`;
-    }
-
-    case 'day':
-      return `Every day at ${trigger.at}`;
-    case 'week': {
-      const days = trigger.weekdays?.length ? trigger.weekdays : [1];
-
-      return `Every ${days.map((day) => WEEKDAYS[day - 1]).join(', ')} at ${trigger.at}`;
-    }
-
-    default:
-      return `Monthly on day ${trigger.dayOfMonth ?? 1} at ${trigger.at}`;
-  }
 };
 
 export const describeTrigger = (

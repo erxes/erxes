@@ -1,27 +1,115 @@
 import { REFERENCE_PATTERN, REPORT_POLICY, REPORT_STYLE } from '@erxes/core-contract';
 import type { LANGUAGES } from '@erxes/core-db/enums';
-import { load, type CheerioAPI } from 'cheerio';
-import { type Element, isTag, isText } from 'domhandler';
+import { addHook, type Config, removeAllHooks, sanitize } from 'isomorphic-dompurify';
 import { escapeHtml } from '~/modules/email/templates';
 import { cleanStyleAttribute, cleanStylesheet, isInertCss, RASTER_DATA_URI } from './artifactCss';
-import {
-  DROPPED,
-  FORM_ATTRIBUTES,
-  HTML_ATTRIBUTES,
-  HTML_TAGS,
-  REASONS,
-  type Reason,
-  RESOURCE_ATTRIBUTES,
-  SILENTLY_DROPPED,
-  SVG_ATTRIBUTES,
-  SVG_TAGS,
-} from './artifactHtmlRules';
 
 const SVG = 'http://www.w3.org/2000/svg';
-const HTML = 'http://www.w3.org/1999/xhtml';
+
+/** Why an element or attribute was cut, as the assistant and the member read it. */
+const REASONS = {
+  script: 'a <script> tag',
+  frame: 'an embedded frame or object',
+  form: 'a form control',
+  head: 'a <link>, <meta> or <base> tag',
+  active: 'an element that runs or plays something',
+  handler: 'an event handler attribute',
+  link: 'a link that is not http, https or mailto',
+  resource: 'an outside resource',
+  style: 'a style that loads or runs something',
+} as const;
+
+type Reason = (typeof REASONS)[keyof typeof REASONS];
+
+const named = (reason: Reason, names: string[]) => names.map((name) => [name, reason] as const);
+
+/** Elements cut with all they hold, and why. DOMPurify unwraps unknown tags with KEEP_CONTENT. */
+const DROPPED = new Map<string, Reason>([
+  ...named(REASONS.script, ['script']),
+  ...named(REASONS.frame, ['iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'portal']),
+  ...named(REASONS.form, [
+    'form',
+    'input',
+    'button',
+    'select',
+    'textarea',
+    'option',
+    'optgroup',
+    'datalist',
+    'output',
+    'keygen',
+  ]),
+  ...named(REASONS.head, ['base', 'meta', 'link']),
+  ...named(REASONS.active, [
+    'noscript',
+    'template',
+    'slot',
+    'foreignobject',
+    'animate',
+    'animatemotion',
+    'animatetransform',
+    'animatecolor',
+    'set',
+    'handler',
+    'listener',
+    'discard',
+    'audio',
+    'video',
+    'source',
+    'track',
+    'canvas',
+    'dialog',
+    'xmp',
+    'plaintext',
+    'noembed',
+    'noframes',
+  ]),
+  ...named(REASONS.resource, ['image', 'feimage', 'picture']),
+]);
+
+/** Elements cut silently with all they hold (HTML title is handled separately so SVG title stays). */
+const SILENTLY_DROPPED = ['math', 'param', 'menu'];
+
+/** Legacy presentational tags unwrapped (keeping their text) rather than left as raw elements. */
+const UNWRAPPED_TAGS = ['font', 'center'];
+
+const FORBID_CONTENTS = [...DROPPED.keys(), ...SILENTLY_DROPPED];
+
+/** Attributes that load, send or embed something: cut wherever they are. */
+const RESOURCE_ATTRIBUTES = new Set([
+  'src',
+  'srcset',
+  'srcdoc',
+  'poster',
+  'background',
+  'lowsrc',
+  'dynsrc',
+  'ping',
+  'codebase',
+  'archive',
+  'manifest',
+  'data',
+]);
+
+const FORM_ATTRIBUTES = new Set(['action', 'formaction', 'form', 'method', 'formmethod']);
+
+/** Names and text: never read as CSS. */
+const TEXT_ATTRIBUTES = new Set(['class', 'id', 'title', 'lang', 'dir', 'role']);
 
 /** Schemes a published link may open. */
 const LINK_SCHEMES = new Set(['http:', 'https:', 'mailto:']);
+
+const PURIFY_CONFIG: Config = {
+  USE_PROFILES: { html: true, svg: true, svgFilters: false, mathMl: false },
+  FORCE_BODY: true,
+  KEEP_CONTENT: true,
+  ADD_TAGS: ['style', 'use'],
+  FORBID_TAGS: [...FORBID_CONTENTS, ...UNWRAPPED_TAGS],
+  ADD_FORBID_CONTENTS: FORBID_CONTENTS,
+  ALLOW_ARIA_ATTR: true,
+  ALLOW_DATA_ATTR: true,
+  ADD_DATA_URI_TAGS: ['img'],
+};
 
 /** As a browser reads an address: leading and trailing controls and spaces, and tabs and newlines inside, dropped. */
 const addressOf = (value: string) => {
@@ -49,180 +137,192 @@ const linkOf = (value: string) => {
   return LINK_SCHEMES.has(url.protocol) ? { href: url.href, inPage: false } : null;
 };
 
-interface Cleaning {
-  $: CheerioAPI;
-  removed: Set<Reason>;
+const sanitizeAddress = (
+  removed: Set<Reason>,
+  tag: string,
+  svg: boolean,
+  name: string,
+  data: { attrValue: string; keepAttr: boolean },
+) => {
+  const address = addressOf(data.attrValue);
+
+  if (name === 'src' && tag === 'img' && !svg && RASTER_DATA_URI.test(address)) return;
+
+  if (name !== 'src' && tag === 'a') {
+    const link = linkOf(data.attrValue);
+
+    if (!link) {
+      removed.add(REASONS.link);
+      data.keepAttr = false;
+
+      return;
+    }
+
+    data.attrValue = link.href;
+
+    return;
+  }
+
+  if (name !== 'src' && tag === 'use' && svg && /^#[\w-]+$/.test(address)) return;
+
+  removed.add(REASONS.resource);
+  data.keepAttr = false;
+};
+
+interface DomNode {
+  namespaceURI: string | null;
+  textContent: string | null;
+  parentNode: { removeChild: (child: unknown) => unknown } | null;
 }
 
-const isSvg = (element: Element) => element.namespace === SVG;
+interface DomElement extends DomNode {
+  tagName: string;
+  getAttribute: (name: string) => string | null;
+  setAttribute: (name: string, value: string) => void;
+}
 
-const allowedAttribute = (element: Element, name: string) =>
-  name.startsWith('aria-') ||
-  name.startsWith('data-') ||
-  (isSvg(element) ? SVG_ATTRIBUTES : HTML_ATTRIBUTES).has(name);
+const isDomNode = (value: unknown): value is DomNode =>
+  typeof value === 'object' && value !== null && 'parentNode' in value && 'textContent' in value;
 
-/** Keeps an `<a>`'s href when it is a safe link: outside links open in a new tab, without the referrer. */
-const cleanLink = (
-  { $, removed }: Cleaning,
-  element: Element,
-  attribute: string,
-  value: string,
-) => {
-  const link = linkOf(value);
-  const anchor = $(element);
+const isDomElement = (value: unknown): value is DomElement =>
+  isDomNode(value) &&
+  'tagName' in value &&
+  typeof value.tagName === 'string' &&
+  'getAttribute' in value &&
+  'setAttribute' in value;
 
-  anchor.removeAttr(attribute);
+const handleElement = (removed: Set<Reason>, node: unknown, tag: string) => {
+  const reason = DROPPED.get(tag);
 
-  if (!link) {
-    removed.add(REASONS.link);
-
-    return;
-  }
-
-  anchor.attr('href', link.href);
-
-  if (link.inPage) {
-    anchor.attr('target', '_self');
-  } else {
-    anchor.attr('target', '_blank').attr('rel', 'noopener noreferrer');
-  }
-};
-
-/**
- * An attribute that addresses something (`href`, `xlink:href`, `src`): kept only where it loads
- * nothing — a link on `<a>`, a raster picture on `<img>`, a shape in the page on SVG `<use>`.
- */
-const cleanAddress = (cleaning: Cleaning, element: Element, attribute: string, value: string) => {
-  const tag = element.name.toLowerCase();
-  const source = attribute.toLowerCase() === 'src';
-
-  if (source && tag === 'img' && !isSvg(element) && RASTER_DATA_URI.test(addressOf(value))) {
-    return;
-  }
-
-  if (!source && tag === 'a') return cleanLink(cleaning, element, attribute, value);
-
-  if (!source && tag === 'use' && isSvg(element) && /^#[\w-]+$/.test(addressOf(value))) return;
-
-  cleaning.$(element).removeAttr(attribute);
-  cleaning.removed.add(REASONS.resource);
-};
-
-/** Names and text: never read as CSS. */
-const TEXT_ATTRIBUTES = new Set(['class', 'id', 'title', 'lang', 'dir', 'role']);
-
-/** Why an attribute goes, `quietly` for one the page has no use for, or null when it stays. */
-const attributeProblem = (element: Element, name: string, value: string) => {
-  if (name.startsWith('on')) return REASONS.handler;
-
-  if (RESOURCE_ATTRIBUTES.has(name)) return REASONS.resource;
-
-  if (FORM_ATTRIBUTES.has(name)) return REASONS.form;
-
-  if (!allowedAttribute(element, name)) return 'quietly';
-
-  // SVG paints and references are CSS values: `fill="url(https://…)"` would load.
-  const painted =
-    isSvg(element) &&
-    !TEXT_ATTRIBUTES.has(name) &&
-    !name.startsWith('aria-') &&
-    !name.startsWith('data-');
-
-  return !painted || isInertCss(value) ? null : REASONS.style;
-};
-
-const cleanAttributes = (cleaning: Cleaning, element: Element) => {
-  const { $, removed } = cleaning;
-
-  // Core sets where links open; the report doesn't.
-  $(element).removeAttr('target').removeAttr('rel');
-
-  for (const [attribute, value] of Object.entries(element.attribs)) {
-    const name = attribute.toLowerCase();
-
-    if (name === 'style') {
-      const style = cleanStyleAttribute(value);
-
-      if (style.removed) removed.add(REASONS.style);
-
-      if (style.css) $(element).attr('style', style.css);
-      else $(element).removeAttr(attribute);
-    } else if (name === 'href' || name.endsWith(':href') || name === 'src') {
-      cleanAddress(cleaning, element, attribute, value);
-    } else {
-      const problem = attributeProblem(element, name, value);
-
-      if (problem) $(element).removeAttr(attribute);
-
-      if (problem && problem !== 'quietly') removed.add(problem);
-    }
-  }
-};
-
-/** A `<style>` keeps only its cleaned rules and no attributes. */
-const cleanStyleElement = ({ $, removed }: Cleaning, element: Element) => {
-  const sheet = cleanStylesheet($(element).text());
-
-  if (sheet.removed) removed.add(REASONS.style);
-
-  for (const attribute of Object.keys(element.attribs)) $(element).removeAttr(attribute);
-
-  $(element).text(sheet.css);
-};
-
-const cleanElement = (cleaning: Cleaning, element: Element) => {
-  const tag = element.name.toLowerCase();
-  const node = cleaning.$(element);
-  const dropped = DROPPED.get(tag);
-
-  if (dropped) {
-    cleaning.removed.add(dropped);
-    node.remove();
+  if (reason) {
+    removed.add(reason);
 
     return;
   }
 
-  const known =
-    (element.namespace === HTML && HTML_TAGS.has(tag)) || (isSvg(element) && SVG_TAGS.has(tag));
+  if (!isDomNode(node)) return;
 
-  if (!known) {
-    if (SILENTLY_DROPPED.has(tag) || (element.namespace !== HTML && !isSvg(element))) node.remove();
-    else node.replaceWith(node.contents());
+  if ((tag === 'title' || tag === 'use') && node.namespaceURI !== SVG) {
+    node.parentNode?.removeChild(node);
 
     return;
   }
 
   if (tag === 'style') {
-    cleanStyleElement(cleaning, element);
+    const sheet = cleanStylesheet(node.textContent ?? '');
+
+    if (sheet.removed) removed.add(REASONS.style);
+
+    node.textContent = sheet.css;
+  }
+};
+
+const handleAttribute = (
+  removed: Set<Reason>,
+  node: unknown,
+  data: { attrName: string; attrValue: string; keepAttr: boolean },
+) => {
+  if (!isDomElement(node)) return;
+
+  const name = data.attrName.toLowerCase();
+  const tag = node.tagName.toLowerCase();
+  const svg = node.namespaceURI === SVG;
+
+  if (tag === 'style' || name === 'target' || name === 'rel') {
+    data.keepAttr = false;
 
     return;
   }
 
-  cleanAttributes(cleaning, element);
+  if (name === 'style') {
+    const style = cleanStyleAttribute(data.attrValue);
+
+    if (style.removed) removed.add(REASONS.style);
+
+    if (style.css) data.attrValue = style.css;
+    else data.keepAttr = false;
+
+    return;
+  }
+
+  if (name === 'href' || name.endsWith(':href') || name === 'src') {
+    sanitizeAddress(removed, tag, svg, name, data);
+
+    return;
+  }
+
+  if (name.startsWith('on')) {
+    removed.add(REASONS.handler);
+    data.keepAttr = false;
+
+    return;
+  }
+
+  if (RESOURCE_ATTRIBUTES.has(name)) {
+    removed.add(REASONS.resource);
+    data.keepAttr = false;
+
+    return;
+  }
+
+  if (FORM_ATTRIBUTES.has(name)) {
+    removed.add(REASONS.form);
+    data.keepAttr = false;
+
+    return;
+  }
+
+  if (
+    svg &&
+    !TEXT_ATTRIBUTES.has(name) &&
+    !name.startsWith('aria-') &&
+    !name.startsWith('data-') &&
+    !isInertCss(data.attrValue)
+  ) {
+    removed.add(REASONS.style);
+    data.keepAttr = false;
+  }
 };
 
-/** One pass: parse as a fragment of `<body>`, keep elements, text and allowed attributes, write it out. */
+const finalizeAnchor = (node: unknown) => {
+  if (!isDomElement(node) || node.tagName.toLowerCase() !== 'a') return;
+
+  const href = node.getAttribute('href') ?? node.getAttribute('xlink:href');
+  const link = href ? linkOf(href) : null;
+
+  if (!link) return;
+
+  if (link.inPage) {
+    node.setAttribute('target', '_self');
+  } else {
+    node.setAttribute('target', '_blank');
+    node.setAttribute('rel', 'noopener noreferrer');
+  }
+};
+
+const attachHooks = (removed: Set<Reason>) => {
+  addHook('uponSanitizeElement', (node, data) => handleElement(removed, node, data.tagName));
+  addHook('uponSanitizeAttribute', (node, data) => handleAttribute(removed, node, data));
+  addHook('afterSanitizeAttributes', finalizeAnchor);
+};
+
+/** One pass: sanitize through DOMPurify (HTML5 + SVG profiles) with CSS and link hooks. */
 const cleanOnce = (html: string) => {
-  const $ = load(html, null, false);
-  const cleaning: Cleaning = { $, removed: new Set() };
-  const all = $.root().find('*').addBack();
+  const removed = new Set<Reason>();
 
-  // Comments, doctypes and processing instructions say nothing a reader sees.
-  all
-    .contents()
-    .filter((_index, node) => !isTag(node) && !isText(node))
-    .remove();
+  attachHooks(removed);
 
-  for (const element of $.root().find('*').toArray()) cleanElement(cleaning, element);
-
-  return { html: $.html(), removed: [...cleaning.removed] };
+  try {
+    return { html: sanitize(html, PURIFY_CONFIG), removed: [...removed] };
+  } finally {
+    removeAllHooks();
+  }
 };
 
 /**
- * A report's HTML with only static content left: an allowlist of HTML and SVG elements and
- * attributes, links to http, https and mailto, pictures written into the page as PNG, JPEG,
- * GIF or WebP, and styles that load nothing. Parsed and written by an HTML5 parser, so what
- * the browser reads is what was checked. `removed` says what was cut, or is empty.
+ * A report's HTML with only static content left: DOMPurify's HTML and SVG profiles, links to
+ * http, https and mailto, pictures written into the page as PNG, JPEG, GIF or WebP, and styles
+ * that load nothing (`postcss`). `removed` says what was cut, or is empty.
  *
  * Null when a second pass changes the output: markup the parser reads differently each time
  * (mutation XSS) is refused rather than published.

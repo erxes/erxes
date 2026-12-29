@@ -163,3 +163,19 @@ export const useAppConnect = ({
 };
 
 export type AppConnectFlow = ReturnType<typeof useAppConnect>;
+
+/** `useAppConnect` as the settings pages use it: a toast names the app once it is connected. */
+export const useSettingsAppConnect = (onConnected?: () => void) => {
+  const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
+  const { toast } = useHandlers();
+
+  return useAppConnect({
+    onConnected: ({ name }) => {
+      onConnected?.();
+      toast({
+        variant: 'success',
+        title: t('app-connected', '{{name}} is connected', { name }),
+      });
+    },
+  });
+};
