@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ListSection } from '../../components/ListSection';
 import { AppConnect } from './AppConnect';
 import { AppDirectory } from './AppDirectory';
-import { type AppPicking, AppTiles, connectedSlugs, suggestedApps } from './AppTile';
+import { type AppPicking, connectedSlugs, SuggestedTiles } from './AppTile';
 import { appsFirst, ConnectorItem } from './ConnectorItem';
 import { CustomMcpButton } from './CustomMcpButton';
 import { useSettingsAppConnect } from './useAppConnect';
@@ -29,7 +29,7 @@ const AppPicker = ({
 
   return (
     <>
-      <AppTiles apps={suggestedApps(popular, picking.connected)} {...picking} />
+      <SuggestedTiles popular={popular} catalog={catalog} {...picking} />
       <Button variant="secondary" size="lg" className="w-full" onClick={() => onBrowse(true)}>
         <IconLayoutGrid />
         {t('browse', 'Browse all apps')}

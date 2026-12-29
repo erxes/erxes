@@ -1,7 +1,7 @@
 import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import { z } from 'zod';
 import { VAULT_KEY } from '../apps/api/src/__tests__/fakeOneVault';
-import { coreClient, expect } from './fixtures';
+import { coreClient, expect, expectAccessible } from './fixtures';
 import { signInAsNewMember } from './newMember';
 
 export const VAULT_PORT = Number(process.env.E2E_VAULT_PORT ?? 3520);
@@ -56,3 +56,23 @@ export const signOutApp = async (
 /** Members never learn which service connects their apps. */
 export const expectNoVendor = async (page: Page) =>
   expect(await page.locator('body').ariaSnapshot()).not.toMatch(/\bOne\b|withone/iu);
+
+/** Does what opens an app's sign-in, answers it, and waits for its window to be gone. */
+export const allow = async (page: Page, app: string, opens: () => Promise<void>) => {
+  const [popup] = await Promise.all([page.waitForEvent('popup'), opens()]);
+
+  await expect(popup.getByRole('heading', { name: `Sign in to ${app}` })).toBeVisible();
+  await expectNoVendor(page);
+  await expectAccessible(page);
+
+  const closed = popup.waitForEvent('close');
+
+  await popup.getByRole('link', { name: 'Allow' }).click();
+  await closed;
+  await expect(page.getByRole('dialog', { name: `Connecting ${app}…` })).toHaveCount(0);
+};
+
+export const signIn = async (page: Page, app: string, opens: () => Promise<void>) => {
+  await allow(page, app, opens);
+  await expect(page.getByText(`${app} is connected`)).toBeVisible();
+};

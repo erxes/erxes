@@ -8,6 +8,7 @@ import {
   control,
   member,
   mount,
+  refusal,
   reset,
   serve,
   setUp,
@@ -43,6 +44,8 @@ const tiles = (name: string) =>
   [...document.querySelectorAll('section button')].filter(({ textContent }) =>
     textContent?.startsWith(name),
   );
+
+const alerts = () => document.querySelectorAll('[role="alert"]');
 
 beforeAll(async () => {
   const { i18n } = await import('~/i18n');
@@ -124,6 +127,25 @@ describe('the organisation’s connectors on Integrations', () => {
     expect(tiles('Acme')).toHaveLength(0);
   });
 
+  it('says in the All view that the catalog failed, keeps the rest, and loads it on a retry', async () => {
+    list([shared('slack-org', SLACK)]);
+
+    answers.set('GET /mcp-apps', () =>
+      refusal(500, 'INTERNAL_SERVER_ERROR', 'The app catalog is down'),
+    );
+    await open('', 'The app catalog is down');
+
+    expect(alerts()).toHaveLength(1);
+    expect(control('Disconnect Slack')).toBeDefined();
+    expect(tiles('Gmail')).toHaveLength(1);
+
+    answers.set('GET /mcp-apps', () => ({ data: [GMAIL, SLACK] }));
+    await click(control('Try again'));
+    await shows('Browse all apps2');
+    expect(alerts()).toHaveLength(0);
+    expect(callsTo('GET', '/mcp-apps')).toHaveLength(2);
+  });
+
   it('asks core for none when the member has no assistant to use them', async () => {
     member.can = (action) => action === 'integrations.manage';
     await open('?view=apps', 'All');
@@ -131,6 +153,6 @@ describe('the organisation’s connectors on Integrations', () => {
     expect(callsTo('GET', '/mcp-servers')).toEqual([]);
     expect(control('Custom MCP')).toBeUndefined();
     expect(document.body.textContent).not.toContain('Browse all apps');
-    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(alerts()).toHaveLength(0);
   });
 });

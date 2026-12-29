@@ -1,8 +1,10 @@
 import type { CatalogApp } from '@erxes/core-contract/mcpApps';
 import type { McpServer } from '@erxes/core-contract/mcpServers';
 import { IconCircleCheckFilled, IconLoader2 } from '@tabler/icons-react';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { Button, type ButtonProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { QueryState } from '~/components/QueryState';
 import { ConnectorIcon } from '~/modules/assistant/ConnectorIcon';
 
 export const AppTile = ({
@@ -72,6 +74,20 @@ export const AppTiles = ({ apps, connected, ...picking }: AppPicking & { apps: C
 /** How many popular apps a page suggests. */
 const SUGGESTED = 8;
 
-/** The first popular apps not connected yet. */
-export const suggestedApps = (popular: CatalogApp[], connected: string[]) =>
-  popular.filter(({ slug }) => !connected.includes(slug)).slice(0, SUGGESTED);
+/**
+ * The first popular apps not connected yet. They come without the catalog, so they stay when it
+ * fails, with its error and retry below.
+ */
+export const SuggestedTiles = ({
+  popular,
+  catalog,
+  ...picking
+}: AppPicking & { popular: CatalogApp[]; catalog: UseQueryResult }) => (
+  <>
+    <AppTiles
+      apps={popular.filter(({ slug }) => !picking.connected.includes(slug)).slice(0, SUGGESTED)}
+      {...picking}
+    />
+    {catalog.isError && <QueryState query={catalog}>{() => null}</QueryState>}
+  </>
+);

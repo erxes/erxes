@@ -3,7 +3,7 @@ import { Badge, Button, useFormat } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
-import { AppTiles, suggestedApps } from '../assistant/connectors/AppTile';
+import { AppTiles, SuggestedTiles } from '../assistant/connectors/AppTile';
 import { ALL, appsOf, AppViewBar, POPULAR } from '../assistant/connectors/AppViews';
 import { ListSection } from '../components/ListSection';
 import type { OrgApps } from './useOrgConnectors';
@@ -60,7 +60,7 @@ export const SuggestedApps = ({ apps, onBrowse }: AppsProps) => {
         </Button>
       }
     >
-      <AppTiles apps={suggestedApps(apps.popular, apps.picking.connected)} {...apps.picking} />
+      <SuggestedTiles popular={apps.popular} catalog={apps.catalog} {...apps.picking} />
     </AppsSection>
   );
 };
