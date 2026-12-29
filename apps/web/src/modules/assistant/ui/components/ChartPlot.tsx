@@ -3,7 +3,14 @@ import { useFormat } from 'erxes-ui';
 import { useId } from 'react';
 import type * as Recharts from 'recharts';
 import { axisOf, type ValueWriter, valueWriter } from '../../artifacts/report/values';
-import { type ChartSeries, ChartTip, colorAt, numberOf, Shares } from './ChartParts';
+import {
+  type ChartSeries,
+  ChartTip,
+  colorAt,
+  numberOf,
+  SeriesGradients,
+  Shares,
+} from './ChartParts';
 
 type Charts = typeof Recharts;
 
@@ -22,7 +29,7 @@ interface PlotProps extends ChartPlotProps {
 
 const LABELLED_MAX = 8;
 const DOTS_MAX = 24;
-const BAR_WIDTH = 24;
+const BAR_WIDTH = 26;
 const VALUE_CHAR_WIDTH = 7;
 const VALUE_GAP = 14;
 const NBSP = '\u00A0';
@@ -110,25 +117,25 @@ const Slices = ({ charts, labels, series, write }: PlotProps) => {
   }));
 
   return (
-    <div className="a2-chart-plot relative size-48 flex-none">
+    <div className="a2-chart-plot relative size-50 flex-none">
       <charts.PieChart responsive>
         <charts.Tooltip content={<ChartTip hideLabel valueText={write.full} />} />
         <charts.Pie
           data={slices}
           dataKey="value"
           nameKey="label"
-          innerRadius="66%"
-          outerRadius="92%"
-          paddingAngle={slices.length > 1 ? 2.5 : 0}
-          cornerRadius={5}
+          innerRadius="64%"
+          outerRadius="94%"
+          paddingAngle={slices.length > 1 ? 3.5 : 0}
+          cornerRadius={8}
           stroke="none"
         />
       </charts.PieChart>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-lg font-semibold tracking-tight text-(--a2-ink) tabular-nums">
+        <span className="text-xl font-bold tracking-tighter text-(--a2-ink) tabular-nums">
           {write.short(total)}
         </span>
-        <span className="text-3xs font-medium tracking-wider text-(--a2-ink-subtle) uppercase">
+        <span className="font-mono text-3xs font-semibold tracking-widest text-(--a2-ink-subtle) uppercase">
           Total
         </span>
       </div>
@@ -137,7 +144,7 @@ const Slices = ({ charts, labels, series, write }: PlotProps) => {
 };
 
 const Rows = (props: PlotProps) => {
-  const { charts, labels, series, write } = props;
+  const { charts, labels, series, write, gradPrefix } = props;
   const values = series.flatMap((item) => item.values);
 
   const room =
@@ -149,8 +156,15 @@ const Rows = (props: PlotProps) => {
       layout="vertical"
       data={rowsOf(labels, series)}
       margin={{ right: 4 }}
-      barCategoryGap="24%"
+      barCategoryGap="26%"
     >
+      <SeriesGradients
+        prefix={`${gradPrefix}-h`}
+        series={series}
+        direction="horizontal"
+        from={0.68}
+        to={1}
+      />
       <charts.XAxis
         type="number"
         hide
@@ -174,9 +188,9 @@ const Rows = (props: PlotProps) => {
           key={item.name}
           name={item.name}
           dataKey={keyOf(index)}
-          fill={colorAt(index)}
-          background={{ fill: 'var(--a2-surface-sunk)', radius: 6 }}
-          radius={[0, 6, 6, 0]}
+          fill={`url(#${gradPrefix}-h-${index})`}
+          background={{ fill: 'var(--a2-surface-sunk)', radius: 9 }}
+          radius={[9, 9, 9, 9]}
           maxBarSize={18}
         >
           {valueLabel(props, 'right')}
@@ -191,32 +205,18 @@ const Lines = (props: PlotProps) => {
 
   const dotOf = (index: number) =>
     labels.length <= DOTS_MAX && {
-      r: 3.5,
-      fill: colorAt(index),
-      stroke: 'var(--a2-surface)',
-      strokeWidth: 2,
+      r: 4,
+      fill: 'var(--a2-surface-solid)',
+      stroke: colorAt(index),
+      strokeWidth: 2.5,
     };
 
   const Chart = kind === 'area' ? charts.AreaChart : charts.LineChart;
 
   return (
-    <Chart responsive data={rowsOf(labels, series)} margin={{ top: 22, right: 14 }}>
+    <Chart responsive data={rowsOf(labels, series)} margin={{ top: 18, right: 14 }}>
       {kind === 'area' && (
-        <defs>
-          {series.map((item, index) => (
-            <linearGradient
-              key={item.name}
-              id={`${gradPrefix}-${index}`}
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="1"
-            >
-              <stop offset="0%" stopColor={colorAt(index)} stopOpacity={0.34} />
-              <stop offset="100%" stopColor={colorAt(index)} stopOpacity={0.02} />
-            </linearGradient>
-          ))}
-        </defs>
+        <SeriesGradients prefix={gradPrefix} series={series} from={0.42} to={0.01} />
       )}
       <Axes {...props} />
       {series.map((item, index) =>
@@ -227,10 +227,10 @@ const Lines = (props: PlotProps) => {
             type="monotone"
             dataKey={keyOf(index)}
             stroke={colorAt(index)}
-            strokeWidth={2.5}
+            strokeWidth={2.75}
             fill={`url(#${gradPrefix}-${index})`}
             dot={dotOf(index)}
-            activeDot={{ r: 6, strokeWidth: 2, stroke: 'var(--a2-surface-raised)' }}
+            activeDot={{ r: 6, strokeWidth: 2.5, stroke: 'var(--a2-surface-raised)' }}
           />
         ) : (
           <charts.Line
@@ -239,9 +239,9 @@ const Lines = (props: PlotProps) => {
             type="monotone"
             dataKey={keyOf(index)}
             stroke={colorAt(index)}
-            strokeWidth={2.5}
+            strokeWidth={2.75}
             dot={dotOf(index)}
-            activeDot={{ r: 6, strokeWidth: 2, stroke: 'var(--a2-surface-raised)' }}
+            activeDot={{ r: 6, strokeWidth: 2.5, stroke: 'var(--a2-surface-raised)' }}
           />
         ),
       )}
@@ -250,18 +250,19 @@ const Lines = (props: PlotProps) => {
 };
 
 const Columns = (props: PlotProps) => {
-  const { charts, labels, series } = props;
+  const { charts, labels, series, gradPrefix } = props;
 
   return (
-    <charts.BarChart responsive data={rowsOf(labels, series)} margin={{ top: 22 }} barGap={4}>
+    <charts.BarChart responsive data={rowsOf(labels, series)} margin={{ top: 20 }} barGap={5}>
+      <SeriesGradients prefix={`${gradPrefix}-b`} series={series} from={1} to={0.58} />
       <Axes {...props} />
       {series.map((item, index) => (
         <charts.Bar
           key={item.name}
           name={item.name}
           dataKey={keyOf(index)}
-          fill={colorAt(index)}
-          radius={[5, 5, 0, 0]}
+          fill={`url(#${gradPrefix}-b-${index})`}
+          radius={[8, 8, 2, 2]}
           maxBarSize={BAR_WIDTH}
         >
           {valueLabel(props, 'top')}

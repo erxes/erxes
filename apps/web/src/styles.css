@@ -797,143 +797,201 @@
   }
 }
 
-/* Bespoke A2UI visual design system (independent of erxes-ui primitives). */
+/* Bespoke A2UI visual design system — Warm Obsidian & Atelier Paper (independent of erxes-ui). */
 @utility a2ui-root {
-  --a2-surface: oklch(1 0 0);
-  --a2-surface-raised: oklch(0.996 0.001 264);
-  --a2-surface-sunk: oklch(0.968 0.002 264);
-  --a2-surface-hover: oklch(0.954 0.004 264);
-  --a2-border: oklch(0.2 0.008 264 / 0.095);
-  --a2-border-strong: oklch(0.2 0.01 264 / 0.165);
-  --a2-specular: oklch(1 0 0 / 0.92);
-  --a2-ink: oklch(0.175 0.008 264);
-  --a2-ink-muted: oklch(0.45 0.008 264);
-  --a2-ink-subtle: oklch(0.54 0.006 264);
+  --a2-surface: linear-gradient(180deg, oklch(0.999 0.002 82), oklch(0.985 0.006 82));
+  --a2-surface-solid: oklch(0.994 0.004 82);
+  --a2-surface-raised: oklch(1 0.002 82);
+  --a2-surface-sunk: oklch(0.948 0.011 80);
+  --a2-surface-hover: oklch(0.935 0.013 78);
+  --a2-border: oklch(0.28 0.02 60 / 0.11);
+  --a2-border-strong: oklch(0.28 0.022 60 / 0.19);
+  --a2-specular: oklch(1 0 0 / 0.95);
+  --a2-ink: oklch(0.185 0.015 50);
+  --a2-ink-muted: oklch(0.44 0.016 55);
+  --a2-ink-subtle: oklch(0.53 0.014 58);
   --a2-shadow-sm:
-    0 1px 2px oklch(0.14 0.01 264 / 0.045), 0 4px 12px -4px oklch(0.14 0.01 264 / 0.055);
+    inset 0 1px 0 0 var(--a2-specular), 0 1px 2px oklch(0.22 0.02 55 / 0.06),
+    0 8px 20px -10px oklch(0.22 0.03 55 / 0.12);
   --a2-shadow-md:
-    0 1px 2px oklch(0.14 0.01 264 / 0.055), 0 12px 28px -12px oklch(0.14 0.02 264 / 0.12);
+    inset 0 1px 0 0 var(--a2-specular), 0 2px 6px oklch(0.22 0.02 55 / 0.07),
+    0 18px 40px -16px oklch(0.22 0.03 55 / 0.18);
   --a2-shadow-lg:
-    0 4px 14px oklch(0.14 0.01 264 / 0.08), 0 28px 64px -20px oklch(0.14 0.02 264 / 0.24);
-  --a2-cta: oklch(0.18 0.008 264);
-  --a2-cta-hover: oklch(0.25 0.01 264);
-  --a2-cta-on: oklch(0.99 0 0);
-  --a2-accent: oklch(0.53 0.19 260);
-  --a2-accent-2: oklch(0.58 0.17 272);
-  --a2-accent-ink: oklch(0.46 0.19 260);
-  --a2-accent-on: oklch(0.99 0 0);
-  --a2-accent-soft: oklch(0.53 0.19 260 / 0.085);
-  --a2-accent-ring: oklch(0.53 0.19 260 / 0.22);
-  --a2-highlight-row: oklch(0.53 0.19 260 / 0.055);
-  --a2-good: oklch(0.56 0.16 158);
-  --a2-good-ink: oklch(0.4 0.14 158);
-  --a2-good-soft: oklch(0.56 0.16 158 / 0.1);
-  --a2-good-border: oklch(0.56 0.16 158 / 0.24);
-  --a2-info: oklch(0.55 0.17 248);
-  --a2-info-ink: oklch(0.43 0.15 248);
-  --a2-info-soft: oklch(0.55 0.17 248 / 0.1);
-  --a2-info-border: oklch(0.55 0.17 248 / 0.24);
-  --a2-warning: oklch(0.68 0.16 70);
-  --a2-warning-ink: oklch(0.46 0.14 64);
-  --a2-warning-soft: oklch(0.72 0.16 72 / 0.12);
-  --a2-warning-border: oklch(0.68 0.16 70 / 0.28);
-  --a2-bad: oklch(0.57 0.2 22);
-  --a2-bad-ink: oklch(0.47 0.19 22);
-  --a2-bad-soft: oklch(0.57 0.2 22 / 0.1);
-  --a2-bad-border: oklch(0.57 0.2 22 / 0.26);
-  --a2-series-1: oklch(0.53 0.19 260);
-  --a2-series-2: oklch(0.57 0.15 168);
-  --a2-series-3: oklch(0.68 0.16 70);
-  --a2-series-4: oklch(0.59 0.19 20);
-  --a2-series-5: oklch(0.56 0.18 294);
-  --a2-series-6: oklch(0.57 0.14 214);
+    inset 0 1px 0 0 var(--a2-specular), 0 6px 18px oklch(0.22 0.02 55 / 0.1),
+    0 32px 72px -18px oklch(0.18 0.03 50 / 0.28);
+  --a2-inset: inset 0 1.5px 3px oklch(0.2 0.02 55 / 0.08);
+  --a2-cta: linear-gradient(180deg, oklch(0.58 0.19 39), oklch(0.5 0.19 35));
+  --a2-cta-hover: linear-gradient(180deg, oklch(0.54 0.2 39), oklch(0.46 0.19 35));
+  --a2-cta-on: oklch(0.99 0.004 82);
+  --a2-cta-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.3), 0 2px 6px oklch(0.5 0.19 35 / 0.28),
+    0 8px 20px -8px oklch(0.5 0.19 35 / 0.44);
+  --a2-accent: oklch(0.56 0.19 38);
+  --a2-accent-2: oklch(0.68 0.17 60);
+  --a2-accent-ink: oklch(0.46 0.18 35);
+  --a2-accent-on: oklch(0.99 0.004 82);
+  --a2-accent-soft: oklch(0.56 0.19 38 / 0.1);
+  --a2-accent-ring: oklch(0.56 0.19 38 / 0.26);
+  --a2-highlight-row: oklch(0.56 0.19 38 / 0.065);
+  --a2-good: oklch(0.52 0.15 162);
+  --a2-good-ink: oklch(0.37 0.13 162);
+  --a2-good-soft: oklch(0.52 0.15 162 / 0.11);
+  --a2-good-border: oklch(0.52 0.15 162 / 0.26);
+  --a2-info: oklch(0.52 0.16 250);
+  --a2-info-ink: oklch(0.4 0.15 250);
+  --a2-info-soft: oklch(0.52 0.16 250 / 0.11);
+  --a2-info-border: oklch(0.52 0.16 250 / 0.26);
+  --a2-warning: oklch(0.66 0.16 70);
+  --a2-warning-ink: oklch(0.44 0.14 60);
+  --a2-warning-soft: oklch(0.68 0.16 72 / 0.14);
+  --a2-warning-border: oklch(0.66 0.16 70 / 0.32);
+  --a2-bad: oklch(0.54 0.2 20);
+  --a2-bad-ink: oklch(0.44 0.19 20);
+  --a2-bad-soft: oklch(0.54 0.2 20 / 0.11);
+  --a2-bad-border: oklch(0.54 0.2 20 / 0.28);
+  --a2-series-1: oklch(0.56 0.2 32);
+  --a2-series-2: oklch(0.52 0.15 166);
+  --a2-series-3: oklch(0.66 0.16 74);
+  --a2-series-4: oklch(0.52 0.17 254);
+  --a2-series-5: oklch(0.55 0.17 332);
+  --a2-series-6: oklch(0.54 0.13 208);
+  --a2-dot: oklch(0.28 0.02 60 / 0.14);
   color: var(--a2-ink);
   font-feature-settings:
     'cv02' 1,
     'cv03' 1,
     'cv04' 1;
   & :not(pre) > code {
-    border-radius: 0.375rem;
-    border: 1px solid var(--a2-border);
+    border-radius: 9999px;
+    border: 1px solid var(--a2-border-strong);
     background: var(--a2-surface-sunk);
-    padding: 0.1rem 0.38rem;
-    font-size: 0.85em;
+    padding: 0.1rem 0.5rem;
+    font-size: 0.82em;
     font-weight: 500;
-    color: var(--a2-ink);
+    color: var(--a2-accent-ink);
   }
   @variant dark {
-    --a2-surface: oklch(0.205 0.004 264);
-    --a2-surface-raised: oklch(0.232 0.005 264);
-    --a2-surface-sunk: oklch(0.168 0.004 264);
-    --a2-surface-hover: oklch(0.258 0.006 264);
-    --a2-border: oklch(1 0 0 / 0.085);
-    --a2-border-strong: oklch(1 0 0 / 0.155);
-    --a2-specular: oklch(1 0 0 / 0.06);
-    --a2-ink: oklch(0.955 0.003 264);
-    --a2-ink-muted: oklch(0.71 0.006 264);
-    --a2-ink-subtle: oklch(0.6 0.006 264);
-    --a2-shadow-sm: inset 0 1px 0 0 var(--a2-specular), 0 6px 18px -12px oklch(0 0 0 / 0.55);
-    --a2-shadow-md: inset 0 1px 0 0 var(--a2-specular), 0 16px 36px -18px oklch(0 0 0 / 0.72);
-    --a2-shadow-lg: inset 0 1px 0 0 oklch(1 0 0 / 0.09), 0 32px 72px -18px oklch(0 0 0 / 0.88);
-    --a2-cta: oklch(0.96 0.003 264);
-    --a2-cta-hover: oklch(1 0 0);
-    --a2-cta-on: oklch(0.145 0.006 264);
-    --a2-accent: oklch(0.67 0.17 258);
-    --a2-accent-2: oklch(0.7 0.15 272);
-    --a2-accent-ink: oklch(0.79 0.13 258);
-    --a2-accent-on: oklch(0.99 0 0);
-    --a2-accent-soft: oklch(0.67 0.17 258 / 0.14);
-    --a2-accent-ring: oklch(0.67 0.17 258 / 0.3);
-    --a2-highlight-row: oklch(0.67 0.17 258 / 0.085);
-    --a2-good: oklch(0.73 0.15 160);
-    --a2-good-ink: oklch(0.8 0.14 160);
-    --a2-good-soft: oklch(0.73 0.15 160 / 0.12);
-    --a2-good-border: oklch(0.73 0.15 160 / 0.25);
-    --a2-info: oklch(0.72 0.14 248);
-    --a2-info-ink: oklch(0.8 0.13 248);
-    --a2-info-soft: oklch(0.72 0.14 248 / 0.12);
-    --a2-info-border: oklch(0.72 0.14 248 / 0.25);
-    --a2-warning: oklch(0.8 0.15 76);
-    --a2-warning-ink: oklch(0.86 0.13 78);
-    --a2-warning-soft: oklch(0.8 0.15 76 / 0.12);
-    --a2-warning-border: oklch(0.8 0.15 76 / 0.27);
-    --a2-bad: oklch(0.71 0.18 22);
-    --a2-bad-ink: oklch(0.8 0.15 22);
-    --a2-bad-soft: oklch(0.71 0.18 22 / 0.12);
-    --a2-bad-border: oklch(0.71 0.18 22 / 0.27);
-    --a2-series-1: oklch(0.67 0.17 258);
-    --a2-series-2: oklch(0.73 0.14 168);
-    --a2-series-3: oklch(0.8 0.15 76);
-    --a2-series-4: oklch(0.71 0.17 18);
-    --a2-series-5: oklch(0.72 0.16 294);
-    --a2-series-6: oklch(0.75 0.12 214);
+    --a2-surface: linear-gradient(180deg, oklch(0.215 0.01 55), oklch(0.178 0.008 55));
+    --a2-surface-solid: oklch(0.195 0.009 55);
+    --a2-surface-raised: oklch(0.242 0.011 55);
+    --a2-surface-sunk: oklch(0.135 0.007 52);
+    --a2-surface-hover: oklch(0.268 0.012 55);
+    --a2-border: oklch(0.92 0.02 75 / 0.095);
+    --a2-border-strong: oklch(0.92 0.022 75 / 0.18);
+    --a2-specular: oklch(0.96 0.02 75 / 0.09);
+    --a2-ink: oklch(0.962 0.01 80);
+    --a2-ink-muted: oklch(0.735 0.014 74);
+    --a2-ink-subtle: oklch(0.59 0.014 70);
+    --a2-shadow-sm:
+      inset 0 1px 0 0 var(--a2-specular), 0 1px 2px oklch(0 0 0 / 0.35),
+      0 12px 28px -14px oklch(0 0 0 / 0.65);
+    --a2-shadow-md:
+      inset 0 1px 0 0 var(--a2-specular), 0 2px 8px oklch(0 0 0 / 0.45),
+      0 22px 46px -18px oklch(0 0 0 / 0.8);
+    --a2-shadow-lg:
+      inset 0 1px 0 0 oklch(0.98 0.02 75 / 0.13), 0 8px 24px oklch(0 0 0 / 0.55),
+      0 36px 80px -18px oklch(0 0 0 / 0.92);
+    --a2-inset: inset 0 1.5px 3px oklch(0 0 0 / 0.42);
+    --a2-cta: linear-gradient(180deg, oklch(0.78 0.16 52), oklch(0.67 0.19 36));
+    --a2-cta-hover: linear-gradient(180deg, oklch(0.82 0.16 54), oklch(0.71 0.19 38));
+    --a2-cta-on: oklch(0.145 0.015 45);
+    --a2-cta-shadow:
+      inset 0 1px 0 oklch(1 0.04 80 / 0.45), 0 2px 8px oklch(0.67 0.19 36 / 0.3),
+      0 10px 26px -10px oklch(0.67 0.19 36 / 0.55);
+    --a2-accent: oklch(0.71 0.18 40);
+    --a2-accent-2: oklch(0.8 0.15 66);
+    --a2-accent-ink: oklch(0.84 0.13 50);
+    --a2-accent-on: oklch(0.145 0.015 45);
+    --a2-accent-soft: oklch(0.71 0.18 40 / 0.15);
+    --a2-accent-ring: oklch(0.71 0.18 40 / 0.34);
+    --a2-highlight-row: oklch(0.71 0.18 40 / 0.095);
+    --a2-good: oklch(0.74 0.15 162);
+    --a2-good-ink: oklch(0.83 0.13 162);
+    --a2-good-soft: oklch(0.74 0.15 162 / 0.13);
+    --a2-good-border: oklch(0.74 0.15 162 / 0.28);
+    --a2-info: oklch(0.72 0.15 248);
+    --a2-info-ink: oklch(0.82 0.13 248);
+    --a2-info-soft: oklch(0.72 0.15 248 / 0.13);
+    --a2-info-border: oklch(0.72 0.15 248 / 0.28);
+    --a2-warning: oklch(0.81 0.15 78);
+    --a2-warning-ink: oklch(0.88 0.13 80);
+    --a2-warning-soft: oklch(0.81 0.15 78 / 0.14);
+    --a2-warning-border: oklch(0.81 0.15 78 / 0.3);
+    --a2-bad: oklch(0.7 0.19 22);
+    --a2-bad-ink: oklch(0.82 0.15 22);
+    --a2-bad-soft: oklch(0.7 0.19 22 / 0.14);
+    --a2-bad-border: oklch(0.7 0.19 22 / 0.3);
+    --a2-series-1: oklch(0.72 0.18 38);
+    --a2-series-2: oklch(0.74 0.15 166);
+    --a2-series-3: oklch(0.81 0.15 80);
+    --a2-series-4: oklch(0.72 0.15 254);
+    --a2-series-5: oklch(0.73 0.16 332);
+    --a2-series-6: oklch(0.76 0.12 208);
+    --a2-dot: oklch(0.92 0.02 75 / 0.11);
   }
 }
 
 @utility a2-card {
   position: relative;
   border: 1px solid var(--a2-border);
-  border-radius: 0.9rem;
+  border-radius: 1.25rem;
   background: var(--a2-surface);
   box-shadow: var(--a2-shadow-sm);
   transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease;
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+@utility a2-ask-card {
+  position: relative;
+  border: 1px solid color-mix(in oklab, var(--a2-accent) 28%, var(--a2-border));
+  border-radius: 1.25rem;
+  background:
+    radial-gradient(90% 55% at 0% 0%, var(--a2-accent-soft) 0%, transparent 65%), var(--a2-surface);
+  box-shadow: var(--a2-shadow-md);
+}
+
+@utility a2-agent-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--a2-border);
+  border-radius: 1.25rem;
+  background:
+    radial-gradient(85% 90% at 0% 0%, var(--a2-agent-aura, transparent) 0%, transparent 62%),
+    var(--a2-surface);
+  box-shadow: var(--a2-shadow-sm);
+}
+
+@utility a2-dot-canvas {
+  background-image: radial-gradient(var(--a2-dot) 1px, transparent 1px);
+  background-size: 14px 14px;
 }
 
 @utility a2-divider-h {
   width: 100%;
   height: 1px;
   border: 0;
-  background: var(--a2-border);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--a2-border-strong) 14%,
+    var(--a2-border-strong) 86%,
+    transparent 100%
+  );
 }
 
 @utility a2-divider-v {
   align-self: stretch;
   width: 1px;
-  min-height: 1.15rem;
+  min-height: 1.25rem;
   border: 0;
-  background: var(--a2-border-strong);
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    var(--a2-border-strong) 20%,
+    var(--a2-border-strong) 80%,
+    transparent 100%
+  );
 }
 
 @utility a2-scroll-x {
@@ -944,58 +1002,58 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.42rem;
-  border-radius: 0.625rem;
+  gap: 0.45rem;
+  border-radius: 9999px;
   font-size: 0.8125rem;
   line-height: 1.15;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  letter-spacing: -0.012em;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
   transition:
-    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
-    background 140ms ease,
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    color 140ms ease;
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease;
   &:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px var(--a2-accent-ring);
   }
   &:active:not(:disabled) {
-    transform: scale(0.975);
+    transform: translateY(1px) scale(0.98);
   }
   &:disabled {
-    opacity: 0.45;
+    opacity: 0.42;
     cursor: not-allowed;
   }
 }
 
 @utility a2-btn-sm {
-  min-height: 1.95rem;
-  padding: 0.35rem 0.78rem;
+  min-height: 2.1rem;
+  padding: 0.4rem 0.95rem;
 }
 
 @utility a2-btn-md {
-  min-height: 2.25rem;
-  padding: 0.45rem 0.95rem;
+  min-height: 2.4rem;
+  padding: 0.5rem 1.15rem;
 }
 
 @utility a2-btn-lg {
-  min-height: 2.65rem;
-  padding: 0.6rem 1.25rem;
+  min-height: 2.8rem;
+  padding: 0.65rem 1.45rem;
   font-size: 0.875rem;
 }
 
 @utility a2-btn-primary {
-  border: 1px solid transparent;
+  border: 1px solid color-mix(in oklab, var(--a2-accent) 40%, transparent);
   background: var(--a2-cta);
   color: var(--a2-cta-on);
-  box-shadow: 0 1px 2px oklch(0 0 0 / 0.16);
+  box-shadow: var(--a2-cta-shadow);
   &:hover:not(:disabled) {
     background: var(--a2-cta-hover);
-    box-shadow: 0 4px 12px -4px oklch(0 0 0 / 0.28);
+    transform: translateY(-0.5px);
   }
 }
 
@@ -1006,7 +1064,7 @@
   box-shadow: var(--a2-shadow-sm);
   &:hover:not(:disabled) {
     background: var(--a2-surface-hover);
-    border-color: color-mix(in oklab, var(--a2-ink) 26%, transparent);
+    border-color: color-mix(in oklab, var(--a2-accent) 40%, var(--a2-border-strong));
   }
 }
 
@@ -1023,77 +1081,83 @@
 @utility a2-tablist {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.2rem;
-  padding: 0.2rem;
-  border-radius: 0.7rem;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 9999px;
   border: 1px solid var(--a2-border);
   background: var(--a2-surface-sunk);
+  box-shadow: var(--a2-inset);
 }
 
 @utility a2-tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.34rem 0.78rem;
-  border-radius: 0.5rem;
+  gap: 0.4rem;
+  padding: 0.38rem 0.95rem;
+  border-radius: 9999px;
   font-size: 0.8125rem;
   font-weight: 500;
   letter-spacing: -0.01em;
   color: var(--a2-ink-muted);
   cursor: pointer;
   transition:
-    background 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease;
+    background 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
   &:hover:not([aria-selected='true']) {
     color: var(--a2-ink);
   }
   &[aria-selected='true'] {
     background: var(--a2-surface-raised);
     color: var(--a2-ink);
+    font-weight: 600;
     box-shadow:
+      inset 0 1px 0 var(--a2-specular),
       0 0 0 1px var(--a2-border-strong),
-      0 1px 3px oklch(0 0 0 / 0.12);
+      0 3px 10px -3px oklch(0 0 0 / 0.22);
   }
   &:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2.5px var(--a2-accent-ring);
+    box-shadow: 0 0 0 3px var(--a2-accent-ring);
   }
 }
 
 @utility a2-input {
   width: 100%;
-  min-height: 2.45rem;
+  min-height: 2.65rem;
   border: 1px solid var(--a2-border-strong);
-  border-radius: 0.625rem;
+  border-radius: 0.85rem;
   background: var(--a2-surface-sunk);
+  box-shadow: var(--a2-inset);
   color: var(--a2-ink);
   font-size: 0.875rem;
-  line-height: 1.4;
-  padding: 0.5rem 0.78rem;
+  line-height: 1.45;
+  padding: 0.55rem 0.9rem;
   transition:
-    border-color 140ms ease,
-    background 140ms ease,
-    box-shadow 140ms ease;
+    border-color 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease;
   &::placeholder {
     color: var(--a2-ink-subtle);
   }
   &:hover:not(:disabled):not(:focus) {
-    border-color: color-mix(in oklab, var(--a2-ink) 26%, transparent);
+    border-color: color-mix(in oklab, var(--a2-ink) 30%, transparent);
   }
   &:focus {
     outline: none;
     background: var(--a2-surface-raised);
     border-color: var(--a2-accent);
-    box-shadow: 0 0 0 3px var(--a2-accent-ring);
+    box-shadow:
+      inset 0 1px 0 var(--a2-specular),
+      0 0 0 3.5px var(--a2-accent-ring);
   }
   &[aria-invalid='true'] {
     border-color: var(--a2-bad);
-    background: color-mix(in oklab, var(--a2-bad) 4%, var(--a2-surface-sunk));
+    background: color-mix(in oklab, var(--a2-bad) 5%, var(--a2-surface-sunk));
     box-shadow: 0 0 0 3px var(--a2-bad-soft);
   }
   &:disabled {
-    opacity: 0.55;
+    opacity: 0.52;
     cursor: not-allowed;
   }
 }
@@ -1108,14 +1172,16 @@
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 0.4rem;
+  height: 0.65rem;
   border-radius: 9999px;
+  border: 1px solid var(--a2-border);
+  box-shadow: var(--a2-inset);
   background: linear-gradient(
     90deg,
     var(--a2-accent) 0%,
-    var(--a2-accent) var(--a2-pct, 0%),
-    var(--a2-border-strong) var(--a2-pct, 0%),
-    var(--a2-border-strong) 100%
+    var(--a2-accent-2) var(--a2-pct, 0%),
+    var(--a2-surface-sunk) var(--a2-pct, 0%),
+    var(--a2-surface-sunk) 100%
   );
   cursor: pointer;
   &:focus-visible {
@@ -1123,64 +1189,86 @@
     box-shadow: 0 0 0 4px var(--a2-accent-ring);
   }
   &:disabled {
-    opacity: 0.5;
+    opacity: 0.48;
     cursor: not-allowed;
   }
   &::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 1.1rem;
-    height: 1.1rem;
+    width: 1.35rem;
+    height: 1.35rem;
     border-radius: 9999px;
-    border: 1.5px solid color-mix(in oklab, var(--a2-ink) 16%, var(--a2-accent));
-    background: oklch(0.99 0 0);
+    border: 2px solid var(--a2-accent);
+    background: radial-gradient(
+      circle at center,
+      var(--a2-accent) 0%,
+      var(--a2-accent) 22%,
+      oklch(0.99 0.005 82) 24%,
+      oklch(0.96 0.01 80) 100%
+    );
     box-shadow:
-      0 1px 3px oklch(0 0 0 / 0.25),
-      0 3px 8px -2px oklch(0 0 0 / 0.22);
+      0 2px 6px oklch(0 0 0 / 0.32),
+      0 4px 12px -2px oklch(0 0 0 / 0.25);
     transition:
-      transform 130ms ease,
-      box-shadow 130ms ease;
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 140ms ease;
   }
   &::-webkit-slider-thumb:hover {
-    transform: scale(1.1);
+    transform: scale(1.12);
     box-shadow:
-      0 0 0 4px var(--a2-accent-ring),
-      0 2px 6px oklch(0 0 0 / 0.28);
+      0 0 0 5px var(--a2-accent-ring),
+      0 3px 10px oklch(0 0 0 / 0.34);
   }
   &::-moz-range-thumb {
-    width: 1.1rem;
-    height: 1.1rem;
+    width: 1.35rem;
+    height: 1.35rem;
     border-radius: 9999px;
-    border: 1.5px solid color-mix(in oklab, var(--a2-ink) 16%, var(--a2-accent));
-    background: oklch(0.99 0 0);
-    box-shadow: 0 1px 4px oklch(0 0 0 / 0.25);
-    transition: transform 130ms ease;
+    border: 2px solid var(--a2-accent);
+    background: radial-gradient(
+      circle at center,
+      var(--a2-accent) 0%,
+      var(--a2-accent) 22%,
+      oklch(0.99 0.005 82) 24%,
+      oklch(0.96 0.01 80) 100%
+    );
+    box-shadow: 0 2px 6px oklch(0 0 0 / 0.32);
+    transition: transform 140ms ease;
   }
 }
 
 @utility a2-choice-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.85rem;
   width: 100%;
-  padding: 0.75rem 0.9rem;
-  border-radius: 0.8rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
   border: 1px solid var(--a2-border);
   background: var(--a2-surface-raised);
+  box-shadow: var(--a2-shadow-sm);
   text-align: left;
   cursor: pointer;
   transition:
-    border-color 140ms ease,
-    background 140ms ease,
-    box-shadow 140ms ease;
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease;
   &:hover:not(:disabled) {
+    transform: translateY(-1px);
     border-color: var(--a2-border-strong);
     background: var(--a2-surface-hover);
   }
   &[data-selected='true'] {
     border-color: var(--a2-accent);
-    background: color-mix(in oklab, var(--a2-accent) 7%, var(--a2-surface-raised));
-    box-shadow: 0 0 0 1px color-mix(in oklab, var(--a2-accent) 55%, transparent);
+    background:
+      radial-gradient(95% 110% at 100% 0%, var(--a2-accent-soft) 0%, transparent 65%),
+      var(--a2-surface-raised);
+    box-shadow:
+      inset 0 1px 0 var(--a2-specular),
+      0 0 0 1px color-mix(in oklab, var(--a2-accent) 50%, transparent),
+      0 10px 24px -12px var(--a2-accent-ring);
   }
   &:focus-visible {
     outline: none;
@@ -1191,8 +1279,8 @@
 @utility a2-choice-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.36rem 0.78rem;
+  gap: 0.4rem;
+  padding: 0.44rem 0.95rem;
   border-radius: 9999px;
   border: 1px solid var(--a2-border-strong);
   background: var(--a2-surface-raised);
@@ -1200,18 +1288,23 @@
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
+  box-shadow: var(--a2-shadow-sm);
   transition:
+    transform 130ms ease,
     border-color 140ms ease,
     background 140ms ease,
     color 140ms ease;
   &:hover:not(:disabled) {
-    border-color: color-mix(in oklab, var(--a2-ink) 28%, transparent);
+    transform: translateY(-0.5px);
+    border-color: color-mix(in oklab, var(--a2-accent) 45%, var(--a2-border-strong));
     color: var(--a2-ink);
   }
   &[data-selected='true'] {
-    border-color: var(--a2-accent);
-    background: var(--a2-accent-soft);
-    color: var(--a2-accent-ink);
+    border-color: color-mix(in oklab, var(--a2-accent) 55%, transparent);
+    background: var(--a2-cta);
+    color: var(--a2-cta-on);
+    font-weight: 600;
+    box-shadow: var(--a2-cta-shadow);
   }
   &:focus-visible {
     outline: none;
@@ -1221,17 +1314,18 @@
 
 @utility a2-choice-group {
   overflow: hidden;
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   border: 1px solid var(--a2-border);
-  background: var(--a2-surface);
+  background: var(--a2-surface-sunk);
+  box-shadow: var(--a2-inset);
 }
 
 @utility a2-choice-row {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.75rem;
   width: 100%;
-  padding: 0.62rem 0.82rem;
+  padding: 0.72rem 0.95rem;
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -1241,6 +1335,7 @@
   }
   &[data-selected='true'] {
     background: var(--a2-highlight-row);
+    box-shadow: inset 3px 0 0 var(--a2-accent);
   }
   &:focus-visible {
     outline: none;
@@ -1251,46 +1346,86 @@
 @utility a2-check-row {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.55rem 0.8rem;
-  border-radius: 0.65rem;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.7rem 0.95rem;
+  border-radius: 1rem;
   border: 1px solid var(--a2-border);
-  background: var(--a2-surface);
+  background: var(--a2-surface-raised);
+  box-shadow: var(--a2-shadow-sm);
   cursor: pointer;
   transition:
-    border-color 140ms ease,
-    background 140ms ease;
+    border-color 150ms ease,
+    background 150ms ease;
   &:hover {
     border-color: var(--a2-border-strong);
     background: var(--a2-surface-hover);
   }
   &[data-selected='true'] {
-    border-color: color-mix(in oklab, var(--a2-accent) 45%, var(--a2-border));
-    background: var(--a2-highlight-row);
+    border-color: color-mix(in oklab, var(--a2-accent) 48%, var(--a2-border));
+    background:
+      linear-gradient(90deg, transparent 50%, var(--a2-accent-soft) 100%), var(--a2-surface-raised);
+  }
+}
+
+@utility a2-toggle-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 2.55rem;
+  height: 1.45rem;
+  flex-shrink: 0;
+  padding: 0.16rem;
+  border-radius: 9999px;
+  border: 1px solid var(--a2-border-strong);
+  background: var(--a2-surface-sunk);
+  box-shadow: var(--a2-inset);
+  transition:
+    background 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease;
+  &[data-selected='true'] {
+    border-color: color-mix(in oklab, var(--a2-accent) 50%, transparent);
+    background: var(--a2-cta);
+    box-shadow: inset 0 1px 1px oklch(0 0 0 / 0.15);
+  }
+}
+
+@utility a2-toggle-thumb {
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 9999px;
+  background: oklch(0.99 0.004 82);
+  box-shadow: 0 1px 3px oklch(0 0 0 / 0.32);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  .a2-toggle-track[data-selected='true'] & {
+    transform: translateX(1.08rem);
   }
 }
 
 @utility a2-suggestion {
   display: inline-flex;
   align-items: center;
-  gap: 0.38rem;
-  padding: 0.38rem 0.8rem;
+  gap: 0.45rem;
+  padding: 0.46rem 0.95rem;
   border-radius: 9999px;
   border: 1px solid var(--a2-border-strong);
-  background: var(--a2-surface);
+  background: var(--a2-surface-raised);
+  box-shadow: var(--a2-shadow-sm);
   color: var(--a2-ink);
   font-size: 0.8125rem;
   font-weight: 500;
   letter-spacing: -0.01em;
   cursor: pointer;
   transition:
-    transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 140ms ease,
-    background 140ms ease;
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease;
   &:hover:not(:disabled) {
-    transform: translateY(-1px);
-    border-color: color-mix(in oklab, var(--a2-ink) 32%, transparent);
+    transform: translateY(-1.5px);
+    border-color: color-mix(in oklab, var(--a2-accent) 50%, var(--a2-border-strong));
     background: var(--a2-surface-hover);
+    box-shadow: var(--a2-shadow-md);
   }
   &:disabled {
     opacity: 0.45;
@@ -1304,30 +1439,31 @@
 
 @utility a2-dialog {
   margin: auto;
-  width: min(32rem, calc(100vw - 2rem));
-  max-height: 85dvh;
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: 86dvh;
   overflow-y: auto;
-  border-radius: 1rem;
+  border-radius: 1.5rem;
   border: 1px solid var(--a2-border-strong);
-  background: var(--a2-surface-raised);
+  background: var(--a2-surface);
   color: var(--a2-ink);
   box-shadow: var(--a2-shadow-lg);
-  padding: 1.25rem;
+  padding: 1.5rem;
   &::backdrop {
-    background: oklch(0.08 0.005 264 / 0.58);
-    backdrop-filter: blur(12px);
+    background: oklch(0.08 0.01 45 / 0.64);
+    backdrop-filter: blur(16px);
   }
 }
 
 @utility a2-picker-shell {
   & button {
-    min-height: 2.45rem;
-    border-radius: 0.625rem;
+    min-height: 2.65rem;
+    border-radius: 0.85rem;
     border-color: var(--a2-border-strong);
     background: var(--a2-surface-sunk);
+    box-shadow: var(--a2-inset);
     color: var(--a2-ink);
     &:hover {
-      border-color: color-mix(in oklab, var(--a2-ink) 26%, transparent);
+      border-color: color-mix(in oklab, var(--a2-accent) 45%, var(--a2-border-strong));
     }
   }
 }
@@ -1336,52 +1472,53 @@
   position: relative;
   overflow: hidden;
   border: 1px solid var(--a2-border);
-  border-radius: 0.9rem;
+  border-radius: 1.25rem;
   background:
-    radial-gradient(120% 80% at 100% 0%, var(--a2-stat-wash, transparent) 0%, transparent 62%),
+    radial-gradient(120% 95% at 100% 0%, var(--a2-stat-wash, transparent) 0%, transparent 66%),
     var(--a2-surface);
   box-shadow: var(--a2-shadow-sm);
-  padding: 0.9rem 1rem;
+  padding: 1.05rem 1.15rem;
+}
+
+@utility a2-stat-value {
+  font-size: 1.9rem;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--a2-ink);
 }
 
 @utility a2-callout {
   position: relative;
   overflow: hidden;
   border: 1px solid var(--a2-callout-border, var(--a2-border));
-  border-radius: 0.85rem;
+  border-radius: 1.15rem;
   background:
-    linear-gradient(90deg, var(--a2-callout-wash, transparent) 0%, transparent 48%),
+    radial-gradient(75% 160% at 0% 50%, var(--a2-callout-wash, transparent) 0%, transparent 68%),
     var(--a2-surface);
   box-shadow: var(--a2-shadow-sm);
 }
 
 @utility a2-table-accent {
-  box-shadow: inset 2.5px 0 0 var(--a2-accent);
+  box-shadow: inset 3px 0 0 var(--a2-accent);
 }
 
 @utility a2-plan-ring {
-  box-shadow: 0 0 0 3.5px var(--a2-accent-ring);
+  box-shadow: 0 0 0 4px var(--a2-accent-ring);
 }
 
 @utility a2-plan-fill {
   width: var(--a2-pct, 0%);
-  background: var(--a2-good);
+  background: linear-gradient(90deg, var(--a2-good), var(--a2-accent-2));
 }
 
-@utility a2-flow-step {
-  position: relative;
-  &::before {
-    content: '';
-    position: absolute;
-    top: 1.85rem;
-    bottom: 0;
-    left: 0.875rem;
-    width: 1px;
-    background: var(--a2-border-strong);
-  }
-  &:last-child::before {
-    display: none;
-  }
+@utility a2-flow-node {
+  border: 1px solid var(--a2-border-strong);
+  border-radius: 0.9rem;
+  background: var(--a2-surface-raised);
+  box-shadow: var(--a2-shadow-sm);
 }
 
 @utility a2-chart-plot {
@@ -1398,14 +1535,14 @@
 
 @utility a2-icon {
   display: inline-grid;
-  width: 1.9rem;
-  height: 1.9rem;
+  width: 2.25rem;
+  height: 2.25rem;
   flex-shrink: 0;
   place-items: center;
-  border-radius: 0.5rem;
-  border: 1px solid var(--a2-border);
+  border-radius: 0.75rem;
+  border: 1px solid var(--a2-border-strong);
   background: var(--a2-surface-raised);
-  color: var(--a2-ink);
+  color: var(--a2-accent-ink);
   box-shadow: var(--a2-shadow-sm);
   .a2-btn & {
     width: auto;
@@ -1426,10 +1563,11 @@
     color: var(--a2-ink-muted);
   }
   & input {
-    min-height: 2.35rem;
-    border-radius: 0.625rem;
+    min-height: 2.55rem;
+    border-radius: 0.85rem;
     border-color: var(--a2-border-strong);
     background: var(--a2-surface-sunk);
+    box-shadow: var(--a2-inset);
     color: var(--a2-ink);
   }
 }

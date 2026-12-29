@@ -5,10 +5,12 @@ import {
   IconArrowsSplit,
   IconArrowUpRight,
   IconBolt,
+  IconChevronDown,
   IconCircleCheck,
   IconClockHour4,
   IconInfoCircle,
   IconPlayerPlay,
+  IconSparkles,
   IconX,
   type Icon,
 } from '@tabler/icons-react';
@@ -57,19 +59,19 @@ export const Callout = createComponentImplementation(CalloutApi, ({ props, build
     <div
       role="note"
       style={{ '--a2-callout-border': tone.border, '--a2-callout-wash': tone.wash }}
-      className="a2-callout flex min-w-0 items-center gap-3 px-4 py-3"
+      className="a2-callout flex min-w-0 items-center gap-3.5 px-4 py-3.5"
     >
       <span
         aria-hidden
-        className={cn('absolute inset-y-2.5 left-0 w-0.75 rounded-r-full', tone.rail)}
+        className={cn('absolute inset-y-2.5 left-0 w-1 rounded-r-full', tone.rail)}
       />
       <span
-        className={cn('grid size-7.5 shrink-0 place-items-center rounded-lg border', tone.badge)}
+        className={cn('grid size-9 shrink-0 place-items-center rounded-full border', tone.badge)}
       >
-        <tone.icon aria-hidden className="size-4" stroke={2} />
+        <tone.icon aria-hidden className="size-4.5" stroke={2} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm leading-snug font-medium text-(--a2-ink)">
+        <span className="text-sm leading-snug font-semibold tracking-tight text-(--a2-ink)">
           {textOf(props.title)}
         </span>
         {text && <span className="text-xs leading-relaxed text-(--a2-ink-muted)">{text}</span>}
@@ -112,25 +114,37 @@ const Steps = ({ steps }: { steps: readonly FlowStep[] }) => (
     {numbered(steps).map(({ item: step, at }) => {
       const style = STEP_STYLES[step.kind];
       const StepIcon = style.icon;
+      const last = at === steps.length - 1;
 
       return (
-        <li key={at} className="a2-flow-step flex min-w-0 items-start gap-3 pb-4 last:pb-0">
-          <span
-            className={cn(
-              'relative z-1 grid size-7 shrink-0 place-items-center rounded-lg border',
-              style.node,
-            )}
-          >
-            <StepIcon aria-hidden className="size-3.5" stroke={2} />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-1">
-            <span className="rounded-sm bg-(--a2-surface-sunk) px-1.5 py-0.5 font-mono text-3xs font-semibold tracking-wider text-(--a2-ink-muted) uppercase">
-              {style.tag}
+        <li key={at} className="flex min-w-0 flex-col items-center">
+          <div className="a2-flow-node flex w-full min-w-0 items-start gap-3 px-3.5 py-2.5">
+            <span
+              className={cn(
+                'grid size-7.5 shrink-0 place-items-center rounded-lg border',
+                style.node,
+              )}
+            >
+              <StepIcon aria-hidden className="size-3.5" stroke={2.1} />
             </span>
-            <span className="min-w-0 text-sm leading-snug text-(--a2-ink)">
-              <CellText text={step.text} />
-            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="font-mono text-3xs font-semibold tracking-wider text-(--a2-ink-muted) uppercase">
+                {style.tag}
+              </span>
+              <span className="min-w-0 text-sm leading-snug font-medium text-(--a2-ink)">
+                <CellText text={step.text} />
+              </span>
+            </div>
           </div>
+          {!last && (
+            <span
+              aria-hidden
+              className="flex flex-col items-center py-0.5 text-(--a2-border-strong)"
+            >
+              <span className="h-2.5 w-px bg-(--a2-border-strong)" />
+              <IconChevronDown className="-mt-1.5 size-3.5 text-(--a2-ink-subtle)" stroke={2} />
+            </span>
+          )}
         </li>
       );
     })}
@@ -150,6 +164,7 @@ export const Suggestions = createComponentImplementation(SuggestionsApi, ({ prop
           className="a2-suggestion"
           onClick={() => host.ask(item)}
         >
+          <IconSparkles aria-hidden className="size-3.5 shrink-0 text-(--a2-accent-ink)" />
           <span>{item}</span>
           <IconArrowUpRight aria-hidden className="size-3.5 shrink-0 text-(--a2-ink-subtle)" />
         </button>
@@ -159,32 +174,37 @@ export const Suggestions = createComponentImplementation(SuggestionsApi, ({ prop
 });
 
 export const Flow = createComponentImplementation(FlowApi, ({ props }) => (
-  <div className="a2-card @container flex min-w-72 flex-1 flex-col gap-4 p-4">
+  <div className="a2-card @container flex min-w-72 flex-1 flex-col overflow-hidden">
     {props.title && (
-      <div className="flex items-center justify-between gap-2 border-b border-(--a2-border) pb-3">
-        <span className="min-w-0 truncate text-sm font-semibold tracking-tight text-(--a2-ink)">
-          {props.title}
-        </span>
-        <span className="shrink-0 rounded-md border border-(--a2-border) bg-(--a2-surface-sunk) px-2 py-0.5 font-mono text-3xs whitespace-nowrap text-(--a2-ink-muted)">
+      <div className="flex items-center justify-between gap-2 border-b border-(--a2-border) px-5 py-3.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span aria-hidden className="size-2 shrink-0 rounded-full bg-(--a2-good)" />
+          <span className="min-w-0 truncate text-sm font-semibold tracking-tight text-(--a2-ink)">
+            {props.title}
+          </span>
+        </div>
+        <span className="shrink-0 rounded-full border border-(--a2-border) bg-(--a2-surface-sunk) px-2.5 py-0.5 font-mono text-3xs font-semibold whitespace-nowrap text-(--a2-ink-muted)">
           {props.steps.length} steps
         </span>
       </div>
     )}
-    <Steps steps={props.steps} />
-    {props.branches && props.branches.length > 0 && (
-      <div className="grid gap-3 border-t border-(--a2-border) pt-3.5 @md:grid-cols-2">
-        {numbered(props.branches).map(({ item: branch, at }) => (
-          <div
-            key={at}
-            className="flex min-w-0 flex-col gap-3 rounded-xl border border-(--a2-border) bg-(--a2-surface-sunk) p-3.5"
-          >
-            <span className="self-start rounded-md border border-(--a2-border) bg-(--a2-surface-raised) px-2 py-0.5 text-2xs font-medium text-(--a2-ink)">
-              {branch.label}
-            </span>
-            <Steps steps={branch.steps} />
-          </div>
-        ))}
-      </div>
-    )}
+    <div className="a2-dot-canvas flex min-w-0 flex-1 flex-col gap-3.5 bg-(--a2-surface-sunk) p-4">
+      <Steps steps={props.steps} />
+      {props.branches && props.branches.length > 0 && (
+        <div className="grid gap-3 border-t border-dashed border-(--a2-border-strong) pt-3.5 @md:grid-cols-2">
+          {numbered(props.branches).map(({ item: branch, at }) => (
+            <div
+              key={at}
+              className="flex min-w-0 flex-col gap-2.5 rounded-2xl border border-(--a2-border) bg-(--a2-surface-solid) p-3 shadow-xs"
+            >
+              <span className="self-start rounded-full border border-(--a2-border-strong) bg-(--a2-surface-sunk) px-2.5 py-0.5 font-mono text-3xs font-semibold text-(--a2-ink)">
+                {branch.label}
+              </span>
+              <Steps steps={branch.steps} />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   </div>
 ));

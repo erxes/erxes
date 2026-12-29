@@ -16,17 +16,18 @@ export const Chart = createComponentImplementation(ChartApi, ({ props }) => {
   const hasLegend = props.kind !== 'pie' && props.series.length > 1;
 
   return (
-    <figure className="a2-card flex min-w-60 flex-1 flex-col gap-3.5 p-4">
+    <figure className="a2-card flex min-w-60 flex-1 flex-col gap-4 p-5">
       {(props.title || props.unit || hasLegend) && (
         <figcaption className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-(--a2-accent)" />
             {props.title && (
               <span className="truncate text-sm font-semibold tracking-tight text-(--a2-ink)">
                 {props.title}
               </span>
             )}
             {props.unit && (
-              <span className="rounded-md border border-(--a2-border) bg-(--a2-surface-sunk) px-1.5 py-0.5 font-mono text-2xs font-medium text-(--a2-ink-muted)">
+              <span className="rounded-full border border-(--a2-border) bg-(--a2-surface-sunk) px-2 py-0.5 font-mono text-3xs font-semibold text-(--a2-ink-muted)">
                 {props.unit}
               </span>
             )}

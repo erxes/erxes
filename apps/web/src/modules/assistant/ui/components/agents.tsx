@@ -18,30 +18,35 @@ const STATUSES = {
     label: 'Active',
     pill: 'border-(--a2-good-border) bg-(--a2-good-soft) text-(--a2-good-ink)',
     dotColor: 'bg-(--a2-good)',
+    aura: 'var(--a2-good-soft)',
     dot: 'scheduled',
   },
   working: {
     label: 'Working',
     pill: 'border-(--a2-info-border) bg-(--a2-info-soft) text-(--a2-info-ink)',
     dotColor: 'bg-(--a2-info)',
+    aura: 'var(--a2-info-soft)',
     dot: 'working',
   },
   needs_you: {
     label: 'Needs you',
     pill: 'border-(--a2-warning-border) bg-(--a2-warning-soft) text-(--a2-warning-ink)',
     dotColor: 'bg-(--a2-warning)',
+    aura: 'var(--a2-warning-soft)',
     dot: 'needs',
   },
   paused: {
     label: 'Paused',
     pill: 'border-(--a2-border) bg-(--a2-surface-sunk) text-(--a2-ink-muted)',
     dotColor: 'bg-(--a2-ink-subtle)',
+    aura: 'transparent',
     dot: null,
   },
   idle: {
     label: 'Idle',
     pill: 'border-(--a2-border) bg-(--a2-surface-sunk) text-(--a2-ink-muted)',
     dotColor: 'bg-(--a2-ink-subtle)',
+    aura: 'transparent',
     dot: null,
   },
 } as const;
@@ -56,12 +61,12 @@ const Times = ({ schedule, nextRun }: { schedule?: string; nextRun?: string }) =
   if (!schedule && !next) return null;
 
   return (
-    <p className="flex min-w-0 items-center gap-1.5 text-xs text-(--a2-ink-muted)">
-      <IconClockHour4 aria-hidden className="size-3.5 shrink-0 text-(--a2-ink-subtle)" />
+    <p className="flex min-w-0 items-center gap-1.5 rounded-xl border border-(--a2-border) bg-(--a2-surface-sunk) px-3 py-2 text-xs text-(--a2-ink-muted)">
+      <IconClockHour4 aria-hidden className="size-3.5 shrink-0 text-(--a2-accent-ink)" />
       {schedule && <span className="truncate">{schedule}</span>}
       {schedule && next && <span aria-hidden>·</span>}
       {next && (
-        <span className="truncate font-medium text-(--a2-ink)">
+        <span className="truncate font-semibold text-(--a2-ink)">
           {t('next-run', 'Next: {{when}}', { when: next })}
         </span>
       )}
@@ -76,8 +81,11 @@ export const AgentCard = createComponentImplementation(AgentCardApi, ({ props })
   const status = props.status && STATUSES[props.status];
 
   return (
-    <div className="a2-card flex min-w-64 flex-1 flex-col gap-3.5 p-4">
-      <div className="flex min-w-0 items-start gap-3">
+    <div
+      style={{ '--a2-agent-aura': status?.aura ?? 'transparent' }}
+      className="a2-agent-card flex min-w-64 flex-1 flex-col gap-3.5 p-5"
+    >
+      <div className="flex min-w-0 items-start gap-3.5">
         <AgentBloub
           size="md"
           dot={status?.dot}
@@ -88,7 +96,7 @@ export const AgentCard = createComponentImplementation(AgentCardApi, ({ props })
           })}
         />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-sm font-semibold text-(--a2-ink)">
+          <span className="truncate text-sm font-semibold tracking-tight text-(--a2-ink)">
             {textOf(props.name)}
           </span>
           {role && <span className="line-clamp-2 text-xs text-(--a2-ink-muted)">{role}</span>}
@@ -96,7 +104,7 @@ export const AgentCard = createComponentImplementation(AgentCardApi, ({ props })
         {props.status && status && (
           <span
             className={cn(
-              'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-2xs font-semibold',
+              'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-3xs font-semibold',
               status.pill,
             )}
           >
@@ -106,7 +114,7 @@ export const AgentCard = createComponentImplementation(AgentCardApi, ({ props })
         )}
       </div>
       <Times schedule={optionalText(props.schedule)} nextRun={optionalText(props.nextRun)} />
-      <div className="flex flex-wrap gap-2 border-t border-(--a2-border) pt-3">
+      <div className="flex flex-wrap gap-2 pt-0.5">
         <Link
           to={threadId ? paths.assistantThread(threadId) : paths.aiTeam.of(agentId)}
           className="a2-btn a2-btn-primary a2-btn-sm"

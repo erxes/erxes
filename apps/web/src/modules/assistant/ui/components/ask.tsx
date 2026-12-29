@@ -62,17 +62,19 @@ export const useAskGate = () => {
 };
 
 const Steps = ({ step, steps }: { step: number; steps: number }) => (
-  <div className="flex items-center gap-1.5" aria-label={`${step} / ${steps}`}>
-    {Array.from({ length: steps }, (_, at) => (
-      <span
-        key={at}
-        data-on={at < step || undefined}
-        className="h-1 w-6 rounded-full bg-(--a2-border-strong) transition-colors data-on:bg-(--a2-accent)"
-      />
-    ))}
-    <span className="ml-1 font-mono text-2xs font-medium text-(--a2-ink-muted) tabular-nums">
-      {step}/{steps}
+  <div className="flex items-center gap-2" aria-label={`${step} / ${steps}`}>
+    <span className="rounded-full border border-(--a2-border-strong) bg-(--a2-accent-soft) px-2.5 py-0.5 font-mono text-3xs font-semibold text-(--a2-accent-ink) tabular-nums">
+      {step} / {steps}
     </span>
+    <div className="flex items-center gap-1">
+      {Array.from({ length: steps }, (_, at) => (
+        <span
+          key={at}
+          data-on={at < step || undefined}
+          className="h-1.5 w-6 rounded-full bg-(--a2-border-strong) transition-colors data-on:bg-(--a2-accent)"
+        />
+      ))}
+    </div>
   </div>
 );
 
@@ -115,14 +117,14 @@ const Answered = ({ title, body }: { title: string; body: React.ReactNode }) => 
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="a2-card overflow-hidden">
+    <div className={cn('a2-card overflow-hidden', !open && 'rounded-full!')}>
       <button
         type="button"
         aria-expanded={open}
-        className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium text-(--a2-ink) transition-colors hover:bg-(--a2-surface-hover)"
+        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-medium text-(--a2-ink) transition-colors hover:bg-(--a2-surface-hover)"
         onClick={() => setOpen((current) => !current)}
       >
-        <span className="grid size-6 shrink-0 place-items-center rounded-md border border-(--a2-good-border) bg-(--a2-good-soft) text-(--a2-good-ink)">
+        <span className="grid size-6 shrink-0 place-items-center rounded-full border border-(--a2-good-border) bg-(--a2-good-soft) text-(--a2-good-ink)">
           <IconCircleCheck aria-hidden className="size-3.5" stroke={2.2} />
         </span>
         <span className="min-w-0 flex-1 truncate">{title}</span>
@@ -232,19 +234,19 @@ export const Ask = createComponentImplementation(AskApi, ({ props, buildChild })
   if (!host.live && !host.working) return <Answered title={title} body={body} />;
 
   return (
-    <section aria-label={title} className="a2-card flex min-w-0 flex-col overflow-hidden">
-      <header className="flex flex-col gap-2 px-4 pt-4 pb-3">
+    <section aria-label={title} className="a2-ask-card flex min-w-0 flex-col overflow-hidden">
+      <header className="flex flex-col gap-2.5 px-5 pt-5 pb-3.5">
         {place && <Steps {...place} />}
-        <h3 className="text-base leading-snug font-semibold tracking-tight text-balance text-(--a2-ink)">
+        <p className="text-base leading-snug font-semibold tracking-tight text-balance text-(--a2-ink)">
           {title}
-        </h3>
+        </p>
       </header>
-      <div className="@container px-4 pb-4">{body}</div>
+      <div className="@container px-5 pb-4">{body}</div>
       <Footer
         slot={slot}
         skip={skip}
         action={action}
-        className="border-t border-(--a2-border) bg-(--a2-surface-sunk) px-4 py-3"
+        className="border-t border-(--a2-border) bg-(--a2-surface-sunk) px-5 py-3"
       />
     </section>
   );

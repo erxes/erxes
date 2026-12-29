@@ -47,10 +47,10 @@ const DropZone = ({
         onDragOver={drop.onDragOver}
         onDragLeave={drop.onDragLeave}
         onDrop={drop.onDrop}
-        className="flex w-full flex-col items-center gap-2.5 rounded-2xl border border-dashed border-(--a2-border-strong) bg-(--a2-surface-sunk) px-6 py-9 text-center transition-all hover:border-(--a2-accent) hover:bg-(--a2-accent-soft) disabled:pointer-events-none disabled:opacity-55 data-over:border-(--a2-accent) data-over:bg-(--a2-accent-soft)"
+        className="a2-dot-canvas flex w-full flex-col items-center gap-3 rounded-2xl border border-dashed border-(--a2-border-strong) bg-(--a2-surface-sunk) px-6 py-10 text-center transition-all hover:border-(--a2-accent) hover:bg-(--a2-accent-soft) disabled:pointer-events-none disabled:opacity-55 data-over:border-(--a2-accent) data-over:bg-(--a2-accent-soft)"
       >
-        <span className="grid size-11 place-items-center rounded-2xl border border-(--a2-border) bg-(--a2-accent-soft) text-(--a2-accent-ink) shadow-xs">
-          <IconUpload className="size-5" stroke={1.85} />
+        <span className="grid size-12 place-items-center rounded-full border border-(--a2-border-strong) bg-(--a2-surface-raised) text-(--a2-accent-ink) shadow-sm">
+          <IconUpload className="size-5" stroke={1.9} />
         </span>
         <span className="text-sm font-semibold text-(--a2-ink)">
           {label ?? t('ui.drop', 'Drop files here')}
@@ -73,12 +73,12 @@ export const FileDrop = createComponentImplementation(FileDropApi, ({ props }) =
 
   if (!host.stage) {
     return (
-      <div className="flex items-center gap-3 rounded-xl border border-dashed border-(--a2-border-strong) bg-(--a2-surface-sunk) px-4 py-3.5 transition-colors hover:border-(--a2-accent)">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-(--a2-border) bg-(--a2-surface-raised) text-(--a2-ink) shadow-xs">
-          <IconPaperclip aria-hidden className="size-4" stroke={1.85} />
+      <div className="a2-dot-canvas flex items-center gap-3.5 rounded-2xl border border-dashed border-(--a2-border-strong) bg-(--a2-surface-sunk) px-4 py-4 transition-colors hover:border-(--a2-accent)">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full border border-(--a2-border-strong) bg-(--a2-surface-raised) text-(--a2-accent-ink) shadow-sm">
+          <IconPaperclip aria-hidden className="size-4.5" stroke={1.9} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-sm font-medium text-(--a2-ink)">
+          <span className="text-sm font-semibold tracking-tight text-(--a2-ink)">
             {label ?? t('ui.drop', 'Drop files here')}
           </span>
           <span className="text-xs text-(--a2-ink-muted)">

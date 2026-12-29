@@ -1,4 +1,4 @@
-import type { AssistantAction, ChatChannel, ChatMessage, User } from '@erxes/core-contract';
+import type { ChatChannel, ChatMessage, User } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconFile, IconPaperclip } from '@tabler/icons-react';
 import { skipToken, useQuery } from '@tanstack/react-query';
@@ -8,12 +8,9 @@ import { useTranslation } from 'react-i18next';
 import { i18n } from '~/i18n';
 import { fileDownloadUrl } from '~/lib/files';
 import { lazyNamed } from '~/lib/lazyNamed';
-import type { ReplyActions, ReplyState } from '~/modules/assistant/Reply';
 import { hasUi, withoutUi } from '~/modules/assistant/ui/blocks';
-import type { UiStage } from '~/modules/assistant/ui/host';
 import { filesOf } from './messageArtifacts';
 import { MessageSections } from './MessageSections';
-import { useSendMessage } from './useChat';
 
 // The Markdown renderer loads after the conversation shows; until then the text shows plain.
 const Markdown = lazyNamed<'Markdown', { text: string; streaming: boolean }>(
@@ -32,17 +29,14 @@ const ArtifactRow = lazyNamed(async () => {
 }, 'ArtifactRow');
 
 // The A2UI renderer loads on demand with the assistant vocabulary when a message carries `<a2ui>`.
-const UiReply = lazyNamed<
-  'UiReply',
-  { text: string; state: ReplyState; actions: ReplyActions; stage: UiStage | null }
+const MessageUi = lazyNamed<
+  'MessageUi',
+  { message: ChatMessage; channelKind?: ChatChannel['kind']; live: boolean }
 >(async () => {
-  const [reply] = await Promise.all([
-    import('~/modules/assistant/ui/UiReply'),
-    i18n.loadNamespaces('assistant'),
-  ]);
+  const [reply] = await Promise.all([import('./MessageUi'), i18n.loadNamespaces('assistant')]);
 
   return reply;
-}, 'UiReply');
+}, 'MessageUi');
 
 const VoicePlayer = lazyNamed(() => import('./VoicePlayer'), 'VoicePlayer');
 
@@ -80,81 +74,6 @@ const useMessageFiles = (fileIds: string[]) =>
     }),
   );
 
-const formatActionValue = (value: unknown): string => {
-  if (Array.isArray(value)) return value.map(formatActionValue).filter(Boolean).join(', ');
-
-  if (typeof value === 'string') return value.trim();
-
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-
-  return '';
-};
-
-const formatChatAction = (action: AssistantAction, label: string) => {
-  const heading = label.trim() || action.name.replaceAll('_', ' ');
-
-  const details = Object.entries(action.context ?? {})
-    .map(([key, value]) => {
-      const text = formatActionValue(value);
-
-      return text ? `${key}: ${text}` : '';
-    })
-    .filter(Boolean)
-    .join(', ');
-
-  return details ? `${heading} (${details})` : heading;
-};
-
-/** Renders an A2UI chat reply and routes its interactive buttons and suggestions back into chat. */
-const MessageUi = ({
-  message,
-  channelKind,
-  live,
-}: {
-  message: ChatMessage;
-  channelKind?: ChatChannel['kind'];
-  live: boolean;
-}) => {
-  const send = useSendMessage();
-
-  const post = (text: string) => {
-    const clean = text.trim();
-
-    if (!clean || send.isPending) return;
-
-    const agentId =
-      channelKind !== 'direct' && message.person?.kind === 'agent' ? message.userId : null;
-
-    const mentionName = message.person?.name ?? message.person?.email ?? '';
-    const body = agentId && mentionName ? `@${mentionName} ${clean}` : clean;
-
-    send.mutate({
-      channelId: message.channelId,
-      threadId: message.threadId ?? undefined,
-      body,
-      mentions: agentId ? [agentId] : [],
-    });
-  };
-
-  return (
-    <Suspense
-      fallback={
-        <p className="text-sm whitespace-pre-wrap text-foreground/90">{withoutUi(message.body)}</p>
-      }
-    >
-      <UiReply
-        text={message.body}
-        state={{ streaming: false, working: send.isPending, live, superseded: false }}
-        actions={{
-          onAsk: post,
-          onAction: (action, label) => post(formatChatAction(action, label)),
-        }}
-        stage={null}
-      />
-    </Suspense>
-  );
-};
-
 /** The message's words, left out when they only name the files shown under them. */
 const MessageWords = ({
   message,
@@ -174,7 +93,17 @@ const MessageWords = ({
   if (message.body === names) return null;
 
   if (hasUi(message.body)) {
-    return <MessageUi message={message} channelKind={channelKind} live={live} />;
+    return (
+      <Suspense
+        fallback={
+          <p className="text-sm whitespace-pre-wrap text-foreground/90">
+            {withoutUi(message.body)}
+          </p>
+        }
+      >
+        <MessageUi message={message} channelKind={channelKind} live={live} />
+      </Suspense>
+    );
   }
 
   const mentioned = message.mentions.flatMap((id) => {

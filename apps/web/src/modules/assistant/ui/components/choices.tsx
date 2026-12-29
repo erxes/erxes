@@ -174,17 +174,17 @@ const Cards = ({
               <span
                 aria-hidden
                 className={cn(
-                  'grid size-8.5 shrink-0 place-items-center rounded-lg border transition-colors',
+                  'grid size-10 shrink-0 place-items-center rounded-xl border transition-all',
                   selected
-                    ? 'border-(--a2-accent) bg-(--a2-accent-soft) text-(--a2-accent-ink)'
+                    ? 'border-(--a2-accent) bg-(--a2-accent) text-(--a2-accent-on) shadow-sm'
                     : 'border-(--a2-border) bg-(--a2-surface-sunk) text-(--a2-ink-muted)',
                 )}
               >
-                <Glyph className="size-4" stroke={1.8} />
+                <Glyph className="size-4.5" stroke={1.9} />
               </span>
             )}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-sm leading-snug font-medium text-(--a2-ink)">
+              <span className="text-sm leading-snug font-semibold tracking-tight text-(--a2-ink)">
                 {option.label}
               </span>
               {option.hint && (

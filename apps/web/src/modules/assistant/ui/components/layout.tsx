@@ -101,7 +101,7 @@ export const SurfaceCard = createComponentImplementation(CardApi, ({ props, buil
       {stage ? (
         <div className="flex min-w-0 flex-col gap-10">{buildChild(props.child)}</div>
       ) : (
-        <div className="a2-card min-w-0 p-4">{buildChild(props.child)}</div>
+        <div className="a2-card min-w-0 p-5">{buildChild(props.child)}</div>
       )}
     </Weighted>
   );
@@ -142,6 +142,9 @@ export const SurfaceTabs = createComponentImplementation(TabsApi, ({ props, buil
                   else if (event.key === 'ArrowLeft') move(index, -1);
                 }}
               >
+                {isSelected && (
+                  <span aria-hidden className="size-1.5 rounded-full bg-(--a2-accent)" />
+                )}
                 {textOf(tab.title)}
               </button>
             );
@@ -238,14 +241,17 @@ export const Modal = createComponentImplementation(ModalApi, ({ props, buildChil
       >
         {open && (
           <>
-            <div className="mb-3.5 flex items-center justify-between border-b border-(--a2-border) pb-3">
-              <span className="text-sm font-semibold tracking-tight text-(--a2-ink)">
-                {t('ui.dialog', 'Details')}
-              </span>
+            <div className="mb-4 flex items-center justify-between border-b border-(--a2-border) pb-3.5">
+              <div className="flex items-center gap-2">
+                <span aria-hidden className="size-2 rounded-full bg-(--a2-accent)" />
+                <span className="text-sm font-semibold tracking-tight text-(--a2-ink)">
+                  {t('ui.dialog', 'Details')}
+                </span>
+              </div>
               <button
                 type="button"
                 aria-label={t('ui.close', 'Close')}
-                className="a2-btn a2-btn-borderless size-7 p-0!"
+                className="a2-btn a2-btn-default size-8 p-0!"
                 onClick={() => setOpen(false)}
               >
                 <IconX aria-hidden className="size-4" />

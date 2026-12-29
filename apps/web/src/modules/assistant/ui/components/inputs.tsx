@@ -8,7 +8,6 @@ import {
   TextFieldApi,
 } from '@erxes/assistant-catalog';
 import { memberQueries } from '@erxes/core-contract/client';
-import { IconCheck } from '@tabler/icons-react';
 import { cn, LookupPicker, useMemberOptions } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -123,18 +122,10 @@ export const CheckBox = createComponentImplementation(CheckBoxApi, ({ props }) =
         onChange={(event) => props.setValue(event.target.checked)}
         className="sr-only"
       />
-      <span
-        aria-hidden
-        className={cn(
-          'grid size-4.5 shrink-0 place-items-center rounded-md border transition-colors',
-          checked
-            ? 'border-(--a2-accent) bg-(--a2-accent) text-(--a2-accent-on)'
-            : 'border-(--a2-border-strong) bg-(--a2-surface-sunk)',
-        )}
-      >
-        {checked && <IconCheck className="size-3" stroke={3} />}
-      </span>
       <span className="min-w-0 text-sm font-medium text-(--a2-ink)">{textOf(props.label)}</span>
+      <span aria-hidden data-selected={checked || undefined} className="a2-toggle-track">
+        <span className="a2-toggle-thumb" />
+      </span>
     </label>
   );
 });
@@ -203,10 +194,12 @@ export const Slider = createComponentImplementation(SliderApi, ({ props }) => {
   const pct = max > min ? ((clamped - min) / (max - min)) * 100 : 0;
   const label = optionalText(props.label);
 
+  const mid = Math.round((min + max) / 2);
+
   return (
     <div
       style={{ '--weight': props.weight }}
-      className={cn('flex min-w-0 flex-col gap-2', weighted(props.weight))}
+      className={cn('flex min-w-0 flex-col gap-2.5', weighted(props.weight))}
     >
       <div className="flex items-center justify-between gap-2">
         {label ? (
@@ -216,7 +209,8 @@ export const Slider = createComponentImplementation(SliderApi, ({ props }) => {
         ) : (
           <span />
         )}
-        <span className="rounded-md border border-(--a2-border) bg-(--a2-surface-sunk) px-2 py-0.5 font-mono text-xs font-semibold text-(--a2-ink) tabular-nums">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-(--a2-border-strong) bg-(--a2-surface-sunk) px-2.5 py-0.5 font-mono text-xs font-semibold text-(--a2-ink) tabular-nums">
+          <span aria-hidden className="size-1.5 rounded-full bg-(--a2-accent)" />
           {Number.isInteger(clamped) ? clamped : clamped.toFixed(1)}
         </span>
       </div>
@@ -232,8 +226,9 @@ export const Slider = createComponentImplementation(SliderApi, ({ props }) => {
         className="a2-slider"
         onChange={(event) => props.setValue(event.target.valueAsNumber)}
       />
-      <div className="flex justify-between text-2xs text-(--a2-ink-subtle) tabular-nums">
+      <div className="flex justify-between font-mono text-3xs text-(--a2-ink-subtle) tabular-nums">
         <span>{min}</span>
+        <span>{mid}</span>
         <span>{max}</span>
       </div>
       <Problems id={`${id}-problems`} messages={props.validationErrors} />

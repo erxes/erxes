@@ -48,28 +48,26 @@ const PlanSteps = ({
   const { t } = useTranslation('assistant');
 
   return (
-    <ol aria-label={t('ui.plan', 'Plan')} className="flex flex-col">
-      {steps.map((step, index) => (
+    <ol aria-label={t('ui.plan', 'Plan')} className="flex flex-col gap-1.5">
+      {steps.map((step) => (
         <li
           key={step.title}
           aria-current={step.status === 'current' ? 'step' : undefined}
           data-status={step.status}
-          className="group relative flex gap-3 pb-4.5 last:pb-0"
-        >
-          {index < steps.length - 1 && (
-            <span
-              aria-hidden
-              className={cn(
-                'absolute top-6.5 bottom-1 left-2.75 w-0.5 -translate-x-1/2 rounded-full bg-(--a2-border-strong)',
-                step.status === 'done' && 'bg-(--a2-good)',
-              )}
-            />
+          className={cn(
+            'flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors',
+            step.status === 'current'
+              ? 'border-(--a2-accent) bg-(--a2-accent-soft)'
+              : step.status === 'done'
+                ? 'border-(--a2-border) bg-(--a2-surface-sunk)'
+                : 'border-transparent bg-transparent',
           )}
+        >
           <Mark status={step.status} working={working} />
-          <span className="flex min-w-0 flex-col pt-0.5">
+          <span className="flex min-w-0 flex-1 flex-col">
             <span
               className={cn(
-                'text-sm leading-snug font-medium text-(--a2-ink)',
+                'text-sm leading-snug font-semibold tracking-tight text-(--a2-ink)',
                 step.status === 'todo' && 'font-normal text-(--a2-ink-muted)',
               )}
             >
@@ -93,21 +91,33 @@ export const Plan = createComponentImplementation(PlanApi, ({ props }) => {
   if (host.stage) return host.stage.plan ? createPortal(steps, host.stage.plan) : null;
 
   const done = props.steps.filter((step) => step.status === 'done').length;
-  const pct = props.steps.length ? Math.round((done / props.steps.length) * 100) : 0;
 
   return (
-    <div className="a2-card flex min-w-60 flex-1 flex-col gap-3.5 p-4">
-      <div className="flex flex-col gap-2 border-b border-(--a2-border) pb-3">
+    <div className="a2-card flex min-w-60 flex-1 flex-col gap-4 p-5">
+      <div className="flex flex-col gap-2.5 border-b border-(--a2-border) pb-3.5">
         <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="font-semibold tracking-tight text-(--a2-ink)">
+          <span className="text-sm font-semibold tracking-tight text-(--a2-ink)">
             {t('ui.plan', 'Plan')}
           </span>
-          <span className="font-mono text-2xs text-(--a2-ink-muted) tabular-nums">
-            {done}/{props.steps.length}
+          <span className="rounded-full border border-(--a2-border) bg-(--a2-surface-sunk) px-2.5 py-0.5 font-mono text-3xs font-semibold text-(--a2-ink-muted) tabular-nums">
+            {done} / {props.steps.length}
           </span>
         </div>
-        <div className="h-1 w-full overflow-hidden rounded-full bg-(--a2-surface-sunk)">
-          <div style={{ '--a2-pct': `${pct}%` }} className="a2-plan-fill h-full rounded-full" />
+        <div className="flex gap-1.5">
+          {props.steps.map((step) => (
+            <span
+              key={step.title}
+              aria-hidden
+              className={cn(
+                'h-1.5 flex-1 rounded-full transition-colors',
+                step.status === 'done'
+                  ? 'bg-(--a2-good)'
+                  : step.status === 'current'
+                    ? 'bg-(--a2-accent)'
+                    : 'bg-(--a2-border-strong)',
+              )}
+            />
+          ))}
         </div>
       </div>
       {steps}

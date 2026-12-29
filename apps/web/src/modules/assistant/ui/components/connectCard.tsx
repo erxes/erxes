@@ -1,7 +1,7 @@
 import type { IntegrationScope } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import type { McpServer } from '@erxes/core-contract/mcpServers';
-import { IconCircleCheck, IconPlugConnected } from '@tabler/icons-react';
+import { IconCircleCheck, IconLock, IconPlugConnected } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { stored } from 'erxes-ui';
 import { useAtom, useSetAtom } from 'jotai';
@@ -43,19 +43,29 @@ export const ConnectCard = ({
   title: string;
   mark?: ReactNode;
   children: ReactNode;
-}) => (
-  <div className="a2-card flex min-w-72 flex-1 flex-col gap-3 p-4">
-    <div className="flex min-w-0 items-center gap-2.5 border-b border-(--a2-border) pb-3 text-sm font-semibold text-(--a2-ink)">
-      {mark ?? (
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-(--a2-border) bg-(--a2-surface-raised)">
-          <IconPlugConnected aria-hidden className="size-4 text-(--a2-ink)" />
+}) => {
+  const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
+
+  return (
+    <div className="a2-card flex min-w-72 flex-1 flex-col gap-3.5 p-5">
+      <div className="flex min-w-0 items-center justify-between gap-2.5 border-b border-(--a2-border) pb-3.5 text-sm font-semibold text-(--a2-ink)">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {mark ?? (
+            <span className="grid size-8.5 shrink-0 place-items-center rounded-xl border border-(--a2-border) bg-(--a2-surface-raised)">
+              <IconPlugConnected aria-hidden className="size-4 text-(--a2-accent-ink)" />
+            </span>
+          )}
+          <span className="truncate tracking-tight">{title}</span>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-(--a2-border) bg-(--a2-surface-sunk) px-2.5 py-0.5 font-mono text-3xs font-medium text-(--a2-ink-muted)">
+          <IconLock aria-hidden className="size-3 text-(--a2-good-ink)" />
+          {t('vault', 'Vault')}
         </span>
-      )}
-      <span className="truncate">{title}</span>
+      </div>
+      {children}
     </div>
-    {children}
-  </div>
-);
+  );
+};
 
 export const ConnectedRow = ({ onAgain }: { onAgain?: () => void }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });

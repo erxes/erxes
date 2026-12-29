@@ -12,7 +12,7 @@ import { type KeyboardEvent, use, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
 import { AttachButton, AttachedFiles, useAttachments } from '~/modules/activity/NoteAttachments';
-import { MentionSuggestions } from '~/modules/activity/NoteComposer';
+import { MentionSuggestions } from '~/modules/activity/MentionSuggestions';
 import { useMentions } from '~/modules/activity/useMentions';
 import { PickButton, PickedTile } from '~/modules/assistant/ComposerAttachments';
 import { usePickingFor } from '~/modules/assistant/pickerSession';

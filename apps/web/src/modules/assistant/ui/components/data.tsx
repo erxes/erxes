@@ -44,31 +44,33 @@ export const Stat = createComponentImplementation(StatApi, ({ props }) => {
   return (
     <div
       style={{ '--a2-stat-wash': tone.wash }}
-      className="a2-stat flex min-w-36 flex-1 flex-col items-start gap-2"
+      className="a2-stat flex min-w-44 flex-1 flex-col gap-3"
     >
       <div className="flex w-full items-center justify-between gap-2">
         <span className="truncate text-xs font-medium tracking-tight text-(--a2-ink-muted)">
           {textOf(props.label)}
         </span>
-        {toneKey !== 'neutral' && (
-          <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', tone.dot)} />
+        {change && (
+          <span
+            className={cn(
+              'inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-3xs font-semibold whitespace-nowrap tabular-nums',
+              tone.pill,
+            )}
+          >
+            {sign === 'gain' && <IconTrendingUp aria-hidden className="size-3" />}
+            {sign === 'loss' && <IconTrendingDown aria-hidden className="size-3" />}
+            {change}
+          </span>
         )}
       </div>
-      <span className="text-2xl leading-none font-semibold tracking-tight whitespace-nowrap text-(--a2-ink) tabular-nums">
-        {textOf(props.value)}
-      </span>
-      {change && (
-        <span
-          className={cn(
-            'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-semibold whitespace-nowrap tabular-nums',
-            tone.pill,
-          )}
-        >
-          {sign === 'gain' && <IconTrendingUp aria-hidden className="size-3" />}
-          {sign === 'loss' && <IconTrendingDown aria-hidden className="size-3" />}
-          {change}
-        </span>
-      )}
+      <span className="a2-stat-value">{textOf(props.value)}</span>
+      <span
+        aria-hidden
+        className={cn(
+          'h-1 w-9 rounded-full',
+          toneKey === 'neutral' ? 'bg-(--a2-border-strong)' : tone.dot,
+        )}
+      />
     </div>
   );
 });
@@ -122,10 +124,15 @@ const SignedCell = ({ text }: { text: string }) => {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums',
+        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-2xs font-semibold tabular-nums',
         sign === 'gain' ? TONE_STYLES.good.pill : TONE_STYLES.bad.pill,
       )}
     >
+      {sign === 'gain' ? (
+        <IconTrendingUp aria-hidden className="size-3" />
+      ) : (
+        <IconTrendingDown aria-hidden className="size-3" />
+      )}
       {text}
     </span>
   );
@@ -134,10 +141,15 @@ const SignedCell = ({ text }: { text: string }) => {
 export const Table = createComponentImplementation(TableApi, ({ props }) => (
   <figure className="a2-card flex min-w-0 flex-col overflow-hidden">
     {props.title && (
-      <figcaption className="flex items-center justify-between gap-2 border-b border-(--a2-border) px-4 py-3">
-        <span className="text-sm font-semibold tracking-tight text-(--a2-ink)">{props.title}</span>
-        <span className="rounded-md border border-(--a2-border) bg-(--a2-surface-sunk) px-2 py-0.5 font-mono text-2xs font-medium text-(--a2-ink-muted) tabular-nums">
-          {props.rows.length}
+      <figcaption className="flex items-center justify-between gap-2 border-b border-(--a2-border) px-5 py-3.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span aria-hidden className="size-2 shrink-0 rounded-xs bg-(--a2-accent)" />
+          <span className="truncate text-sm font-semibold tracking-tight text-(--a2-ink)">
+            {props.title}
+          </span>
+        </div>
+        <span className="shrink-0 rounded-full border border-(--a2-border) bg-(--a2-surface-sunk) px-2.5 py-0.5 font-mono text-2xs font-medium text-(--a2-ink-muted) tabular-nums">
+          {props.rows.length} rows
         </span>
       </figcaption>
     )}
@@ -150,7 +162,7 @@ export const Table = createComponentImplementation(TableApi, ({ props }) => (
                 key={at}
                 scope="col"
                 className={cn(
-                  'px-4 py-2.5 text-2xs font-medium tracking-wide whitespace-nowrap text-(--a2-ink-muted)',
+                  'px-5 py-2.5 font-mono text-3xs font-semibold tracking-wider whitespace-nowrap text-(--a2-ink-muted) uppercase',
                   column.align === 'end' && 'text-right',
                 )}
               >
@@ -179,7 +191,7 @@ export const Table = createComponentImplementation(TableApi, ({ props }) => (
                       <td
                         key={at}
                         className={cn(
-                          'px-4 py-2.5 align-middle text-sm text-(--a2-ink)',
+                          'px-5 py-3 align-middle text-sm text-(--a2-ink)',
                           highlighted && at === 0 && 'a2-table-accent',
                           column.align === 'end' && 'text-right whitespace-nowrap tabular-nums',
                         )}
