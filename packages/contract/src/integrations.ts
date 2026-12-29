@@ -18,7 +18,7 @@ import { Id, isoDate, listOf, ReturnTo } from './common';
 import { connectionUseContract } from './connectionUse';
 import { COMMON_ERRORS, ERRORS } from './errors';
 
-import { IntegrationCategory, IntegrationKey, IntegrationScope } from './values';
+import { IntegrationCategory, IntegrationKey } from './values';
 
 export const IntegrationConnection = createSelectSchema(integrationConnections, {
   id: Id,
@@ -31,7 +31,6 @@ export const IntegrationConnection = createSelectSchema(integrationConnections, 
   name: true,
   settings: true,
   status: true,
-  ownerId: true,
   createdAt: true,
 });
 
@@ -88,8 +87,6 @@ export const Integration = z.object({
   category: IntegrationCategory,
   countries: z.array(z.string()),
   permission: z.string(),
-  /** Who its connections can serve: `org`, `personal`, or both. */
-  scopes: z.array(IntegrationScope),
   dashboard: z.string().nullable(),
   keyed: z.boolean(),
   fields: z.array(IntegrationField),
@@ -167,7 +164,6 @@ const ConnectionKeys = z.record(z.string(), z.unknown());
 export const AuthorizeInput = z.object({
   key: IntegrationKey,
   name: ConnectionName.optional(),
-  scope: IntegrationScope.default('org'),
   returnTo: ReturnTo.optional(),
 });
 

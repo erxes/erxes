@@ -23,7 +23,7 @@ import {
   useSignIn,
   useUpdateConnector,
 } from '~/modules/settings/assistant/connectors/useConnectors';
-import { ConnectionScopePicker } from '~/modules/settings/vault/ConnectionScope';
+import { ConnectorScopePicker } from './ConnectorScopePicker';
 import {
   ConnectCard,
   type Connected,
@@ -200,7 +200,7 @@ const McpForm = (props: FormProps) => {
       {found && (
         <>
           <Found probe={found} />
-          <ConnectionScopePicker open={open} scope={scope} onChange={setScope} />
+          <ConnectorScopePicker open={open} scope={scope} onChange={setScope} />
           <ProbedAuthFields probe={found} draft={auth} onChange={setAuth} />
           <Problem text={form.problem}>
             <Button type="button" size="sm" variant="ghost" onClick={form.ask}>

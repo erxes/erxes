@@ -6,7 +6,6 @@ import {
   hasFixedCatalog,
   type ProviderModelEntry,
 } from './modelCatalog';
-import type { OrgScope } from '~/modules/integrations/scopes';
 import { modelDisplayName, modelThinking, NO_THINKING } from './modelThinking';
 import { fetchProviderModels } from './providerModels';
 import { isModelSelectionLocked, LOCKED_PUBLIC_ID, shownProvider } from './locked';
@@ -122,8 +121,8 @@ export const listProviders = async (client: Db) => ({
   locked: isModelSelectionLocked(),
 });
 
-export const listModels = async (scope?: OrgScope) => {
-  const connected = await withOrg(requestOrgId(), (tx) => connectedProviders(tx, { scope }));
+export const listModels = async () => {
+  const connected = await withOrg(requestOrgId(), (tx) => connectedProviders(tx));
 
   return { data: (await Promise.all(connected.map(providerModels))).flat() };
 };

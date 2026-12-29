@@ -114,7 +114,6 @@ const connectAi = () => {
       name: 'OpenAI',
       settings: {},
       status: 'active',
-      ownerId: null,
       createdAt: '2026-12-07T00:00:00.000Z',
     },
     { status: 201 },

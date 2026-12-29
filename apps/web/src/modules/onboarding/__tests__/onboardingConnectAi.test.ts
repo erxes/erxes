@@ -58,7 +58,7 @@ describe('a self-hosted owner with no AI provider, on the last screen', () => {
 
     await vi.waitFor(() => expect(button('Set up with AI')).toBeDefined());
     expect(JSON.stringify(callsTo('/integrations/openai/connections'))).toContain(
-      '"scope":"org","keys":{"apiKey":"sk-good"}',
+      '"keys":{"apiKey":"sk-good"}',
     );
     expect(text()).not.toContain('Connect AI');
     expect(callsTo('/auth/onboarded')).toEqual([]);

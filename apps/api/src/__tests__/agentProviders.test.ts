@@ -12,11 +12,11 @@ const KEY = 'fake-kimi-key-for-agent-providers-01';
 
 const PICK = { provider: 'kimi', model: 'kimi-k3' } as const;
 
-const connect = (api: CoreClient, scope: 'org' | 'personal') =>
-  api.integrations.connect({ key: 'kimi', name: 'Kimi', scope, keys: { apiKey: KEY } });
+const connect = (api: CoreClient) =>
+  api.integrations.connect({ key: 'kimi', name: 'Kimi', keys: { apiKey: KEY } });
 
-const offered = async (api: CoreClient, input: { scope?: 'org' }) =>
-  (await api.assistant.models(input)).data.map(({ provider }) => provider);
+const offered = async (api: CoreClient) =>
+  (await api.assistant.models()).data.map(({ provider }) => provider);
 
 describe('the AI providers an AI employee can run on', { timeout: 120_000 }, () => {
   useTestDatabase();
@@ -30,15 +30,17 @@ describe('the AI providers an AI employee can run on', { timeout: 120_000 }, () 
     Object.assign(config.assistant.endpoints, { kimi: model.url });
     model.models(['kimi-k3']);
     desk = await teamAgent(t.owner(), 'Desk');
-    await connect(t.owner(), 'personal');
   });
 
   afterAll(() => model.close());
 
-  it('keeps a member’s own connection to their assistant: an AI employee can’t be put on it', async () => {
-    expect(await offered(t.owner(), {})).toEqual(['kimi']);
-    expect(await offered(t.owner(), { scope: 'org' })).toEqual([]);
+  it('requires an organisation AI provider connection and refuses members without assistant.manage', async () => {
+    expect(await offered(t.owner())).toEqual([]);
 
+    await expect(connect(t.member())).rejects.toMatchObject({
+      status: 403,
+      code: 'NOT_ALLOWED',
+    });
     await expect(t.owner().agents.update({ id: desk.id, ...PICK })).rejects.toMatchObject({
       status: 404,
       code: 'NOT_FOUND',
@@ -60,10 +62,10 @@ describe('the AI providers an AI employee can run on', { timeout: 120_000 }, () 
   });
 
   it('runs on the organisation’s connection, which every member reads', async () => {
-    await connect(t.owner(), 'org');
+    await connect(t.owner());
 
-    expect(await offered(t.member(), { scope: 'org' })).toEqual(['kimi']);
-    expect(await offered(t.other(), { scope: 'org' })).toEqual([]);
+    expect(await offered(t.member())).toEqual(['kimi']);
+    expect(await offered(t.other())).toEqual([]);
 
     await t.owner().agents.update({ id: desk.id, ...PICK });
 

@@ -1,4 +1,4 @@
-import type { coreContract, IntegrationScope, WithCorePayload } from '@erxes/core-contract';
+import type { coreContract, WithCorePayload } from '@erxes/core-contract';
 import type { InferContractRouterInputs } from '@orpc/contract';
 import {
   caller,
@@ -20,10 +20,10 @@ import { clientOptions, connectionsWithSecret, keysOf, sealValues } from './conn
 import { ensureNameFree } from './connectionNames';
 import { fieldsOf } from '@erxes/plugin-sdk/integrations';
 import { type KeyedIntegration, splitValues } from './define';
+import { ensureManageable } from './connectable';
+import { ensureNotAppOnly } from './githubApp';
 import { connectionTurned, hooksSyncing, listenersOf } from './listeners';
 import { ensureOffered, keyedOf } from './registry';
-import { ensureEditable, ownerFor } from './scopes';
-import { ensureNotAppOnly } from './githubApp';
 
 const parsedKeys = (integration: KeyedIntegration, keys: unknown) => {
   const parsed = integration.keys.safeParse(keys);
@@ -93,7 +93,6 @@ export const insertConnection = async (
   input: {
     id: string;
     name: string;
-    ownerId: string | null;
     auth?: 'app';
     keys: Record<string, unknown>;
   },
@@ -107,7 +106,6 @@ export const insertConnection = async (
         name: input.name,
         auth: input.auth ?? (integration.oauth ? 'oauth' : 'keys'),
         ...(await sealValues(tx, integration, input.keys)),
-        ownerId: input.ownerId,
         createdBy: caller('user').userId,
       })
       .returning(),
@@ -127,14 +125,12 @@ export const insertConnection = async (
 
 type Inputs = InferContractRouterInputs<typeof coreContract>['integrations'];
 
-export const connect = async (input: Inputs['connect'] & { scope: IntegrationScope }) => {
+export const connect = async (input: Inputs['connect']) => {
   const integration = keyedOf(input.key);
 
   ensureOffered(integration);
-
-  const ownerId = ownerFor(integration, input.scope);
-
-  ensureNotAppOnly(integration.key, ownerId);
+  ensureManageable(integration);
+  ensureNotAppOnly(integration.key);
 
   if (integration.oauth)
     throw fail('NOT_ALLOWED', `${integration.name} connects by signing in, not with keys`);
@@ -142,7 +138,7 @@ export const connect = async (input: Inputs['connect'] & { scope: IntegrationSco
   const id = newId();
   const orgId = requestOrgId();
 
-  await withOrg(orgId, (tx) => ensureNameFree(tx, integration, ownerId, input.name));
+  await withOrg(orgId, (tx) => ensureNameFree(tx, integration, input.name));
 
   const keys = await verified(
     orgId,
@@ -151,27 +147,23 @@ export const connect = async (input: Inputs['connect'] & { scope: IntegrationSco
     parsedKeys(integration, memberValues(integration, input.keys)),
   );
 
-  return withOrg(orgId, (tx) =>
-    insertConnection(tx, integration, { id, name: input.name, ownerId, keys }),
-  );
+  return withOrg(orgId, (tx) => insertConnection(tx, integration, { id, name: input.name, keys }));
 };
 
 export const updateConnection = async (input: Inputs['update']) => {
   const integration = keyedOf(input.key);
 
   ensureOffered(integration);
+  ensureManageable(integration);
+
+  if (input.keys) ensureNotAppOnly(integration.key);
 
   const orgId = requestOrgId();
 
   const before = await withOrg(orgId, async (tx) => {
     const row = await connectionOf(tx, integration, input.id);
 
-    ensureEditable(integration, row);
-
-    if (input.keys) ensureNotAppOnly(integration.key, row.ownerId);
-
-    if (input.name !== undefined)
-      await ensureNameFree(tx, integration, row.ownerId, input.name, input.id);
+    if (input.name !== undefined) await ensureNameFree(tx, integration, input.name, input.id);
 
     return row;
   });
@@ -254,9 +246,10 @@ export const connectionChanged = (
 
 export const removeConnection = async (client: Db, key: string, id: string) => {
   const integration = keyedOf(key);
-  const row = await connectionOf(client, integration, id);
 
-  ensureEditable(integration, row);
+  ensureManageable(integration);
+
+  const row = await connectionOf(client, integration, id);
 
   const listening = (await listenersOf(client, [id]))(id);
 

@@ -1,4 +1,3 @@
-import type { IntegrationScope } from '@erxes/core-contract';
 import { IconPlus } from '@tabler/icons-react';
 import { Badge, Button, CONNECTION_CONTENT_TYPE, useOpenRecord } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
@@ -9,7 +8,6 @@ import { GithubAppSummary } from '../vault/GithubAppForm';
 import { connectsThroughApp } from '../vault/GithubAppPicker';
 import { useSession } from '~/modules/auth/session';
 import { ConnectionList } from '../vault/ConnectionList';
-import { useConnectionScope } from '../vault/ConnectionScope';
 import { isOAuthIntegration, OAuthAppForm, useAuthorize } from '../vault/SignInForm';
 import { useSignInResult } from '../vault/useSignInResult';
 import { connectionsOf, useConnections } from '../vault/useVault';
@@ -107,12 +105,6 @@ const Overview = ({ integration }: { integration: Integration }) => {
   );
 };
 
-/** The scope an app's sign-in starts in at once: its app is set and there is nothing to pick. */
-const signInScope = (integration: Integration, open: IntegrationScope[]) =>
-  isOAuthIntegration(integration) && integration.oauth.client !== null && open.length === 1
-    ? open[0]
-    : undefined;
-
 const Connect = ({ integration }: { integration: Integration }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.connection' });
   const { openNew } = useOpenRecord();
@@ -120,7 +112,7 @@ const Connect = ({ integration }: { integration: Integration }) => {
   const [picking] = useQueryState('github');
   const reopened = useRef(false);
   const authorize = useAuthorize();
-  const scope = signInScope(integration, useConnectionScope(integration).open);
+  const directSignIn = isOAuthIntegration(integration) && integration.oauth.client !== null;
 
   useSignInResult();
 
@@ -136,8 +128,8 @@ const Connect = ({ integration }: { integration: Integration }) => {
       variant={connected ? 'outline' : 'default'}
       disabled={authorize.isPending}
       onClick={() =>
-        scope
-          ? authorize.mutate({ key: integration.key, scope })
+        directSignIn
+          ? authorize.mutate({ key: integration.key })
           : openNew(CONNECTION_CONTENT_TYPE, { integration: integration.key })
       }
     >

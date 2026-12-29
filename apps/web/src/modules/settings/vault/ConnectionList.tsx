@@ -1,5 +1,5 @@
 import type { VaultConnection } from '@erxes/core-contract';
-import { IconChevronRight, IconUser } from '@tabler/icons-react';
+import { IconChevronRight } from '@tabler/icons-react';
 import { Badge, cn, CONNECTION_CONTENT_TYPE, useCurrentRecord, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import type { Integration } from '../integrations/catalog';
@@ -26,12 +26,6 @@ const ConnectionTitle = ({ connection, showService }: Omit<ConnectionRowProps, '
       <span className={cn('font-medium', !active && 'text-muted-foreground')}>
         {connection.name}
       </span>
-      {connection.ownerId !== null && (
-        <Badge variant="secondary">
-          <IconUser />
-          {t('personal-badge', 'only you')}
-        </Badge>
-      )}
       {!active && !showService && <Badge>{t('off-badge', 'off')}</Badge>}
       {connection.settings.sandbox === true && (
         <Badge variant="warning">{t('sandbox-badge', 'sandbox')}</Badge>

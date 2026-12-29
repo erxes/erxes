@@ -13,7 +13,7 @@ import {
   useAppCatalog,
   useConnectors,
 } from '~/modules/settings/assistant/connectors/useConnectors';
-import { ConnectionScopePicker } from '~/modules/settings/vault/ConnectionScope';
+import { ConnectorScopePicker } from './ConnectorScopePicker';
 import { ConnectCard, ConnectedRow, type ConnectProps, Problem } from './connectCard';
 
 const AppSignIn = ({ app, title, own, scope: wanted, onDone, onAsk }: ConnectProps & AppTarget) => {
@@ -50,7 +50,7 @@ const AppSignIn = ({ app, title, own, scope: wanted, onDone, onAsk }: ConnectPro
 
   return (
     <>
-      <ConnectionScopePicker
+      <ConnectorScopePicker
         open={open}
         scope={scope}
         onChange={(next) => {

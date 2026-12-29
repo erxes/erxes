@@ -12,7 +12,7 @@ const useKeyApps = (enabled: boolean) => {
 
   const org = new Set(
     (connections.data?.data ?? [])
-      .filter((connection) => connection.ownerId === null && connection.status === 'active')
+      .filter((connection) => connection.status === 'active')
       .map((connection) => connection.key),
   );
 

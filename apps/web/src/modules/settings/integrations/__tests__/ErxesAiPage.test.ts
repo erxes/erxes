@@ -36,7 +36,6 @@ const ERXES_AI: Integration = {
   connection: null,
   countries: [],
   permission: 'assistant.manage',
-  scopes: ['org', 'personal'],
   dashboard: 'https://new.erxes.io',
   keyed: false,
   fields: [],

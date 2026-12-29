@@ -21,11 +21,11 @@ type Picked = { provider: AssistantProvider; model: string };
 type ModelChoice = Pick<AgentSettings, 'provider' | 'model'>;
 
 /**
- * The models an AI employee can run on: those of the organisation's connections. `personal` names
- * the member's own providers it can't, `locked` a server that runs one model.
+ * The models an AI employee can run on: those of the organisation's connected AI providers.
+ * `locked`: a server that runs one model.
  */
 export const useAgentModels = () => {
-  const catalog = useQuery(orpc.assistant.models.queryOptions({ input: { scope: 'org' } }));
+  const catalog = useQuery(orpc.assistant.models.queryOptions());
   const providers = useAssistantProviders();
   const offered = useOffered();
   const entries = catalog.data?.data ?? [];
@@ -35,9 +35,6 @@ export const useAgentModels = () => {
     catalog,
     entries,
     failed: entries.filter((entry) => entry.error),
-    personal: catalog.isSuccess
-      ? listed.filter(({ provider }) => !entries.some((entry) => entry.provider === provider))
-      : [],
     providersError: providers.error,
     locked: providers.data?.locked === true,
     pickedOf: ({ provider, model }: ModelChoice): Picked | null =>

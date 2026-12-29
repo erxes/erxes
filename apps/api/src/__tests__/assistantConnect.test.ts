@@ -18,7 +18,6 @@ const Connectable = z.strictObject({
       name: z.string(),
       summary: z.string(),
       category: z.string(),
-      scopes: z.array(z.string()),
       auth: z.string(),
       connectable: z.boolean(),
       connected: z.boolean(),

@@ -7,12 +7,11 @@ import type {
 import { isAppEvent } from '@erxes/core-contract';
 import { CONTENT_TYPES, type ContentType, type Db, integrationConnections } from '@erxes/core-db';
 import { compileGroup } from '@erxes/plugin-sdk/filter';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { inOrder } from '~/lib/sequence';
 import { subjectFilterFields } from '~/modules/views/filterFields';
 import { manages } from '~/modules/integrations/connectable';
-import { allowsPersonal, usable } from '~/modules/integrations/scopes';
 import { INTEGRATIONS } from '~/modules/integrations/registry';
 import { resolveAppTrigger } from '~/modules/integrations/subscriptions';
 import { subjectCompiler } from '~/modules/views/recordFilter';
@@ -68,9 +67,7 @@ const appsNotAllowed = (action: Catalog['actions'][number]) => {
     ? integration.actions?.some((item) => `${integration.key}.${item.key}` === action.type)
     : false;
 
-  return integration && own && !manages(integration) && !allowsPersonal(integration)
-    ? [integration.name]
-    : [];
+  return integration && own && !manages(integration) ? [integration.name] : [];
 };
 
 /** Problems with one action step: unknown, missing fields, or the wrong kind of record. */
@@ -179,13 +176,12 @@ const appTriggerProblems = async (client: Db, trigger: Extract<Trigger, { kind: 
 
   if (!resolved.ok) return [resolved.problem];
 
-  if (!manages(resolved.app) && !allowsPersonal(resolved.app))
-    return [`Your role can't use ${resolved.app.name} for the trigger`];
+  if (!manages(resolved.app)) return [`Your role can't use ${resolved.app.name} for the trigger`];
 
   const [connection] = await client
     .select({ key: integrationConnections.key, status: integrationConnections.status })
     .from(integrationConnections)
-    .where(and(eq(integrationConnections.id, trigger.connectionId), usable(resolved.app)))
+    .where(eq(integrationConnections.id, trigger.connectionId))
     .limit(1);
 
   if (connection?.key !== resolved.app.key)

@@ -6,7 +6,7 @@ import { config } from '~/config';
 import { invoiceGatewayId, payingPlugins } from '~/modules/payments/gateways.service';
 import { INTEGRATION_ACTIONS } from './actions';
 import { isBank } from './banks';
-import { manages } from './connectable';
+import { listable, manages } from './connectable';
 import { listConnections } from './connections';
 import { listenersOf } from './listeners';
 import { ownApp } from './githubApp';
@@ -14,7 +14,6 @@ import { oauthFacts } from './oauth';
 import { pluginIntegrations } from './pluginIntegrations';
 import type { Integration } from './define';
 import { INTEGRATIONS, keyedOf, managedHere, offeredHere } from './registry';
-import { listable, listed, scopesOf, withinReach } from './scopes';
 
 const activeCounts = async (client: Db) => {
   const rows = await client
@@ -26,7 +25,6 @@ const activeCounts = async (client: Db) => {
         ),
     })
     .from(integrationConnections)
-    .where(withinReach())
     .groupBy(integrationConnections.key);
 
   return new Map(rows.map((row) => [row.key, row.active]));
@@ -73,14 +71,13 @@ export const listIntegrations = async (client: Db) => {
   const counts = await activeCounts(client);
 
   const own = await Promise.all(
-    INTEGRATIONS.filter((integration) => offeredHere(integration) && listed(integration)).map(
+    INTEGRATIONS.filter((integration) => offeredHere(integration) && manages(integration)).map(
       async (integration) => {
         const oauth = integration.oauth ? await oauthFacts(client, integration.key) : null;
         const keys = keysHere(integration);
 
         return {
           ...integration,
-          scopes: [...scopesOf(integration)],
           plugin: null,
           connection: null,
           dashboard: integration.dashboard ?? null,
@@ -103,15 +100,15 @@ export const listIntegrations = async (client: Db) => {
 
 const listedKeys = () =>
   INTEGRATIONS.flatMap((integration) =>
-    keysHere(integration) && offeredHere(integration) && listed(integration)
+    keysHere(integration) && offeredHere(integration) && manages(integration)
       ? [integration.key]
       : [],
   );
 
-/** The member's own connections, and the organisation's of the integrations their role manages. */
+/** The connections of integrations the member's role manages. */
 const usableConnections = async (client: Db, keys: string[]) =>
-  (await listConnections(client, keys)).data.filter(
-    (connection) => connection.ownerId !== null || manages(keyedOf(connection.key)),
+  (await listConnections(client, keys)).data.filter((connection) =>
+    manages(keyedOf(connection.key)),
   );
 
 /** The integrations that read through a bank's connection (transfer payments). */
