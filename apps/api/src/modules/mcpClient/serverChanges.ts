@@ -153,11 +153,12 @@ export const updateServer = async (input: McpServerChanges) => {
 const iconFor = async (row: ServerRow, info: ServerInfo | null) =>
   row.iconUrl ? {} : { iconUrl: await discoverMcpIcon(row.url, info) };
 
-const failSync = async (row: ServerRow, error: unknown) => {
+const failSync = async (used: Loaded, error: unknown) => {
+  const { row } = used;
   const message = error instanceof Error ? error.message : String(error);
 
   if (error instanceof McpAuthError && row.auth === 'oauth') {
-    await markNeedsAuth(requestOrgId(), row.id, message);
+    await markNeedsAuth(requestOrgId(), used, message);
 
     throw fail('MCP_REFUSED', 'The sign-in expired: reconnect');
   }
@@ -173,25 +174,27 @@ const failSync = async (row: ServerRow, error: unknown) => {
   throw error;
 };
 
-/** What a sync saves: a connector that is off stays off. */
-const syncedRow = (row: ServerRow, found: Parameters<typeof synced>[0]): Row => ({
+/** What a sync saves over the row as it is now: a connector turned off, even meanwhile, stays off. */
+const syncedRow = (before: ServerRow, found: Parameters<typeof synced>[0]): Row => ({
   ...synced(found),
-  ...(row.status === 'disabled' ? { status: 'disabled' } : {}),
+  ...(before.status === 'disabled' ? { status: 'disabled' } : {}),
 });
 
-const syncApp = async ({ row, sealed }: Loaded) => {
-  const isHeld = await connectionHeld(vaultOf(sealed)).catch((error: unknown) =>
-    failSync(row, error),
+const syncApp = async (loaded: Loaded) => {
+  const { id } = loaded.row;
+
+  const isHeld = await connectionHeld(vaultOf(loaded.sealed)).catch((error: unknown) =>
+    failSync(loaded, error),
   );
 
   if (!isHeld) {
-    await markNeedsAuth(requestOrgId(), row.id, 'The sign-in was removed: connect the app again');
+    await markNeedsAuth(requestOrgId(), loaded, 'The sign-in was removed: connect the app again');
 
-    return getServer(row.id);
+    return getServer(id);
   }
 
-  return saveChanges(row.id, () => ({
-    row: syncedRow(row, { tools: VAULT_TOOLS, instructions: null }),
+  return saveChanges(id, (before) => ({
+    row: syncedRow(before, { tools: VAULT_TOOLS, instructions: null }),
     sealed: null,
   }));
 };
@@ -207,12 +210,14 @@ export const syncServer = async (id: string) => {
   }
 
   const found = await withServer(requestOrgId(), loaded, readServer).catch((error: unknown) =>
-    failSync(row, error),
+    failSync(loaded, error),
   );
 
-  const changes = { ...syncedRow(row, found), ...(await iconFor(row, found.info)) };
+  const icon = await iconFor(row, found.info);
 
   return saveChanges(id, (before) =>
-    before.url !== row.url || before.auth !== row.auth ? null : { row: changes, sealed: null },
+    before.url !== row.url || before.auth !== row.auth
+      ? null
+      : { row: { ...syncedRow(before, found), ...icon }, sealed: null },
   );
 };

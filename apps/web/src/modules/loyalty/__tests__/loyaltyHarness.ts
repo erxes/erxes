@@ -93,7 +93,7 @@ interface Call {
 
 const calls: Call[] = [];
 
-/** Each answer by `<method> <path>`: what core sends, or a Response for a refusal. */
+/** Each answer by `<method> <path>`: what core sends, now or later, or a Response for a refusal. */
 export const answers = new Map<string, (call: Call) => unknown>();
 
 /** A refusal as core sends it, with the code the page branches on. */
@@ -126,7 +126,7 @@ export const serve = () => {
 
     if (!answer) return Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 });
 
-    const result = answer(call);
+    const result = await answer(call);
 
     return result instanceof Response ? result : Response.json(result);
   });

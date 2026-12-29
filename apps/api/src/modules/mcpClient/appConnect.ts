@@ -3,7 +3,7 @@ import {
   CatalogApp,
   type NewAppConnection,
 } from '@erxes/core-contract/mcpApps';
-import { IntegrationScope } from '@erxes/core-contract';
+import { Id, IntegrationScope } from '@erxes/core-contract';
 import { caller, requestOrgId } from '@erxes/core-db';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
@@ -27,6 +27,7 @@ const Ticket = z.object({
   scope: IntegrationScope,
   app: CatalogApp,
   name: z.string(),
+  reconnectId: Id.optional(),
   state: z.string(),
   nonce: z.string(),
   expiresAt: z.number(),
@@ -85,12 +86,12 @@ const ensureOn = () => {
 };
 
 const start = async (input: NewAppConnection) => {
-  const { slug, scope, formData } = input;
+  const { slug, scope, formData, reconnectId } = input;
   const { userId } = caller('user');
   const ownerId = ownerFor(scope);
   const { app, definitionId, secretId } = await connectableApp(slug);
   const name = input.name ?? app.name;
-  const owner = { app, name, ownerId };
+  const owner = { app, name, ownerId, reconnectId };
 
   await ensureAppFits(owner);
 
@@ -149,6 +150,7 @@ const start = async (input: NewAppConnection) => {
     scope,
     app,
     name,
+    reconnectId,
     state: opened.state,
     nonce: randomToken(24),
     expiresAt: Date.now() + TICKET_MS,
@@ -188,7 +190,7 @@ export const completeAppConnect = async (token: string) => {
     throw fail('INVALID_LINK', 'This sign-in expired. Start again.');
   }
 
-  const { app, name, scope } = ticket;
+  const { app, name, scope, reconnectId } = ticket;
   const ownerId = ownerFor(scope);
   const { status, connection, error } = await checked(ticket.state);
 
@@ -200,7 +202,7 @@ export const completeAppConnect = async (token: string) => {
 
   if (status !== 'success' || !connection) return { status: 'pending' as const };
 
-  const server = await saveApp({ app, name, ownerId }, vaultFrom(connection, app));
+  const server = await saveApp({ app, name, ownerId, reconnectId }, vaultFrom(connection, app));
 
   return { status: 'connected' as const, server };
 };

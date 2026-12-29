@@ -166,7 +166,9 @@ export const ConnectorSection = ({
               key={server.id}
               server={server}
               connecting={flow.connecting !== null}
-              onReconnect={(slug) => flow.connect({ slug, scope, name: server.name })}
+              onReconnect={(slug) =>
+                flow.connect({ slug, scope, name: server.name, reconnectId: server.id })
+              }
             />
           ))}
           {custom.map((server) => (

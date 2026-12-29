@@ -1,5 +1,6 @@
 import { APP_FIELD_TYPES } from '@erxes/core-db/integrationEnums';
 import { z } from 'zod';
+import { Id } from './common';
 import { IntegrationScope } from './values';
 
 export const AppSlug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/);
@@ -38,6 +39,8 @@ export const NewAppConnection = z.object({
   scope: IntegrationScope.default('personal'),
   formData: AppFormValues.optional(),
   name: z.string().trim().min(1).max(100).optional(),
+  /** The connector of this app to sign in again, in place; left out, a new one is added. */
+  reconnectId: Id.optional(),
 });
 
 export type NewAppConnection = z.infer<typeof NewAppConnection>;

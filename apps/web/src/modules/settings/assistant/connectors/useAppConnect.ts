@@ -35,11 +35,14 @@ const openPopup = (url: string) => {
   return popup;
 };
 
-/** Asks how the sign-in a ticket stands for goes until it is over, and says why it failed. */
+/**
+ * Asks how the sign-in a ticket stands for goes until it is over, and says why it failed. An answer
+ * can come after the member gave that ticket up, so `onSaved` is told whose it is.
+ */
 const useSignInCheck = (
   ticket: string | null,
   isClosed: () => boolean,
-  onDone: (server: McpServer) => Promise<void>,
+  onSaved: (server: McpServer, ticket: string) => void,
 ) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const { completeAppConnect } = orpc.assistant;
@@ -47,7 +50,7 @@ const useSignInCheck = (
   const check = async (input: { ticket: string }) => {
     const result = await completeAppConnect.call(input);
 
-    if (result.status === 'connected') await onDone(result.server);
+    if (result.status === 'connected') onSaved(result.server, input.ticket);
 
     return result.status;
   };
@@ -56,7 +59,8 @@ const useSignInCheck = (
     queryKey: [...completeAppConnect.key(), ticket],
     queryFn: ticket ? () => check({ ticket }) : skipToken,
     gcTime: 0,
-    retry: (failures, reason) => failures < 4 && !isApiError(reason, 'INVALID_LINK'),
+    retry: (failures, reason) =>
+      failures < 4 && !isApiError(reason, 'INVALID_LINK') && !isApiError(reason, 'NOT_FOUND'),
     refetchIntervalInBackground: true,
     refetchInterval: ({ state }) => {
       if (state.status === 'error' || (state.data && state.data !== 'pending')) return false;
@@ -80,9 +84,19 @@ export const useAppConnect = ({
   onFailed?: (reason: string) => void;
 }) => {
   const { onError, refresh } = useHandlers();
-  const start = useMutation(orpc.assistant.startAppConnect.mutationOptions());
   const popup = useRef<Window | null>(null);
+  /** The ticket of the sign-in now open: one given up can still end after another began. */
+  const active = useRef<string | null>(null);
   const [current, setCurrent] = useState<Connecting | null>(null);
+
+  const start = useMutation(
+    orpc.assistant.startAppConnect.mutationOptions({
+      // Runs for an attempt given up meanwhile too: its connector is saved all the same.
+      onSuccess: ({ kind }) => {
+        if (kind === 'connected') void refresh();
+      },
+    }),
+  );
 
   const open = (url: string) => {
     popup.current = openPopup(url);
@@ -91,32 +105,39 @@ export const useAppConnect = ({
   const stop = () => {
     popup.current?.close();
     popup.current = null;
+    active.current = null;
     start.reset();
     setCurrent(null);
   };
 
-  const finish = async (server: McpServer) => {
+  const finish = (server: McpServer) => {
     stop();
-    await refresh();
     onConnected(server);
   };
 
   const signInProblem = useSignInCheck(
     current?.step.kind === 'oauth' ? current.step.ticket : null,
     () => popup.current?.closed === true,
-    finish,
+    (server, ticket) => {
+      void refresh();
+
+      if (ticket === active.current) finish(server);
+    },
   );
 
   const connect = (input: NewAppConnection) =>
     start.mutate(input, {
       onSuccess: (step) => {
         if (step.kind === 'connected') {
-          void finish(step.server);
+          finish(step.server);
 
           return;
         }
 
-        if (step.kind === 'oauth') open(step.url);
+        if (step.kind === 'oauth') {
+          active.current = step.ticket;
+          open(step.url);
+        }
 
         setCurrent({ input, step });
       },

@@ -177,14 +177,29 @@ export const renew = async (orgId: string, used: Loaded, waits = MAX_WAITS): Pro
   throw new McpReachError('Its sign-in service could not renew the sign-in; try again shortly');
 };
 
-/** Asks for a new sign-in, unless a member turned the connector off meanwhile. */
-export const markNeedsAuth = (orgId: string, id: string, message: string) =>
-  withOrg(orgId, (tx) =>
-    tx
+/**
+ * Asks for a new sign-in after `used` was refused, unless a member turned the connector off or
+ * connected its app again meanwhile.
+ */
+export const markNeedsAuth = (orgId: string, used: Loaded, message: string) =>
+  withOrg(orgId, async (tx) => {
+    const [row] = await tx
+      .select({ id: mcpServers.id, secretId: mcpServers.secretId })
+      .from(mcpServers)
+      .where(and(eq(mcpServers.id, used.row.id), eq(mcpServers.status, 'active')))
+      .for('update');
+
+    if (!row) return;
+
+    const { vaultConnectionId } = await readSealed(tx, row.secretId);
+
+    if (vaultConnectionId !== used.sealed.vaultConnectionId) return;
+
+    await tx
       .update(mcpServers)
       .set({ status: 'needs_auth', lastError: message, updatedAt: sql`now()` })
-      .where(and(eq(mcpServers.id, id), eq(mcpServers.status, 'active'))),
-  );
+      .where(eq(mcpServers.id, row.id));
+  });
 
 export const openServer = <T>({ row, sealed }: Loaded, run: (client: Client) => Promise<T>) =>
   withClient({ url: row.url, headers: authHeaders(row.auth, sealed) }, run);

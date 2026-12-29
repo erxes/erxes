@@ -190,6 +190,17 @@ describe('the assistant uses a connected app', { timeout: 180_000 }, () => {
     expect(await run({})).toContain('UNKNOWN_PROCEDURE');
   });
 
+  it('keeps an app reconnected while a call fails on its old sign-in', async () => {
+    const { id } = await connect(t.member(), 'gmail');
+
+    vault().drop(vault().connections()[0]?.id ?? '');
+    vault().duringNextCheck(() => connect(t.member(), 'gmail', { reconnectId: id }));
+
+    expect(await run({})).toContain('"NEEDS_SIGN_IN"');
+    expect((await t.member().assistant.mcpServer({ id })).status).toBe('active');
+    expect(await run({})).toContain('"ok":true');
+  });
+
   it('keeps the sign-in while the service is down', async () => {
     const { id } = await connect(t.member(), 'gmail');
 

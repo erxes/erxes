@@ -111,10 +111,10 @@ export const connectedMcpLine = async (tx: Db) => {
   return `Connected MCP tools: ${names}. Find them with searchApi; they are named mcp:<connector>:<tool>.${apps}${notes ? `\n${framed(notes)}` : ''}`;
 };
 
-const failed = async (orgId: string, entry: McpProcedure, auth: string, error: unknown) => {
+const failed = async (orgId: string, entry: McpProcedure, used: Loaded, error: unknown) => {
   if (error instanceof McpAuthError) {
-    if (auth === 'oauth' || auth === 'vault') {
-      await markNeedsAuth(orgId, entry.serverId, error.message);
+    if (used.row.auth === 'oauth' || used.row.auth === 'vault') {
+      await markNeedsAuth(orgId, used, error.message);
 
       return refusal(
         'NEEDS_SIGN_IN',
@@ -165,6 +165,6 @@ export const runMcpTool = async (
       ? await held(orgId, () => runVaultTool(entry, vaultOf(loaded.sealed), input))
       : await callServerTool(orgId, entry, loaded, input);
   } catch (error) {
-    return failed(orgId, entry, loaded.row.auth, error);
+    return failed(orgId, entry, loaded, error);
   }
 };

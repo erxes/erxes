@@ -86,7 +86,10 @@ describe('changing a connected app', { timeout: 120_000 }, () => {
     vault().drop(vault().connections().at(-1)?.id ?? '');
     await t.owner().assistant.syncMcpServer({ id: first.id });
 
-    const { url, ticket } = await beginApp(t.owner(), 'gmail', { scope: 'org' });
+    const { url, ticket } = await beginApp(t.owner(), 'gmail', {
+      scope: 'org',
+      reconnectId: first.id,
+    });
 
     vault().answer(url, true);
 
@@ -97,6 +100,96 @@ describe('changing a connected app', { timeout: 120_000 }, () => {
     // A second account of an app that still works is a connector of its own.
     expect((await connect(t.owner(), 'gmail', { scope: 'org' })).slug).toBe('gmail_2');
     expect((await t.owner().assistant.mcpServers({})).data).toHaveLength(2);
+  });
+
+  /** Connects Gmail, signs it out at the service, and lets erxes find out. */
+  const expired = async () => {
+    const { id } = await connect(t.member(), 'gmail');
+
+    vault().drop(vault().connections().at(-1)?.id ?? '');
+    expect((await t.member().assistant.syncMcpServer({ id })).status).toBe('needs_auth');
+
+    return id;
+  };
+
+  const statuses = async () =>
+    Object.fromEntries(
+      (await t.member().assistant.mcpServers({})).data.map(({ id, status }) => [id, status]),
+    );
+
+  it('reconnects the connector it is told to, not another of the same name', async () => {
+    const first = await expired();
+    const second = await expired();
+
+    expect((await connect(t.member(), 'gmail', { reconnectId: second })).id).toBe(second);
+    expect(await statuses()).toEqual({ [first]: 'needs_auth', [second]: 'active' });
+
+    const added = await connect(t.member(), 'gmail');
+
+    expect([first, second]).not.toContain(added.id);
+    expect(await statuses()).toEqual({
+      [first]: 'needs_auth',
+      [second]: 'active',
+      [added.id]: 'active',
+    });
+  });
+
+  it('reconnects an app of a member who can hold no more', async () => {
+    const id = await expired();
+
+    await Promise.all(
+      Array.from({ length: 9 }, (_, index) =>
+        t.member().assistant.startAppConnect({ slug: 'ramp', name: `Ramp ${index}` }),
+      ),
+    );
+
+    await expect(beginApp(t.member(), 'gmail')).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' });
+    expect(await connect(t.member(), 'gmail', { reconnectId: id })).toMatchObject({
+      id,
+      status: 'active',
+    });
+  });
+
+  it('reconnects only a connector of that app and owner that is still there', async () => {
+    const missing = { status: 404, code: 'NOT_FOUND' };
+    const id = await expired();
+    const shared = await connect(t.owner(), 'gmail', { scope: 'org' });
+
+    await expect(beginApp(t.member(), 'slack', { reconnectId: id })).rejects.toMatchObject(missing);
+    await expect(beginApp(t.owner(), 'gmail', { reconnectId: id })).rejects.toMatchObject(missing);
+    await expect(beginApp(t.member(), 'gmail', { reconnectId: shared.id })).rejects.toMatchObject(
+      missing,
+    );
+
+    const { url, ticket } = await beginApp(t.member(), 'gmail', { reconnectId: id });
+
+    await t.member().assistant.removeMcpServer({ id });
+    vault().answer(url, true);
+
+    const unused = vault().connections().at(-1)?.id;
+
+    await expect(completeApp(t.member(), ticket)).rejects.toMatchObject(missing);
+    expect(vault().seen.deleted.at(-1)).toBe(unused);
+    expect(await statuses()).toEqual({ [shared.id]: 'active' });
+  });
+
+  it('keeps an app reconnected while a sync finds its old sign-in gone', async () => {
+    const { id } = await connect(t.member(), 'gmail');
+
+    vault().duringNextCheck(() => connect(t.member(), 'gmail', { reconnectId: id }));
+
+    expect(await t.member().assistant.syncMcpServer({ id })).toMatchObject({
+      status: 'active',
+      lastError: null,
+    });
+  });
+
+  it('keeps an app off that is turned off during a sync', async () => {
+    const { id } = await connect(t.member(), 'gmail');
+
+    vault().duringNextCheck(() => t.member().assistant.updateMcpServer({ id, enabled: false }));
+
+    expect((await t.member().assistant.syncMcpServer({ id })).status).toBe('disabled');
   });
 
   it('leaves only an admin to change the organisation’s apps', async () => {

@@ -37,6 +37,9 @@ const app = (
 /** Answers the fake service refuses, as a provider refuses a wrong key. */
 export const REFUSED_KEY = 'sk_wrong';
 
+/** The key of an app whose connection the fake service answers with no id. */
+export const GARBLED_KEY = 'sk_garbled';
+
 export const VAULT_APPS: FakeApp[] = [
   app('gmail', 'Gmail', 'Communication'),
   app('slack', 'Slack', 'Communication'),

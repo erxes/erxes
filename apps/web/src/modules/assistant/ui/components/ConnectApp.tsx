@@ -1,4 +1,5 @@
 import type { IntegrationScope } from '@erxes/core-contract';
+import type { McpServer } from '@erxes/core-contract/mcpServers';
 import { IconPlugConnected, IconSparkles } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
 import { useState } from 'react';
@@ -15,7 +16,7 @@ import {
 import { ConnectionScopePicker } from '~/modules/settings/vault/ConnectionScope';
 import { ConnectCard, ConnectedRow, type ConnectProps, Problem } from './connectCard';
 
-const AppSignIn = ({ app, title, scope: wanted, onDone, onAsk }: ConnectProps & AppTarget) => {
+const AppSignIn = ({ app, title, own, scope: wanted, onDone, onAsk }: ConnectProps & AppTarget) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
 
   const open: IntegrationScope[] = useCan()('assistant.manage')
@@ -33,6 +34,20 @@ const AppSignIn = ({ app, title, scope: wanted, onDone, onAsk }: ConnectProps & 
     onFailed: setProblem,
   });
 
+  const connect = () => {
+    const [expired, ...others] = own.filter(
+      (server) => server.scope === scope && server.status === 'needs_auth',
+    );
+
+    setProblem(null);
+    flow.connect({
+      slug: app,
+      scope,
+      // Of several, only the connectors page can tell which one the member means.
+      ...(expired && !others.length ? { name: expired.name, reconnectId: expired.id } : {}),
+    });
+  };
+
   return (
     <>
       <ConnectionScopePicker
@@ -49,15 +64,7 @@ const AppSignIn = ({ app, title, scope: wanted, onDone, onAsk }: ConnectProps & 
           {t('ask', 'Ask assistant')}
         </Button>
       </Problem>
-      <Button
-        size="sm"
-        className="self-end"
-        disabled={flow.connecting !== null}
-        onClick={() => {
-          setProblem(null);
-          flow.connect({ slug: app, scope });
-        }}
-      >
+      <Button size="sm" className="self-end" disabled={flow.connecting !== null} onClick={connect}>
         <IconPlugConnected />
         {t('connect', 'Connect')}
       </Button>
@@ -69,6 +76,8 @@ const AppSignIn = ({ app, title, scope: wanted, onDone, onAsk }: ConnectProps & 
 interface AppTarget {
   app: string;
   title: string;
+  /** The connectors of this app the member sees. */
+  own: McpServer[];
 }
 
 /** One app such as Gmail: the member connects it right from the answer. */
@@ -84,12 +93,12 @@ export const ConnectApp = (props: ConnectProps) => {
 
   const title = app?.name ?? props.label ?? target ?? t('app', 'App');
 
-  const connected = servers.data?.data.some(
-    (server) =>
-      server.transport === 'vault' &&
-      server.status === 'active' &&
-      (!scope || server.scope === scope) &&
-      server.apps.some(({ slug }) => slug === target),
+  const own = (servers.data?.data ?? []).filter(
+    ({ transport, apps }) => transport === 'vault' && apps.some(({ slug }) => slug === target),
+  );
+
+  const connected = own.some(
+    (server) => server.status === 'active' && (!scope || server.scope === scope),
   );
 
   return (
@@ -102,7 +111,7 @@ export const ConnectApp = (props: ConnectProps) => {
           connected ? (
             <ConnectedRow />
           ) : live && target ? (
-            <AppSignIn {...props} app={target} title={title} />
+            <AppSignIn {...props} app={target} title={title} own={own} />
           ) : (
             <p className="text-xs text-muted-foreground">{t('not-connected', 'Not connected')}</p>
           )

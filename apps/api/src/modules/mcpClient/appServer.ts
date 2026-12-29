@@ -3,6 +3,7 @@ import { type Db, mcpServers, requestOrgId, secrets, withOrg } from '@erxes/core
 import { ORPCError } from '@orpc/server';
 import { and, eq, sql } from 'drizzle-orm';
 import { config } from '~/config';
+import { notFound } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { openSecret } from '~/modules/secrets/vault';
 import { ownedBy } from './access';
@@ -16,6 +17,8 @@ interface AppOwner {
   app: CatalogApp;
   name: string;
   ownerId: string | null;
+  /** The connector the sign-in renews; left out, it adds one. */
+  reconnectId: string | undefined;
 }
 
 const urlOf = ({ slug }: CatalogApp) => `${config.integrations.one.apiUrl}/v1/passthrough#${slug}`;
@@ -24,29 +27,34 @@ const urlOf = ({ slug }: CatalogApp) => `${config.integrations.one.apiUrl}/v1/pa
 const connectorsOf = async (tx: Db, { app, ownerId }: AppOwner) =>
   (
     await tx
-      .select({
-        id: mcpServers.id,
-        name: mcpServers.name,
-        status: mcpServers.status,
-        secret: secrets,
-      })
+      .select({ id: mcpServers.id, name: mcpServers.name, secret: secrets })
       .from(mcpServers)
       .innerJoin(secrets, eq(secrets.id, mcpServers.secretId))
-      .where(and(ownedBy(ownerId), eq(mcpServers.url, urlOf(app))))
+      .where(and(ownedBy(ownerId), eq(mcpServers.auth, 'vault'), eq(mcpServers.url, urlOf(app))))
   ).map(({ secret, ...row }) => ({
     ...row,
     secretId: secret.id,
     vault: vaultOf(Sealed.parse(JSON.parse(openSecret(secret)))),
   }));
 
-/** The connector a new sign-in brings back: the one of that name that needs signing in again. */
-const waiting = (own: Awaited<ReturnType<typeof connectorsOf>>, name: string) =>
-  own.find((row) => row.status === 'needs_auth' && row.name === name);
+/** The connector a reconnect names among its owner's of that app; null when a new one is added. */
+const renewedOf = (
+  own: Awaited<ReturnType<typeof connectorsOf>>,
+  { reconnectId }: Pick<AppOwner, 'reconnectId'>,
+) => {
+  if (!reconnectId) return null;
 
-/** Refuses an app past the owner's limit before anyone signs in to it. */
+  const renewed = own.find(({ id }) => id === reconnectId);
+
+  if (!renewed) throw notFound('Connector');
+
+  return renewed;
+};
+
+/** Refuses, before anyone signs in, an app past the owner's limit or a reconnect of no such app. */
 export const ensureAppFits = (owner: AppOwner) =>
   withOrg(requestOrgId(), async (tx) => {
-    if (!waiting(await connectorsOf(tx, owner), owner.name)) await ensureRoom(tx, owner.ownerId);
+    if (!renewedOf(await connectorsOf(tx, owner), owner)) await ensureRoom(tx, owner.ownerId);
   });
 
 const save = (owner: AppOwner, vault: VaultConnection) =>
@@ -58,7 +66,7 @@ const save = (owner: AppOwner, vault: VaultConnection) =>
 
     if (same) return { server: await visibleServer(tx, same.id), replaced: null };
 
-    const renewed = waiting(own, owner.name);
+    const renewed = renewedOf(own, owner);
     const { app, name, ownerId } = owner;
 
     if (!renewed) {
@@ -88,7 +96,7 @@ const save = (owner: AppOwner, vault: VaultConnection) =>
       action: 'mcp_server.updated',
       targetType: 'mcp_server',
       targetId: renewed.id,
-      targetLabel: name,
+      targetLabel: renewed.name,
       metadata: { status: 'active', auth: 'vault' },
     });
 

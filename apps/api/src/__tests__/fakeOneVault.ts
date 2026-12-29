@@ -5,6 +5,7 @@ import {
   actionsOf,
   definitionOf,
   type FakeApp,
+  GARBLED_KEY,
   listedRow,
   offeredRow,
   REFUSED_KEY,
@@ -102,6 +103,7 @@ export const fakeOneVault = async (port = 0) => {
   let made = 0;
   let isDown = false;
   let deleteStatus = 200;
+  let meanwhile: (() => Promise<unknown>) | null = null;
 
   const next = (prefix: string) => {
     made += 1;
@@ -190,7 +192,10 @@ export const fakeOneVault = async (port = 0) => {
     if (!app || Object.values(authForm).includes(REFUSED_KEY))
       return refuse(res, 400, `One: Invalid API key ${REFUSED_KEY}`);
 
-    return send(res, 200, connect({ platform: app.platform, name, identity, form: authForm }));
+    const connection = connect({ platform: app.platform, name, identity, form: authForm });
+    const isGarbled = Object.values(authForm).includes(GARBLED_KEY);
+
+    return send(res, 200, isGarbled ? { ...connection, id: undefined } : connection);
   };
 
   const passThrough = (req: IncomingMessage, url: URL, body: string, res: ServerResponse) => {
@@ -242,6 +247,11 @@ export const fakeOneVault = async (port = 0) => {
     if (pathname.startsWith('/v1/passthrough')) return passThrough(req, url, body, res);
 
     if (pathname === '/v1/vault/connections') {
+      const during = meanwhile;
+
+      meanwhile = null;
+      await during?.();
+
       const key = searchParams.get('key');
       const rows = [...connections.values()].filter((row) => !key || row.key === key);
 
@@ -336,6 +346,10 @@ export const fakeOneVault = async (port = 0) => {
       finish(new URL(url).searchParams.get('state') ?? '', isAllowed),
     /** Removes a connection at the service, as its own dashboard can. */
     drop: (id: string) => connections.delete(id),
+    /** Does `run` while the next question about its connections waits for the answer. */
+    duringNextCheck: (run: () => Promise<unknown>) => {
+      meanwhile = run;
+    },
     setDown: (on: boolean) => {
       isDown = on;
     },

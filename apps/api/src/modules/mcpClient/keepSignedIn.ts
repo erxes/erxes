@@ -25,7 +25,7 @@ const keepSignedIn = async (orgId: string, id: string) => {
   } catch (error) {
     if (!(error instanceof McpAuthError)) throw error;
 
-    await markNeedsAuth(orgId, id, error.message);
+    await markNeedsAuth(orgId, loaded, error.message);
   }
 };
 

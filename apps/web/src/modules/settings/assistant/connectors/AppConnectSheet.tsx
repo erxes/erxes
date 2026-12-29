@@ -16,16 +16,25 @@ interface Draft {
 
 const INPUT_TYPES = { input: 'text', password: 'password', number: 'number' } as const;
 
+/** Spaces around a secret or a choice are part of it; around anything else they are a slip. */
+const isExact = (type: AppFormField['type']) => type === 'password' || type === 'select';
+
+const isEmpty = (type: AppFormField['type'], value: Answer) =>
+  (isExact(type) ? value : String(value).trim()) === '';
+
+const sent = (type: AppFormField['type'], value: Answer) => {
+  if (typeof value !== 'string' || isExact(type)) return value;
+
+  return type === 'number' ? Number(value) : value.trim();
+};
+
 /** What the member filled in; an empty answer is left out, so the app's own default stands. */
 const answersOf = (fields: AppFormField[], { answers }: Draft): AppFormValues =>
   Object.fromEntries(
     fields.flatMap(({ name, type }, index) => {
       const value = answers[index]?.value ?? '';
-      const answer = typeof value === 'string' ? value.trim() : value;
 
-      if (answer === '') return [];
-
-      return [[name, type === 'number' ? Number(answer) : answer]];
+      return isEmpty(type, value) ? [] : [[name, sent(type, value)]];
     }),
   );
 
@@ -97,7 +106,7 @@ const AnswerField = ({ field, index }: { field: AppFormField; index: number }) =
       name={`answers.${index}.value`}
       rules={{
         validate: (value) =>
-          !required || String(value).trim() !== '' || t('field-required', 'Fill this in'),
+          !required || !isEmpty(field.type, value) || t('field-required', 'Fill this in'),
       }}
       render={({ field: { value, onChange } }) => (
         <Form.Item orientation={isSwitch ? 'horizontal' : 'vertical'}>

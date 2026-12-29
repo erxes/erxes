@@ -1,8 +1,10 @@
+import { inspect } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
+import { logger } from '~/logger';
 import { useTestDatabase } from './db';
 import { VAULT_KEY } from './fakeOneVault';
-import { REFUSED_KEY } from './fakeVaultApps';
+import { GARBLED_KEY, REFUSED_KEY } from './fakeVaultApps';
 import { useTwoOrgs } from './support';
 import { beginApp, completeApp, useVault } from './vaultFixture';
 
@@ -178,6 +180,32 @@ describe('connecting an app', { timeout: 120_000 }, () => {
       name: 'Stripe EU',
       form: { STRIPE_SECRET_KEY: 'sk_live_1' },
     });
+  });
+
+  it('logs why an answer is unusable, never the connection key in it', async () => {
+    const warn = vi.spyOn(logger, 'warn');
+
+    const { startAppConnect } = t.member().assistant;
+
+    await expect(
+      startAppConnect({ slug: 'stripe', formData: { STRIPE_SECRET_KEY: GARBLED_KEY } }),
+    ).rejects.toMatchObject({ code: 'MCP_UNREACHABLE' });
+    await expect(
+      startAppConnect({ slug: 'stripe', formData: { STRIPE_SECRET_KEY: REFUSED_KEY } }),
+    ).rejects.toMatchObject({ code: 'MCP_REFUSED' });
+
+    const logged = warn.mock.calls.flatMap(([fields, message]) =>
+      message === 'the app service gave no usable answer' ? [fields] : [],
+    );
+
+    warn.mockRestore();
+
+    expect(vault().connections().at(-1)?.key).toMatch(/^live::stripe::/);
+    expect(logged).toMatchObject([
+      { path: 'connections', status: 200, err: { issues: [{ path: ['id'] }] } },
+      { path: 'connections', status: 400, refusal: { correlationId: 'c-1', type: 'refused' } },
+    ]);
+    expect(inspect(logged, { depth: null })).not.toMatch(/live::|err::/);
   });
 
   it('shows every kind of question, and answers the hidden ones itself', async () => {

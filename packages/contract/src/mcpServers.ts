@@ -213,7 +213,7 @@ export const mcpServersContract = {
       path: '/mcp-apps/connect',
       summary: 'Connect an app',
       description:
-        "Connects an app for the member (`personal`) or the organisation (`org`, assistant.manage). `form`: call again with `formData`, the answers to `fields`. `oauth`: open `url` in the member's browser and call `completeAppConnect` with `ticket` until it is no longer pending. `connected`: done. A connector of the same app and `name` that needs signing in again is renewed, not added twice. 409 NOT_SET_UP when this server has no apps, 400 MCP_REFUSED when the app refuses the answers, 502 MCP_UNREACHABLE when it can't connect now, 400 LIMIT_EXCEEDED past 20 organisation or 10 personal connectors",
+        "Connects an app for the member (`personal`) or the organisation (`org`, assistant.manage). `form`: call again with `formData`, the answers to `fields`. `oauth`: open `url` in the member's browser and call `completeAppConnect` with `ticket` until it is no longer pending. `connected`: done. With `reconnectId` that connector is signed in again in place; without it each connection adds a connector. 404 NOT_FOUND when `reconnectId` is not a connector of this app and scope, 409 NOT_SET_UP when this server has no apps, 400 MCP_REFUSED when the app refuses the answers, 502 MCP_UNREACHABLE when it can't connect now, 400 LIMIT_EXCEEDED past 20 organisation or 10 personal connectors",
     })
     .input(NewAppConnection)
     .output(AppConnectStep),
@@ -223,7 +223,7 @@ export const mcpServersContract = {
       path: '/mcp-apps/complete',
       summary: 'Finish connecting an app',
       description:
-        'Whether the sign-in `startAppConnect` began is done, and saves its connector once it is: calling again answers with the same one. 400 INVALID_LINK for a ticket past its 10 minutes or of another member or organisation',
+        'Whether the sign-in `startAppConnect` began is done, and saves its connector once it is: calling again answers with the same one. 400 INVALID_LINK for a ticket past its 10 minutes or of another member or organisation, 404 NOT_FOUND when the connector to reconnect was removed meanwhile',
     })
     .input(z.object({ ticket: z.string().min(1).max(4000) }))
     .output(AppConnectResult),

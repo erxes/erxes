@@ -70,7 +70,6 @@ export const sendVault = async (path: string, request: VaultRequest) => {
 /** What names a refusal to the app service's support, without the words that may repeat a secret. */
 const Refusal = z.object({
   correlationId: z.string().optional(),
-  key: z.string().optional(),
   type: z.string().optional(),
 });
 
@@ -85,10 +84,10 @@ export const askVault = async <T>(
 
   if (parsed?.success) return parsed.data;
 
-  log.warn(
-    { path: shown(path), status, refusal: Refusal.safeParse(answer).data, err: parsed?.error },
-    'the app service gave no usable answer',
-  );
+  // An answer that is no refusal can hold a connection's key: only what is wrong with it is logged.
+  const reason = parsed ? { err: parsed.error } : { refusal: Refusal.safeParse(answer).data };
+
+  log.warn({ path: shown(path), status, ...reason }, 'the app service gave no usable answer');
 
   throw new VaultError(status);
 };

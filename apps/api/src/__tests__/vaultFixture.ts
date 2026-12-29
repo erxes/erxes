@@ -8,6 +8,7 @@ interface Options {
   scope?: 'org' | 'personal';
   formData?: AppFormValues;
   name?: string;
+  reconnectId?: string;
 }
 
 /** Starts an OAuth app: its ticket, and the page the member signs in on. */
