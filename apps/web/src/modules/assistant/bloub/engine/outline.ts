@@ -32,10 +32,10 @@ const wrapAngle = (angle: number) => {
   return wrapped;
 };
 
-export const filled = (radius: number) => Array.from({ length: SAMPLES }, () => radius);
+const ROUND = Array.from({ length: SAMPLES }, () => 1);
 
-export const circle = (radius: number, pose: Partial<Silhouette> = {}): Silhouette => ({
-  radii: filled(radius),
+export const circle = (pose: Partial<Silhouette> = {}): Silhouette => ({
+  radii: ROUND,
   rot: 0,
   cx: 0,
   cy: 0,
@@ -45,7 +45,8 @@ export const circle = (radius: number, pose: Partial<Silhouette> = {}): Silhouet
 });
 
 export const blend = (a: Silhouette, b: Silhouette, t: number): Silhouette => ({
-  radii: UNIT.map((_, i) => lerp(a.radii[i] ?? 1, b.radii[i] ?? 1, t)),
+  radii:
+    a.radii === b.radii ? b.radii : UNIT.map((_, i) => lerp(a.radii[i] ?? 1, b.radii[i] ?? 1, t)),
   rot: a.rot + wrapAngle(b.rot - a.rot) * t,
   cx: lerp(a.cx, b.cx, t),
   cy: lerp(a.cy, b.cy, t),
@@ -186,20 +187,16 @@ export const regularPolygonProfile = (
   return profileFromPolygon(roundedPolygon(verts, rc));
 };
 
-export const capsulePath = (w: number, h: number): string => {
-  const hw = Math.max(w, 0.01) / 2;
-  const hh = Math.max(h, 0.01) / 2;
-  const r = r2(Math.min(hw, hh));
-  const corner = `A${r} ${r} 0 0 1`;
+/** An eye as a round-ended stroke along its longer side, arched by `bend` when it is wide. */
+export const eyeStroke = (w: number, h: number, bend: number) => {
+  const width = Math.max(Math.min(w, h), 0.01);
+  const half = r2((Math.max(w, h) - width) / 2);
 
-  return [
-    `M${r2(-hw)} ${r2(-hh + r)}`,
-    `${corner} ${r2(-hw + r)} ${r2(-hh)}`,
-    `L${r2(hw - r)} ${r2(-hh)}`,
-    `${corner} ${r2(hw)} ${r2(-hh + r)}`,
-    `L${r2(hw)} ${r2(hh - r)}`,
-    `${corner} ${r2(hw - r)} ${r2(hh)}`,
-    `L${r2(-hw + r)} ${r2(hh)}`,
-    `${corner} ${r2(-hw)} ${r2(hh - r)}Z`,
-  ].join('');
+  return {
+    width: r2(width),
+    d:
+      h >= w
+        ? `M0 ${-half}L0 ${half}`
+        : `M${-half} ${r2(bend / 2)}Q0 ${r2(-1.5 * bend)} ${half} ${r2(bend / 2)}`,
+  };
 };

@@ -18,7 +18,7 @@ import { Id, isoDate, listOf, ReturnTo } from './common';
 import { connectionUseContract } from './connectionUse';
 import { COMMON_ERRORS, ERRORS } from './errors';
 
-import { IntegrationCategory, IntegrationKey, IntegrationScope } from './values';
+import { IntegrationCategory, IntegrationKey } from './values';
 
 export const IntegrationConnection = createSelectSchema(integrationConnections, {
   id: Id,
@@ -31,7 +31,6 @@ export const IntegrationConnection = createSelectSchema(integrationConnections, 
   name: true,
   settings: true,
   status: true,
-  ownerId: true,
   createdAt: true,
 });
 
@@ -88,8 +87,6 @@ export const Integration = z.object({
   category: IntegrationCategory,
   countries: z.array(z.string()),
   permission: z.string(),
-  /** Who its connections can serve: `org`, `personal`, or both. */
-  scopes: z.array(IntegrationScope),
   dashboard: z.string().nullable(),
   keyed: z.boolean(),
   fields: z.array(IntegrationField),
@@ -164,10 +161,9 @@ const ConnectionName = z.string().trim().min(1).max(80);
 
 const ConnectionKeys = z.record(z.string(), z.unknown());
 
-export const AuthorizeInput = z.object({
+export const AuthorizeInput = z.strictObject({
   key: IntegrationKey,
   name: ConnectionName.optional(),
-  scope: IntegrationScope.default('org'),
   returnTo: ReturnTo.optional(),
 });
 
@@ -291,13 +287,15 @@ export const integrationsContract = {
       successStatus: 201,
       summary: 'Add a connection',
       description:
-        'Connect with these keys, checked against the service first. 400 GATEWAY_REFUSED; 402 NOT_IN_PLAN for an own-key AI provider on SaaS, which runs on Erxes AI; 404 NOT_FOUND for Erxes AI on SaaS, whose key the platform holds',
+        'Connect with these keys, checked against the service first. 400 GATEWAY_REFUSED; 402 NOT_IN_PLAN for an own-key AI provider on SaaS, which runs on erxes AI; 404 NOT_FOUND for erxes AI on SaaS, whose key the platform holds',
     })
     .input(
-      AuthorizeInput.omit({ returnTo: true }).extend({
-        name: ConnectionName,
-        keys: ConnectionKeys,
-      }),
+      AuthorizeInput.omit({ returnTo: true })
+        .extend({
+          name: ConnectionName,
+          keys: ConnectionKeys,
+        })
+        .strict(),
     )
     .output(IntegrationConnection),
   update: base
@@ -306,7 +304,7 @@ export const integrationsContract = {
       path: '/integrations/{key}/connections/{id}',
       summary: 'Change a connection',
       description:
-        'Rename, turn off or on, or change the values `keys` names: a setting, or a secret typed anew. A value left out stays as kept, `null` empties an optional one, and the whole set is checked with the service first. 400 GATEWAY_REFUSED; 400 KIND_CHANGED when the connection is of another integration; 402 NOT_IN_PLAN for an own-key AI provider on SaaS; 404 NOT_FOUND for Erxes AI on SaaS',
+        'Rename, turn off or on, or change the values `keys` names: a setting, or a secret typed anew. A value left out stays as kept, `null` empties an optional one, and the whole set is checked with the service first. 400 GATEWAY_REFUSED; 400 KIND_CHANGED when the connection is of another integration; 402 NOT_IN_PLAN for an own-key AI provider on SaaS; 404 NOT_FOUND for erxes AI on SaaS',
     })
     .input(
       z.object({

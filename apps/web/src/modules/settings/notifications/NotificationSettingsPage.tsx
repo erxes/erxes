@@ -31,7 +31,7 @@ const GROUP_HINTS: Record<string, string> = {
   records:
     'Someone changes, merges or deletes a customer or company you own, or a plugin adds to its timeline',
   mentions: 'Someone mentions you in a note',
-  replies: 'Assistant finishes a reply while you are away from the conversation',
+  replies: 'Assistant finishes a reply while you are away, or an AI employee replies in chat',
   automations: 'Finished AI workflows, messages from automations, and runs that fail',
   transfer: 'Your imports finish and your exports are ready',
   security: 'Your role or password changes, new sign-ins, and security alerts for owners',

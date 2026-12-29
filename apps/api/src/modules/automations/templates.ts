@@ -1,3 +1,4 @@
+import { TZDate } from '@date-fns/tz';
 import { valueAt } from './conditions';
 
 const WHOLE = /^\{\{\s*([^{}]+?)\s*\}\}$/;
@@ -69,19 +70,42 @@ const asDate = (value: unknown) => {
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
-const formatDate = (date: Date, pattern: string) =>
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const formatCalendarDate = (
+  parts: { year: string; month: string; day: string; hour: string; minute: string },
+  pattern: string,
+) =>
   pattern
-    .replace('YYYY', String(date.getUTCFullYear()))
-    .replace('MM', pad(date.getUTCMonth() + 1))
-    .replace('DD', pad(date.getUTCDate()))
-    .replace('HH', pad(date.getUTCHours()))
-    .replace('mm', pad(date.getUTCMinutes()));
+    .replace('YYYY', parts.year)
+    .replace('MM', parts.month)
+    .replace('DD', parts.day)
+    .replace('HH', parts.hour)
+    .replace('mm', parts.minute);
+
+const formatDate = (date: Date, pattern: string, timeZone: string) => {
+  const local = new TZDate(date, timeZone);
+
+  return formatCalendarDate(
+    {
+      year: String(local.getFullYear()),
+      month: pad(local.getMonth() + 1),
+      day: pad(local.getDate()),
+      hour: pad(local.getHours()),
+      minute: pad(local.getMinutes()),
+    },
+    pattern,
+  );
+};
 
 /**
  * Filters a placeholder can apply, left to right. Only these: nothing is
  * ever evaluated as code.
  */
-const FILTERS: Record<string, (value: unknown, arg: string | number | undefined) => unknown> = {
+const FILTERS: Record<
+  string,
+  (value: unknown, arg: string | number | undefined, timeZone: string) => unknown
+> = {
   default: (value, arg) =>
     value === undefined || value === null || value === '' ? (arg ?? '') : value,
   upper: (value) => (typeof value === 'string' ? value.toUpperCase() : value),
@@ -111,10 +135,23 @@ const FILTERS: Record<string, (value: unknown, arg: string | number | undefined)
 
     return date ? new Date(date.getTime() + Number(arg ?? 0) * 3_600_000).toISOString() : value;
   },
-  date: (value, arg) => {
+  date: (value, arg, timeZone) => {
+    const pattern = typeof arg === 'string' ? arg : 'YYYY-MM-DD';
+
+    if (typeof value === 'string') {
+      const match = DATE_ONLY.exec(value.trim());
+
+      if (match?.[1] && match[2] && match[3]) {
+        return formatCalendarDate(
+          { year: match[1], month: match[2], day: match[3], hour: '00', minute: '00' },
+          pattern,
+        );
+      }
+    }
+
     const date = asDate(value);
 
-    return date ? formatDate(date, typeof arg === 'string' ? arg : 'YYYY-MM-DD') : value;
+    return date ? formatDate(date, pattern, timeZone) : value;
   },
   join: (value, arg) =>
     Array.isArray(value) ? value.join(typeof arg === 'string' ? arg : ', ') : value,
@@ -131,7 +168,11 @@ const FILTERS: Record<string, (value: unknown, arg: string | number | undefined)
 };
 
 /** `subject.firstName | default: "there" | upper` → its value. Unknown filters are a mistake, reported. */
-const evaluateExpression = (expression: string, context: Record<string, unknown>) => {
+const evaluateExpression = (
+  expression: string,
+  context: Record<string, unknown>,
+  timeZone: string,
+) => {
   const [path = '', ...filters] = expression.split('|');
   const name = path.trim();
   // `now` is the moment the step runs.
@@ -143,14 +184,18 @@ const evaluateExpression = (expression: string, context: Record<string, unknown>
 
     if (!filter || !apply) throw new Error(`Unknown filter "${raw.trim()}" in {{${expression}}}`);
 
-    value = apply(value, filter.arg);
+    value = apply(value, filter.arg, timeZone);
   }
 
   return value;
 };
 
-export const expressionText = (expression: string, context: Record<string, unknown>) => {
-  const found = evaluateExpression(expression, context);
+export const expressionText = (
+  expression: string,
+  context: Record<string, unknown>,
+  timeZone = 'UTC',
+) => {
+  const found = evaluateExpression(expression, context, timeZone);
 
   if (found === undefined || found === null) return '';
 
@@ -170,20 +215,24 @@ export const replaceExpressions = (value: string, fill: (expression: string) => 
  * number, a list a list); inside text, values are written out; missing ones
  * are empty.
  */
-export const render = (value: unknown, context: Record<string, unknown>): unknown => {
+export const render = (
+  value: unknown,
+  context: Record<string, unknown>,
+  timeZone = 'UTC',
+): unknown => {
   if (typeof value === 'string') {
     const whole = WHOLE.exec(value)?.[1];
 
-    if (whole) return evaluateExpression(whole, context) ?? null;
+    if (whole) return evaluateExpression(whole, context, timeZone) ?? null;
 
-    return replaceExpressions(value, (expression) => expressionText(expression, context));
+    return replaceExpressions(value, (expression) => expressionText(expression, context, timeZone));
   }
 
-  if (Array.isArray(value)) return value.map((item) => render(item, context));
+  if (Array.isArray(value)) return value.map((item) => render(item, context, timeZone));
 
   if (value && typeof value === 'object') {
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, render(item, context)]),
+      Object.entries(value).map(([key, item]) => [key, render(item, context, timeZone)]),
     );
   }
 

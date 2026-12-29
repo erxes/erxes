@@ -9,9 +9,11 @@ const { name, instructions, web, avatarBody, avatarColor, avatarExpression } = A
 
 const NewEmployee = z.object({
   name: name.describe('A short role name, such as "Lead Reporter" or "Invoice Watcher"'),
-  instructions: instructions.describe(
-    'Who it is, what it does and how it reports, in a few sentences it follows in every task',
-  ),
+  instructions: instructions
+    .default('')
+    .describe(
+      'Optional starting brief. Leave blank when the team will tell it what to do in chat.',
+    ),
   role: NewAgent.shape.role
     .unwrap()
     .optional()

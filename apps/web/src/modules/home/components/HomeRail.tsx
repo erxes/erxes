@@ -57,9 +57,9 @@ const Personal = () => {
                 render={<Link to={paths.assistant} />}
               >
                 {/* In a span: the row sizes a bare icon down to its own 16px. The margin gives
-                    the 20px face an icon's width, so the names line up. */}
+                    the 20px slot an icon's width, so the names line up. */}
                 <span className="-mx-0.5 flex size-5 shrink-0 items-center justify-center">
-                  <AssistantAvatar size={20} state="idle" />
+                  <AssistantAvatar size={18} state="idle" />
                 </span>
                 <span>{t('rail.assistant')}</span>
               </Sidebar.MenuButton>

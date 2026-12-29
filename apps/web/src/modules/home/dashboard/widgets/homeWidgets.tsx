@@ -12,17 +12,35 @@ import {
 } from '@tabler/icons-react';
 import type { TDashboardWidget } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { HomeAiTeam } from '../../components/HomeAiTeam';
-import { HomeApps } from '../../components/HomeApps';
 import { HomeAssistantChat } from '../../components/HomeAssistantChat';
-import { HomeContactsOverview } from '../../components/HomeContactsOverview';
-import { HomeRecentCompanies } from '../../components/HomeRecentCompanies';
-import { HomeRecentCustomers } from '../../components/HomeRecentCustomers';
-import { HomeTeamMembers } from '../../components/HomeTeamMembers';
 import { HomeLatestWork, HomeNeedsYou } from '../../components/HomeWorks';
 import { HOME_NS } from '../../i18n';
 import type { TDashboardWidgetDefinition } from '../types/dashboardTypes';
 import { LEAD_REPORT_WIDGETS } from '~/modules/reports/leads/leadWidgets';
+
+const HomeApps = lazyNamed(() => import('../../components/HomeApps'), 'HomeApps');
+
+const HomeContactsOverview = lazyNamed(
+  () => import('../../components/HomeContactsOverview'),
+  'HomeContactsOverview',
+);
+
+const HomeRecentCompanies = lazyNamed(
+  () => import('../../components/HomeRecentCompanies'),
+  'HomeRecentCompanies',
+);
+
+const HomeRecentCustomers = lazyNamed(
+  () => import('../../components/HomeRecentCustomers'),
+  'HomeRecentCustomers',
+);
+
+const HomeTeamMembers = lazyNamed(
+  () => import('../../components/HomeTeamMembers'),
+  'HomeTeamMembers',
+);
 
 const HomePluginsWidget = () => {
   const { t } = useTranslation('common', { keyPrefix: 'home' });

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useDetour } from '~/modules/navigation/returnTrip';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
-import { useErxesAiOnly, useProviderName } from './providers';
+import { formatModelLabel, useErxesAiOnly, useProviderName } from './providers';
 import { ProviderMark } from './ProviderMark';
 import type { ModelRunState } from './useModelRun';
 
@@ -50,11 +50,17 @@ export const ProviderModelGroups = ({
     </Command.Group>
   ));
 
-const ModelList = ({ state, onDone }: { state: ModelRunState; onDone: () => void }) => {
+const ModelList = ({
+  state,
+  canManageProviders,
+  onDone,
+}: {
+  state: ModelRunState;
+  canManageProviders: boolean;
+  onDone: () => void;
+}) => {
   const { t } = useTranslation('assistant');
   const detour = useDetour();
-  const canManage = useCan()('assistant.manage');
-  const erxesAiOnly = useErxesAiOnly();
   const { run, entries, setPicked, picked } = state;
 
   return (
@@ -70,7 +76,7 @@ const ModelList = ({ state, onDone }: { state: ModelRunState; onDone: () => void
             onDone();
           }}
         />
-        {canManage && !erxesAiOnly && (
+        {canManageProviders && (
           <>
             <Command.Separator />
             <Command.Group>
@@ -89,36 +95,71 @@ const ModelList = ({ state, onDone }: { state: ModelRunState; onDone: () => void
   );
 };
 
+const hasChoices = ({
+  entries,
+  locked,
+  canManageProviders,
+  run,
+}: {
+  entries: AssistantProviderModels[];
+  locked: boolean;
+  canManageProviders: boolean;
+  run: ModelRunState['run'];
+}) => {
+  if (locked) return false;
+
+  const models = entries.flatMap((entry) =>
+    entry.models.map((model) => ({ provider: entry.provider, id: model.id })),
+  );
+
+  const onlyCurrent =
+    models.length === 1 && run?.provider === models[0]?.provider && run?.model === models[0]?.id;
+
+  return (
+    (models.length > 0 && !onlyCurrent) ||
+    entries.some((entry) => entry.error !== null) ||
+    canManageProviders
+  );
+};
+
 export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disabled: boolean }) => {
   const { t } = useTranslation('assistant');
   const [open, setOpen] = useState(false);
+  const canManage = useCan()('assistant.manage');
+  const erxesAiOnly = useErxesAiOnly();
+  const canManageProviders = canManage && !erxesAiOnly;
   const providerLabel = useProviderName();
-  const { run, locked } = state;
+  const { run, entries, locked } = state;
 
   const model =
     run?.label ??
     (run && locked ? providerLabel(run.provider) : t('model.default', 'default model'));
 
   const from = run && !locked ? (run.source ?? providerLabel(run.provider)) : null;
-  const source = from && from !== model ? `${from} · ` : '';
-  const name = run ? `${source}${model}` : t('model.no-key', 'No provider');
+  const label = formatModelLabel(from, model);
+  const canOpen = Boolean(run) && hasChoices({ entries, locked, canManageProviders, run });
+  const name = run ? label : t('model.no-key', 'No provider');
 
   return (
-    <Popover open={!locked && open} onOpenChange={(next) => !locked && setOpen(next)}>
+    <Popover open={canOpen && open} onOpenChange={(next) => canOpen && setOpen(next)}>
       <IconTip label={name}>
         <Popover.Trigger
-          disabled={disabled || !run || locked}
+          disabled={disabled || !canOpen}
           aria-label={t('model.label', 'Model: {{name}}', { name })}
           render={<Button variant="ghost" size="sm" tone="muted" className="h-8 min-w-0" />}
         >
           {run && <ProviderMark provider={run.provider} name={providerLabel(run.provider)} />}
           <span className="truncate">{name}</span>
-          {!locked && <IconChevronDown aria-hidden className="size-3.5 shrink-0" />}
+          {canOpen && <IconChevronDown aria-hidden className="size-3.5 shrink-0" />}
         </Popover.Trigger>
       </IconTip>
-      {!locked && (
+      {canOpen && (
         <Popover.Content variant="flush" align="end" className="w-80">
-          <ModelList state={state} onDone={() => setOpen(false)} />
+          <ModelList
+            state={state}
+            canManageProviders={canManageProviders}
+            onDone={() => setOpen(false)}
+          />
         </Popover.Content>
       )}
     </Popover>

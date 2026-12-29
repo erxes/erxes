@@ -1,5 +1,7 @@
 export const SCALE = 100;
-export const HALF_VIEWBOX = 158;
+
+/** Just past the widest body and its drift, so the face fills the size it is given. */
+export const HALF_VIEWBOX = 112;
 export const TAU = Math.PI * 2;
 
 export const clamp = (v: number, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
@@ -7,6 +9,7 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const r2 = (v: number) => Math.round(v * 100) / 100;
 export const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
+export const easeInOut = (t: number) => t * t * (3 - 2 * t);
 export const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 export const easeOutQuint = (t: number) => 1 - (1 - t) ** 5;
 

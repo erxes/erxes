@@ -10,6 +10,7 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import {
+  type AskedMessage,
   type AssistantTab,
   assistantAskState,
   assistantUnreadState,
@@ -23,6 +24,7 @@ import { transcriptOf } from './transcriptRows';
 import { useHistory } from './useHistory';
 import { useLivePageActions } from './useLivePageActions';
 import { useModelRun } from './useModelRun';
+import { useOutgoing } from './useOutgoing';
 import { useSeenReply } from './useSeenReply';
 import { useSubagentRefresh } from './useSubagents';
 import { conversationOptions, shownView, useThread } from './useThread';
@@ -59,6 +61,15 @@ const partsOf = ({
   ...(files.length ? [{ type: 'data-files', data: { files } }] : []),
   ...(selections.length ? [{ type: 'data-selections', data: { selections } }] : []),
 ];
+
+/** A message asked from outside the chat's box, with what it leaves out. */
+const asWhole = (asked: AskedMessage, page: AssistantPage | null): ComposerMessage => ({
+  mentions: [],
+  files: [],
+  selections: [],
+  page,
+  ...asked,
+});
 
 const actionParts = (
   action: AssistantAction,
@@ -116,12 +127,21 @@ const useStopReply = (threadId: string | null, sending: boolean) => {
   };
 };
 
+/** A question asked from elsewhere: for this tab by name, or for any chat with the assistant. */
+const useAsked = (tab: AssistantTab) => {
+  const asked = useAtomValue(assistantAskState);
+
+  const mine = asked?.tab === undefined ? !tab.actsAs : asked.tab === tab.key;
+
+  return { message: mine ? asked : null, take: useSetAtom(takeAskAction) };
+};
+
 interface ConversationOptions {
   tab: AssistantTab;
   onThreadId: (threadId: string) => void;
   open: boolean;
   page: AssistantPage | null;
-  /** A question asked from the top bar search may start this chat. */
+  /** A question asked from elsewhere may start this chat. */
   takesAsks: boolean;
 }
 
@@ -140,7 +160,7 @@ export const useConversation = ({
 
   const history = useHistory(tab.threadId, watch.data, transcript.messages);
 
-  const send = useMutation(orpc.assistant.send.mutationOptions());
+  const { send, shown } = useOutgoing(transcript, watch.isError);
   const stopper = useStopReply(tab.threadId, send.isPending);
 
   /** A new chat learns its thread from the reply to its first message, then watches it. */
@@ -150,8 +170,6 @@ export const useConversation = ({
     if (threadId !== tab.threadId) onThreadId(threadId);
     else void watch.refetch({ cancelRefetch: false });
   };
-
-  const busy = transcript.running || send.isPending;
 
   useRunRefresh(transcript, open);
   useSeenReply(open ? tab.threadId : null, transcript.answer);
@@ -178,24 +196,25 @@ export const useConversation = ({
 
   const sendMessage = (message: ComposerMessage) => sendParts(partsOf(message));
 
-  const withAssistant = !agent && !actsAs;
   const unsent = transcript.messages.length === 0 && send.isIdle;
-  const blank = takesAsks && withAssistant && tab.threadId === null && unsent;
 
-  const asked = useAtomValue(assistantAskState);
-  const takeAsk = useSetAtom(takeAskAction);
-  const textMessage = (text: string) => ({ text, mentions: [], page, files: [], selections: [] });
-  const sendAsked = useEffectEvent((text: string) => sendMessage(textMessage(text)));
+  const blank = takesAsks && !agent && tab.threadId === null && unsent;
+  const asked = useAsked(tab);
+  const waiting = blank && asked.message ? partsOf(asWhole(asked.message, page)) : undefined;
+  const forThis = waiting !== undefined;
 
-  /** A question asked from the top bar search is sent once, in a blank chat with the assistant. */
+  const sendAsked = useEffectEvent(() => {
+    const message = asked.take();
+
+    if (message) sendMessage(asWhole(message, page));
+  });
+
+  /** It is sent once, in a blank chat with whom it is for. */
   useEffect(() => {
-    if (!asked || !blank) return;
+    if (forThis) sendAsked();
+  }, [forThis]);
 
-    const text = takeAsk();
-
-    if (text) sendAsked(text);
-  }, [asked, blank, takeAsk]);
-
+  const { messages, busy } = shown(waiting);
   const block: ComposerBlock = model.noKey ? 'no-key' : null;
 
   return {
@@ -204,7 +223,7 @@ export const useConversation = ({
     actsAs,
     thread,
     watch,
-    transcript,
+    transcript: { ...transcript, messages },
     history,
     loaded: startedEmpty || watch.status !== 'pending',
     busy,
@@ -219,7 +238,7 @@ export const useConversation = ({
       busy,
       onAction: (action: AssistantAction, label: string, files: AssistantAttachment[] = []) =>
         sendParts(actionParts(action, label, page, files)),
-      onAsk: (text: string) => sendMessage(textMessage(text)),
+      onAsk: (text: string) => sendMessage(asWhole({ text }, page)),
     },
   };
 };

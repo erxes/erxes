@@ -5,7 +5,7 @@ import { CONTENT_TYPES, SCHEDULE_INTERVALS } from '@erxes/core-db/enums';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail, inputIssues, notFound } from '~/http/errors';
-import { orgTimezone } from '~/lib/orgTime';
+import { localDateTime, orgTimezone } from '~/lib/orgTime';
 import { employeeLink } from '~/modules/agents/links';
 import {
   activateAutomation,
@@ -257,6 +257,8 @@ export const runTask = async (tx: Db, task: Task, { employee, moves = false, onl
   const agentId = given?.userId ?? aiStepOf(before)?.agentId;
   const worker = given ?? (agentId ? await findEmployee(tx, agentId) : undefined);
 
+  const timeZone = await orgTimezone(tx);
+
   return {
     ok: true as const,
     action: task.action,
@@ -266,8 +268,9 @@ export const runTask = async (tx: Db, task: Task, { employee, moves = false, onl
       status: status ?? ('removed' as const),
       trigger: definition.trigger,
       nextRunAt,
-      /** nextRunAt is in UTC; `trigger.at` is on this clock. */
-      timeZone: await orgTimezone(tx),
+      nextRunLocal: nextRunAt ? localDateTime(timeZone, nextRunAt) : null,
+      /** Both `trigger.at` and `nextRunLocal` use this organisation clock. */
+      timeZone,
     },
     ...(started ? { started } : {}),
     employee: worker ? { ...faceOf(worker), created: given?.created ?? false } : null,

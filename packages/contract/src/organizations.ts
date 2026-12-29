@@ -63,8 +63,12 @@ const OrganizationFields = createUpdateSchema(organizations, {
   memberRestrictions: () => MemberRestrictions,
 });
 
-/** Where an organisation works; the currency defaults to the country's. */
-export const OrganizationRegion = OrganizationFields.pick({ country: true, currency: true });
+/** Where an organisation works; currency and time zone default from the origin or country. */
+export const OrganizationRegion = OrganizationFields.pick({
+  country: true,
+  currency: true,
+  timezone: true,
+});
 
 const {
   BEYOND_OWN_PERMISSIONS,

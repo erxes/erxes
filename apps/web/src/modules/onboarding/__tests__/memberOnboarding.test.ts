@@ -7,6 +7,7 @@ import {
   callsTo,
   checked,
   click,
+  expectedOnboarded,
   heading,
   assistantPanel,
   composerFocused,
@@ -81,7 +82,7 @@ describe('an invited member who may chat with the assistant', () => {
     await click('Enter workspace');
 
     await vi.waitFor(() => expect(landed()).toBe('/contacts/leads'));
-    expect(callsTo('/auth/onboarded')).toEqual([undefined]);
+    expect(callsTo('/auth/onboarded')).toEqual([expectedOnboarded()]);
     expect(callsTo('/auth/appearance')).toEqual([]);
     await waitForGreeting();
     expect(starters()).toEqual([

@@ -7,6 +7,7 @@ import { workspaceContract } from './authWorkspace';
 import { isoDate } from './common';
 import { ERRORS } from './errors';
 import { NewPassword, PluginName } from './values';
+import { TimeZone } from './money';
 import { Organization, OrganizationRegion } from './organizations';
 import { User } from './users';
 
@@ -220,6 +221,7 @@ export const authContract = {
       summary: 'Finish onboarding',
       description: 'The signed-in member finished the welcome steps (on every browser)',
     })
+    .input(z.object({ timezone: TimeZone.optional() }).optional())
     .output(Session),
   changePassword: base
     .route({

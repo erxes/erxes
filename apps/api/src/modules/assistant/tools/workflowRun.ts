@@ -7,7 +7,7 @@ const StartedByWorkflow = z.object({
 });
 
 /** Whether an input entry was started by an AI workflow rather than a member in chat. */
-export const isWorkflowEntry = (entry: Pick<EntryRecord, 'data'> | undefined) =>
+const isWorkflowEntry = (entry: Pick<EntryRecord, 'data'> | undefined) =>
   Boolean(
     entry &&
     StartedByWorkflow.safeParse(entry).data?.data.some((part) => part.type === 'data-automation'),

@@ -52,8 +52,8 @@ export const ReplyTable = ({ children }: React.JSX.IntrinsicElements['table'] & 
 const COMPONENTS: Components = { a: ReplyLink, table: ReplyTable, th: ReplyTh, td: ReplyTd };
 
 const MARKDOWN_STYLE = cn(
-  'flex min-w-0 flex-col gap-3 space-y-0 text-sm leading-relaxed text-foreground/90 break-words',
-  '[&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_h4]:text-sm [&_h1,&_h2,&_h3]:mt-2 [&_h1,&_h2,&_h3,&_h4]:text-foreground',
+  'flex min-w-0 flex-col gap-3 space-y-0 text-sm leading-relaxed text-foreground/90 break-words @xl/chat:text-lg @xl/chat:leading-7',
+  '[&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_h4]:text-sm @xl/chat:[&_h1]:text-xl @xl/chat:[&_h2]:text-xl @xl/chat:[&_h3]:text-lg @xl/chat:[&_h4]:text-lg [&_h1,&_h2,&_h3]:mt-2 [&_h1,&_h2,&_h3,&_h4]:text-foreground',
   '[&_strong]:font-semibold [&_strong]:text-foreground [&_li]:py-0.5',
   '[&_[data-streamdown=inline-code]]:rounded-md [&_[data-streamdown=inline-code]]:border [&_[data-streamdown=inline-code]]:border-border/60 [&_[data-streamdown=inline-code]]:bg-muted/60 [&_[data-streamdown=inline-code]]:px-1.5 [&_[data-streamdown=inline-code]]:py-px [&_[data-streamdown=inline-code]]:text-xs',
   '[&_[data-streamdown=code-block]]:overflow-hidden [&_[data-streamdown=code-block]]:rounded-xl [&_[data-streamdown=code-block]]:border [&_[data-streamdown=code-block]]:border-border/60',

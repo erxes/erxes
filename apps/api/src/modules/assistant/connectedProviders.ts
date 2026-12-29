@@ -15,7 +15,6 @@ import { hmacSha256 } from '~/lib/crypto';
 import { wholeList } from '~/lib/keyset';
 import { logger } from '~/logger';
 import type { UsedBy } from '~/modules/agents/agent';
-import { type OrgScope, ownFirst, pickable } from '~/modules/integrations/scopes';
 import {
   clientOf,
   type ConnectionRow,
@@ -34,17 +33,13 @@ export interface ConnectedProvider {
   key: ProviderKey | null;
 }
 
-const activeRows = (client: Db, keyed: BuiltinAssistantProvider[], scope?: OrgScope) =>
+const activeRows = (client: Db, keyed: BuiltinAssistantProvider[]) =>
   wholeList((limit) =>
     connectionsWithSecret(
       client,
-      and(
-        inArray(integrationConnections.key, keyed),
-        eq(integrationConnections.status, 'active'),
-        pickable(scope),
-      ),
+      and(inArray(integrationConnections.key, keyed), eq(integrationConnections.status, 'active')),
     )
-      .orderBy(ownFirst, asc(integrationConnections.createdAt), asc(integrationConnections.id))
+      .orderBy(asc(integrationConnections.createdAt), asc(integrationConnections.id))
       .limit(limit),
   );
 
@@ -70,11 +65,6 @@ const opened = async (
 interface KeyOptions {
   actorUserId?: string | null | undefined;
   usedBy?: UsedBy | undefined;
-}
-
-interface ProviderOptions extends KeyOptions {
-  /** `org` leaves out the caller's personal connections, which an AI employee can't run on. */
-  scope?: OrgScope | undefined;
 }
 
 type ErxesAiActor = { u: string; e?: string; n?: string };
@@ -209,10 +199,10 @@ const custom = (): ConnectedProvider[] =>
     .filter((provider) => offers(provider.id))
     .map((provider) => ({ provider: provider.id, key: customKey(provider) }));
 
-/** The providers this deployment offers that the caller, or with `scope` org anyone, can run on now. */
-export const connectedProviders = async (client: Db, options?: ProviderOptions) => {
+/** The providers this deployment offers that are connected for the organisation now. */
+export const connectedProviders = async (client: Db, options?: KeyOptions) => {
   const keyed = keyedProviders();
-  const rows = keyed.length ? await activeRows(client, keyed, options?.scope) : [];
+  const rows = keyed.length ? await activeRows(client, keyed) : [];
   const seen = new Set<BuiltinAssistantProvider>();
 
   const firsts = rows.flatMap((row) => {

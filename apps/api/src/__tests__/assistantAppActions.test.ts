@@ -17,8 +17,6 @@ const INSTALLATION = 5501;
 
 const APP_TOKEN = 'ghs_installation_org';
 
-const MEMBER_TOKEN = 'ghp_member_own';
-
 const ISSUE = {
   number: 7,
   html_url: 'https://github.com/acme/shop/issues/7',
@@ -56,7 +54,6 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
       { token: APP_TOKEN, expires_at: '2099-01-01T00:00:00Z' },
     ],
     [`POST ${GITHUB}/repos/acme/shop/issues`, ISSUE, 201],
-    [`GET ${GITHUB}/user`, { login: 'dana' }],
   ]);
 
   const issueAuth = () =>
@@ -100,12 +97,6 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     Object.assign(config.assistant.endpoints, { kimi: model.url });
     await connectProvider(t.owner(), KEY);
     await connectOrg();
-    await t.member().integrations.connect({
-      key: 'github',
-      name: 'mine',
-      scope: 'personal',
-      keys: { accessToken: MEMBER_TOKEN },
-    });
   });
 
   afterAll(async () => {
@@ -113,25 +104,15 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     await model.close();
   });
 
-  it('finds an app’s action, with the connections the member may pick', async () => {
-    await ask(t.member(), (request) =>
+  it('finds an app’s action, with the organisation connections the member may pick', async () => {
+    await ask(t.owner(), (request) =>
       lastToolResult(request) === null
         ? { tool: 'searchApi', input: { query: 'github create issue' } }
         : { text: 'Found.' },
     );
 
     expect(model.lastToolResult()).toContain('"procedure":"github.create_issue"');
-    expect(model.lastToolResult()).toContain('(mine)');
-  });
-
-  it('opens the issue on the member’s own GitHub', async () => {
-    const { view } = await ask(t.member(), callThen(CREATE));
-
-    expect(resultsOf(view, 'callApi')).toEqual([
-      expect.objectContaining({ ok: true, changed: true }),
-    ]);
-    expect(model.lastToolResult()).toContain('https://github.com/acme/shop/issues/7');
-    expect(issueAuth().at(-1)).toBe(`Bearer ${MEMBER_TOKEN}`);
+    expect(model.lastToolResult()).toContain('(acme)');
   });
 
   it('opens it on the organisation’s GitHub for an owner, whose role manages it', async () => {
@@ -140,12 +121,13 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     expect(resultsOf(view, 'callApi')).toEqual([
       expect.objectContaining({ ok: true, changed: true }),
     ]);
+    expect(model.lastToolResult()).toContain('https://github.com/acme/shop/issues/7');
     expect(issueAuth().at(-1)).toBe(`Bearer ${APP_TOKEN}`);
   });
 
   it('refuses the organisation’s GitHub to a member whose role doesn’t manage it', async () => {
     const { data } = await t.owner().integrations.connections({ key: 'github' });
-    const shared = data.find((connection) => connection.ownerId === null);
+    const [shared] = data;
     const opened = issueAuth().length;
 
     await ask(
@@ -153,7 +135,7 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
       callThen({ ...CREATE, input: { ...CREATE.input, connection: shared?.id } }),
     );
 
-    expect(model.lastToolResult()).toContain('That GitHub connection is gone or turned off');
+    expect(model.lastToolResult()).toContain('UNKNOWN_PROCEDURE');
     expect(issueAuth()).toHaveLength(opened);
   });
 

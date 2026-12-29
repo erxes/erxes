@@ -17,7 +17,6 @@ const integrationOf = (integration: Integration) => ({
   name: integration.name,
   summary: integration.summary,
   category: integration.category,
-  scopes: integration.scopes,
   auth: integration.oauth ? ('oauth' as const) : ('keys' as const),
   connectable:
     integration.keyed &&

@@ -15,7 +15,7 @@ const briefFields = (message: Brief) => sql`'id', ${message.id}, 'userId', ${mes
   'name', coalesce(
     (SELECT coalesce(${briefWriter.fullName}, ${briefWriter.email}) FROM ${users} ${briefWriter} WHERE ${briefWriter.id} = ${message.userId}),
     ${message.author} ->> 'name'),
-  'body', left(${message.body}, 200),
+  'body', left(trim(regexp_replace(regexp_replace(${message.body}, '<a2ui>.*?(</a2ui>|$)', '', 'g'), '\\s+', ' ', 'g')), 200),
   'contentType', (SELECT ${files.contentType} FROM ${files} WHERE ${files.id} = ${message.fileIds}[1]),
   'voiceSeconds', (${message.voice} ->> 'seconds')::float`;
 

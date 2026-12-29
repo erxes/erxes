@@ -1,6 +1,8 @@
 import type { AutomationTrigger } from '@erxes/core-contract';
 import { Spinner, useToast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { zoneLabel } from '~/lib/timeZones';
+import { useSession } from '~/modules/auth/session';
 import { TriggerIcon } from '~/modules/automations/TemplatePicker';
 import type { TeamAgent } from '~/modules/assistant/chatAgent';
 import { useSaveWorkflow, workflowDefinition, workflowProblems } from './useSaveWorkflow';
@@ -36,6 +38,8 @@ const QUICK_STARTS: QuickStart[] = [
 /** Routines that start with one click: each is made, given to the AI employee and turned on. */
 export const QuickStarts = ({ agent }: { agent: TeamAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents.workflows' });
+  const { timezone } = useSession().organization;
+  const zone = zoneLabel(timezone);
   const { toast } = useToast();
   const save = useSaveWorkflow();
 
@@ -80,7 +84,9 @@ export const QuickStarts = ({ agent }: { agent: TeamAgent }) => {
               <span className="flex flex-col gap-0.5">
                 <span className="text-sm font-semibold">{label}</span>
                 <span className="text-xs text-muted-foreground">
-                  {t(`quick-when.${key}`, when)}
+                  {trigger.kind === 'schedule'
+                    ? `${t(`quick-when.${key}`, when)} · ${zone}`
+                    : t(`quick-when.${key}`, when)}
                 </span>
               </span>
             </button>
