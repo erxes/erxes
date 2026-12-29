@@ -1,10 +1,6 @@
-import type {
-  AssistantProvider,
-  AssistantProviderModels,
-  AssistantThinkingLevel,
-} from '@erxes/core-contract';
-import { IconBrain, IconCheck, IconChevronDown, IconSettings } from '@tabler/icons-react';
-import { Button, cn, Command, IconTip, Popover, Slider } from 'erxes-ui';
+import type { AssistantProvider, AssistantProviderModels } from '@erxes/core-contract';
+import { IconCheck, IconChevronDown, IconSettings } from '@tabler/icons-react';
+import { Button, Command, IconTip, Popover } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDetour } from '~/modules/navigation/returnTrip';
@@ -13,16 +9,6 @@ import { useCan } from '~/modules/auth/session';
 import { useErxesAiOnly, useProviderName } from './providers';
 import { ProviderMark } from './ProviderMark';
 import type { ModelRunState } from './useModelRun';
-
-const LEVEL_LABELS: Record<AssistantThinkingLevel, string> = {
-  off: 'Off',
-  minimal: 'Minimal',
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  xhigh: 'Extra high',
-  max: 'Max',
-};
 
 /** Each provider's models as command groups, with why its list is empty when it is. */
 export const ProviderModelGroups = ({
@@ -113,79 +99,28 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
     run?.label ??
     (run && locked ? providerLabel(run.provider) : t('model.default', 'default model'));
 
-  const levels = run && run.levels.length > 1 ? run.levels : [];
-  const level = levels.length ? run?.thinkingLevel : undefined;
-  const levelName = level ? t(`thinking.${level}`, LEVEL_LABELS[level]) : null;
   const from = run && !locked ? (run.source ?? providerLabel(run.provider)) : null;
   const source = from && from !== model ? `${from} · ` : '';
-
-  const activeLevelName = level && level !== 'off' ? levelName : null;
-
-  const name = run
-    ? `${source}${model}${activeLevelName ? ` · ${activeLevelName}` : ''}`
-    : t('model.no-key', 'No provider');
+  const name = run ? `${source}${model}` : t('model.no-key', 'No provider');
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={!locked && open} onOpenChange={(next) => !locked && setOpen(next)}>
       <IconTip label={name}>
         <Popover.Trigger
-          disabled={disabled || !run || (locked && !level)}
+          disabled={disabled || !run || locked}
           aria-label={t('model.label', 'Model: {{name}}', { name })}
           render={<Button variant="ghost" size="sm" tone="muted" className="h-8 min-w-0" />}
         >
           {run && <ProviderMark provider={run.provider} name={providerLabel(run.provider)} />}
-          <span className="truncate">{run ? `${source}${model}` : name}</span>
-          {activeLevelName && (
-            <span className="shrink-0 text-muted-foreground">· {activeLevelName}</span>
-          )}
-          <IconChevronDown aria-hidden className="size-3.5 shrink-0" />
+          <span className="truncate">{name}</span>
+          {!locked && <IconChevronDown aria-hidden className="size-3.5 shrink-0" />}
         </Popover.Trigger>
       </IconTip>
-      <Popover.Content variant="flush" align="end" className="w-80">
-        {level && (
-          <div className={cn('flex flex-col gap-2.5 px-3 pt-2.5 pb-3', !locked && 'border-b')}>
-            <div className="flex items-center gap-1.5 text-xs">
-              <IconBrain aria-hidden className="size-3.5 text-muted-foreground" />
-              <span className="text-muted-foreground">{t('thinking.title', 'Thinking')}</span>
-              <span
-                key={level}
-                aria-hidden
-                className="ml-auto font-medium animate-in fade-in-0 slide-in-from-bottom-1 duration-200 ease-out motion-reduce:animate-none"
-              >
-                {levelName}
-              </span>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Slider
-                min={0}
-                max={levels.length - 1}
-                step={1}
-                value={Math.max(0, levels.indexOf(level))}
-                aria-label={t('thinking.label', 'Thinking: {{level}}', { level: levelName })}
-                onValueChange={(index) => {
-                  const next = levels[index];
-
-                  if (next && next !== level) {
-                    state.setPicked({ ...state.picked, thinkingLevel: next });
-                  }
-                }}
-              />
-              <div aria-hidden className="flex justify-between px-1.5">
-                {levels.map((option, index) => (
-                  <span
-                    key={option}
-                    className={cn(
-                      'size-1 rounded-full transition-colors',
-                      index <= levels.indexOf(level) ? 'bg-primary' : 'bg-border',
-                    )}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-        {!locked && <ModelList state={state} onDone={() => setOpen(false)} />}
-      </Popover.Content>
+      {!locked && (
+        <Popover.Content variant="flush" align="end" className="w-80">
+          <ModelList state={state} onDone={() => setOpen(false)} />
+        </Popover.Content>
+      )}
     </Popover>
   );
 };

@@ -169,16 +169,24 @@
     "no-key": "No provider"
   },
   "thinking": {
-    "label": "Thinking: {{level}}",
     "now": "Thinking…",
-    "done": "Thought",
-    "off": "Off",
-    "minimal": "Minimal",
-    "low": "Low",
-    "medium": "Medium",
-    "high": "High",
-    "xhigh": "Extra high",
-    "max": "Max"
+    "done": "Thought"
+  },
+  "plan": {
+    "title": "Plan",
+    "completed": "Plan completed",
+    "stopped": "Stopped",
+    "interrupted": "Interrupted",
+    "paused": "Paused",
+    "incomplete": "Incomplete",
+    "skipped": "Skipped",
+    "failed_one": "{{count}} failed",
+    "failed_other": "{{count}} failed",
+    "progress": "Plan progress: {{done}} of {{total}} steps done",
+    "step-stopped": "Stopped",
+    "step-interrupted": "Interrupted",
+    "step-incomplete": "Not finished",
+    "step-skipped": "Skipped"
   },
   "new-chat": "New chat",
   "close-tab": "Close tab (the conversation stays in history)",
@@ -260,6 +268,9 @@
     "plan-running": "Updating the plan",
     "plan-done": "Updated the plan",
     "plan-failed": "Could not update the plan",
+    "thinking-running": "Adjusting reasoning effort",
+    "thinking-done": "Adjusted reasoning effort",
+    "thinking-failed": "Could not adjust reasoning effort",
     "ask-running": "Asking the team",
     "ask-done": "Asked the team",
     "ask-failed": "Could not ask the team",

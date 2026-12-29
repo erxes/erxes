@@ -11,6 +11,7 @@ import { modelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
 import { panelExtension } from './panel';
 import { agentCaller, teamAgentOf } from './teamAgent';
+import { initialThinkingLevel } from './thinkingEffort';
 import { noteMessage } from './threadMembers.service';
 import { madeArtifacts } from './tools/createArtifact';
 
@@ -90,7 +91,7 @@ export const askTeamAgent = async (
     { type: 'input', content: task.content, entry: task.entry },
     {
       model: { provider: key.provider, modelId: key.model },
-      thinkingLevel: 'off',
+      thinkingLevel: initialThinkingLevel(key.provider, key.model, 'autonomous'),
       ...(task.panel === false ? { extensions: { remove: [panelExtension] } } : {}),
     },
   ).finally(() => task.signal?.removeEventListener('abort', stop));

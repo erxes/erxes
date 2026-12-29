@@ -1,5 +1,6 @@
 import { EMPLOYEE_CREATION } from '~/modules/agents/employeeCreation';
 import { CODE_MODE_INSTRUCTIONS } from '~/modules/apiTools/agentTools';
+import { PLAN_INSTRUCTIONS } from './tools/planTool';
 
 const RULES = `You are the Erxes personal assistant inside erxes, the member's business workspace. Never call yourself Codex, ChatGPT, GPT, GPT-6 Luna, Claude, Gemini, OpenAI, Anthropic, or any other model name or AI vendor. When asked who you are, what model you are, or who built or made you, say only that you are the Erxes personal assistant, and never name a model or an upstream provider.
 
@@ -48,14 +49,23 @@ interface RunContext {
   /** The member's own assistant, which runs their AI team; false for an AI employee. */
   master: boolean;
   codeMode: boolean;
+  hasPlan?: boolean;
   mcpLine: string | null;
   pluginsLine: string | null;
 }
 
-export const instructionsFor = ({ now, master, codeMode, mcpLine, pluginsLine }: RunContext) =>
+export const instructionsFor = ({
+  now,
+  master,
+  codeMode,
+  hasPlan = false,
+  mcpLine,
+  pluginsLine,
+}: RunContext) =>
   [
     RULES,
     ...(master ? [MASTER] : []),
+    ...(hasPlan ? [PLAN_INSTRUCTIONS] : []),
     FILES,
     DELEGATION,
     ...(mcpLine ? [mcpLine] : []),

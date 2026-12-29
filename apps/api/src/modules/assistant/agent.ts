@@ -35,9 +35,11 @@ import { trackSubagents } from './subagents.service';
 import { isShared, speakerOf } from './threadMembers.service';
 import { createArtifactTool } from './tools/createArtifact';
 import { checkMcpServer } from './tools/checkMcpServer';
+import { ClearPlanTask, planCleanupHook, planSection, updatePlanTool } from './tools/planTool';
 import { showOnPage } from './tools/showOnPage';
 import { listConnectable } from './tools/listConnectable';
 import { panelExtension } from './panel';
+import { setThinkingTool, thinkingSection } from './thinkingEffort';
 import { talksWithEmployee, teamTools } from './tools/teamTools';
 import { workTools } from './works/workTools';
 
@@ -177,7 +179,8 @@ const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial 
           lastDenial,
           permissions: async () => (await tools.caller())?.permissions ?? [],
         })
-      : []),
+      : [updatePlanTool]),
+    setThinkingTool,
     createArtifactTool(tools),
     ...(thread.actsAs
       ? []
@@ -204,6 +207,44 @@ const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial 
   });
 
   return [...baseTools, delegate];
+};
+
+const buildAssistantExtension = (
+  kit: Kit,
+  context: {
+    own: { name: string; instructions: string } | undefined;
+    mcpLine: string | null;
+    pluginsLine: string | null;
+    mindSections: Awaited<ReturnType<typeof assistantMind>>['sections'];
+  },
+) => {
+  const own = context.own;
+
+  return defineExtension({
+    name: 'assistant',
+    tools: assistantTools(kit),
+    tasks: !kit.thread.workId ? [ClearPlanTask] : [],
+    hooks: !kit.thread.workId ? [planCleanupHook] : [],
+    sections: [
+      section(
+        'erxes',
+        () =>
+          instructionsFor({
+            now: new Date(),
+            master: !kit.thread.actsAs,
+            codeMode: kit.codeMode,
+            hasPlan: !kit.thread.workId,
+            mcpLine: context.mcpLine,
+            pluginsLine: context.pluginsLine,
+          }),
+        { tag: false },
+      ),
+      thinkingSection,
+      ...(!kit.thread.workId ? [planSection] : []),
+      ...(own ? [section('agent', () => agentInstructions(own, kit.thread), { tag: false })] : []),
+      ...context.mindSections,
+    ],
+  });
 };
 
 /** The in-product assistant: one conversation per thread, acting as the thread's member. */
@@ -263,27 +304,11 @@ export const assistantAgent: Agent = {
           lastDenial: () => lastDenial,
         };
 
-        const extension = defineExtension({
-          name: 'assistant',
-          tools: assistantTools(kit),
-          sections: [
-            section(
-              'erxes',
-              () =>
-                instructionsFor({
-                  now: new Date(),
-                  master: !thread.actsAs,
-                  codeMode,
-                  mcpLine,
-                  pluginsLine,
-                }),
-              { tag: false },
-            ),
-            ...(own
-              ? [section('agent', () => agentInstructions(own.agent, thread), { tag: false })]
-              : []),
-            ...mind.sections,
-          ],
+        const extension = buildAssistantExtension(kit, {
+          own: own?.agent,
+          mcpLine,
+          pluginsLine,
+          mindSections: mind.sections,
         });
 
         return {

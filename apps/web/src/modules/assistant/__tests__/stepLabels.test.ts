@@ -76,6 +76,16 @@ describe('step labels', () => {
   });
 
   it('gives every work tool a plain label for each state', () => {
+    expect(labels({ tool: 'updatePlan', name: 'updatePlan' })).toEqual([
+      'Updating the plan',
+      'Updated the plan',
+      'Could not update the plan',
+    ]);
+    expect(labels({ tool: 'setThinking', name: 'setThinking' })).toEqual([
+      'Adjusting reasoning effort',
+      'Adjusted reasoning effort',
+      'Could not adjust reasoning effort',
+    ]);
     expect(labels({ tool: 'reportSteps', name: 'reportSteps' })).toEqual([
       'Updating the plan',
       'Updated the plan',

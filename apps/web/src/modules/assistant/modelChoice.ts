@@ -1,9 +1,4 @@
-import {
-  type AssistantMessagePart,
-  type AssistantProvider,
-  AssistantThinkingLevel,
-  type coreContract,
-} from '@erxes/core-contract';
+import type { AssistantMessagePart, AssistantProvider, coreContract } from '@erxes/core-contract';
 import type { InferContractRouterOutputs } from '@orpc/contract';
 import type { ChatAgentRef, PickedModel } from './assistantState';
 
@@ -16,8 +11,6 @@ export interface ModelRun {
   model: string | undefined;
   label: string | null;
   source: string | null;
-  thinkingLevel: AssistantThinkingLevel | undefined;
-  levels: AssistantThinkingLevel[];
 }
 
 type Settings = InferContractRouterOutputs<typeof coreContract>['assistant']['settings'];
@@ -26,27 +19,10 @@ interface Choice {
   providers: AssistantProvider[];
   preferred: Pick<Settings, 'defaultProvider' | 'defaultModel'>;
   catalog: (Omit<Catalog[number], 'models'> & {
-    models: Pick<CatalogModel, 'id' | 'name' | 'recommended' | 'thinking'>[];
+    models: Pick<CatalogModel, 'id' | 'name' | 'recommended'>[];
   })[];
   picked: PickedModel;
 }
-
-const rank = (level: AssistantThinkingLevel) => AssistantThinkingLevel.options.indexOf(level);
-
-const nearestLevel = (asked: AssistantThinkingLevel, levels: AssistantThinkingLevel[]) =>
-  levels.includes(asked)
-    ? asked
-    : levels.reduce<AssistantThinkingLevel | undefined>((best, candidate) => {
-        if (best === undefined) return candidate;
-
-        const distance = Math.abs(rank(candidate) - rank(asked));
-        const bestDistance = Math.abs(rank(best) - rank(asked));
-
-        return distance < bestDistance ||
-          (distance === bestDistance && rank(candidate) > rank(best))
-          ? candidate
-          : best;
-      }, undefined);
 
 const connectedOf = (
   providers: AssistantProvider[],
@@ -72,7 +48,6 @@ export const modelToRun = ({ providers, preferred, catalog, picked }: Choice): M
     models[0];
 
   const id = model?.id ?? wanted;
-  const levels = model?.thinking?.levels ?? [];
 
   return {
     provider,
@@ -80,8 +55,6 @@ export const modelToRun = ({ providers, preferred, catalog, picked }: Choice): M
     label: model ? (model.name ?? model.id) : (id ?? null),
     source:
       groups.find((entry) => entry.models.some(({ id: listed }) => listed === id))?.label ?? null,
-    levels,
-    thinkingLevel: nearestLevel(picked.thinkingLevel ?? 'off', levels),
   };
 };
 
@@ -101,7 +74,7 @@ export const sendRequest = ({
   agent: ChatAgentRef | null;
   actsAs?: string | null;
   parts: AssistantMessagePart[];
-  run: Pick<ModelRun, 'provider' | 'model' | 'thinkingLevel'> | null;
+  run: Pick<ModelRun, 'provider' | 'model'> | null;
   locked?: boolean;
 }) => {
   const starts = actsAs ? { actsAs } : (agent ?? {});
@@ -112,6 +85,5 @@ export const sendRequest = ({
     message: { parts },
     ...(chosen && !locked ? { provider: chosen.provider } : {}),
     ...(chosen?.model && !locked ? { model: chosen.model } : {}),
-    ...(chosen?.thinkingLevel ? { thinkingLevel: chosen.thinkingLevel } : {}),
   };
 };

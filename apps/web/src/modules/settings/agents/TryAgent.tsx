@@ -56,6 +56,8 @@ const answerMessage = (key: string, text: string): TranscriptMessage => ({
   role: 'assistant',
   key,
   rows: [{ kind: 'text', key: `${key}-text`, text, streaming: false }],
+  plan: null,
+  outcome: 'done',
   startedAt: null,
   endedAt: null,
 });
