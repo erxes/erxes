@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowJs": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "erxes-ui/*": ["./.cache/erxes-ui/package/src/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"],
+      "radix-ui": ["./node_modules/radix-ui"],
+      "class-variance-authority": ["./node_modules/class-variance-authority"],
+      "clsx": ["./node_modules/clsx"],
+      "tailwind-merge": ["./node_modules/tailwind-merge"],
+      "type-fest": ["./node_modules/type-fest"],
+      "react-imask": ["./node_modules/react-imask"],
+      "react-i18next": ["./node_modules/react-i18next"],
+      "@tabler/icons-react": ["./node_modules/@tabler/icons-react"]
+    }
+  },
+  "include": ["src"]
+}
