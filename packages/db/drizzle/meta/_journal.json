@@ -1580,7 +1580,14 @@
     {
       "idx": 225,
       "version": "7",
-      "when": 1798486670768,
+      "when": 1798519975297,
+      "tag": "0225_mcp_vault_connectors",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1798519975298,
       "tag": "0218_payment_refunds_pending",
       "breakpoints": true
     }

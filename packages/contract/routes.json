@@ -704,6 +704,26 @@
         }
       }
     },
+    "startAppConnect": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/mcp-apps/connect"
+        }
+      }
+    },
+    "completeAppConnect": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/mcp-apps/complete"
+        }
+      }
+    },
     "mcpServer": {
       "~orpc": {
         "errorMap": {},

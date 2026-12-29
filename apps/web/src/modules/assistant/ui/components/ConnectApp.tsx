@@ -1,27 +1,22 @@
 import type { IntegrationScope } from '@erxes/core-contract';
-import { IconLogin2, IconSparkles } from '@tabler/icons-react';
+import type { McpServer } from '@erxes/core-contract/mcpServers';
+import { IconPlugConnected, IconSparkles } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { ConnectorIcon } from '~/modules/assistant/ConnectorIcon';
 import { useCan } from '~/modules/auth/session';
+import { AppConnect } from '~/modules/settings/assistant/connectors/AppConnect';
+import { useAppConnect } from '~/modules/settings/assistant/connectors/useAppConnect';
 import {
   useAppCatalog,
-  useConnectApp,
   useConnectors,
 } from '~/modules/settings/assistant/connectors/useConnectors';
 import { ConnectionScopePicker } from '~/modules/settings/vault/ConnectionScope';
-import {
-  ConnectCard,
-  ConnectedRow,
-  type ConnectProps,
-  Problem,
-  useRememberSignIn,
-  useReturnTo,
-} from './connectCard';
+import { ConnectCard, ConnectedRow, type ConnectProps, Problem } from './connectCard';
 
-const AppSignIn = ({ card, app, title, scope: wanted, onAsk }: ConnectProps & AppTarget) => {
+const AppSignIn = ({ app, title, own, scope: wanted, onDone, onAsk }: ConnectProps & AppTarget) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
 
   const open: IntegrationScope[] = useCan()('assistant.manage')
@@ -33,13 +28,25 @@ const AppSignIn = ({ card, app, title, scope: wanted, onAsk }: ConnectProps & Ap
   );
 
   const [problem, setProblem] = useState<string | null>(null);
-  const returnTo = useReturnTo();
-  const rememberSignIn = useRememberSignIn();
 
-  const connect = useConnectApp(scope, {
-    onStart: () => rememberSignIn(card),
+  const flow = useAppConnect({
+    onConnected: ({ name }) => onDone({ kind: 'app', id: app, name }),
     onFailed: setProblem,
   });
+
+  const connect = () => {
+    const [expired, ...others] = own.filter(
+      (server) => server.scope === scope && server.status === 'needs_auth',
+    );
+
+    setProblem(null);
+    flow.connect({
+      slug: app,
+      scope,
+      // Of several, only the connectors page can tell which one the member means.
+      ...(expired && !others.length ? { name: expired.name, reconnectId: expired.id } : {}),
+    });
+  };
 
   return (
     <>
@@ -57,18 +64,11 @@ const AppSignIn = ({ card, app, title, scope: wanted, onAsk }: ConnectProps & Ap
           {t('ask', 'Ask assistant')}
         </Button>
       </Problem>
-      <Button
-        size="sm"
-        className="self-end"
-        disabled={connect.isPending}
-        onClick={() => {
-          setProblem(null);
-          connect.mutate({ app, returnTo });
-        }}
-      >
-        <IconLogin2 />
-        {t('sign-in', 'Sign in')}
+      <Button size="sm" className="self-end" disabled={flow.connecting !== null} onClick={connect}>
+        <IconPlugConnected />
+        {t('connect', 'Connect')}
       </Button>
+      <AppConnect flow={flow} />
     </>
   );
 };
@@ -76,14 +76,16 @@ const AppSignIn = ({ card, app, title, scope: wanted, onAsk }: ConnectProps & Ap
 interface AppTarget {
   app: string;
   title: string;
+  /** The connectors of this app the member sees. */
+  own: McpServer[];
 }
 
-/** One app such as Gmail: the member signs in to it right from the answer. */
+/** One app such as Gmail: the member connects it right from the answer. */
 export const ConnectApp = (props: ConnectProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
   const servers = useConnectors();
   const catalog = useAppCatalog();
-  const { target, live, returned, scope } = props;
+  const { target, live, scope } = props;
 
   const app = [...(servers.data?.popularApps ?? []), ...(catalog.data?.data ?? [])].find(
     ({ slug }) => slug === target,
@@ -91,11 +93,12 @@ export const ConnectApp = (props: ConnectProps) => {
 
   const title = app?.name ?? props.label ?? target ?? t('app', 'App');
 
-  const connected = servers.data?.data.some(
-    (server) =>
-      server.status === 'active' &&
-      (!scope || server.scope === scope) &&
-      server.apps.some(({ slug }) => slug === target),
+  const own = (servers.data?.data ?? []).filter(
+    ({ transport, apps }) => transport === 'vault' && apps.some(({ slug }) => slug === target),
+  );
+
+  const connected = own.some(
+    (server) => server.status === 'active' && (!scope || server.scope === scope),
   );
 
   return (
@@ -105,19 +108,12 @@ export const ConnectApp = (props: ConnectProps) => {
     >
       <QueryState query={servers} className="p-2">
         {() =>
-          returned.done || connected ? (
+          connected ? (
             <ConnectedRow />
+          ) : live && target ? (
+            <AppSignIn {...props} app={target} title={title} own={own} />
           ) : (
-            <>
-              <Problem text={returned.error} onRetry={returned.retry} />
-              {live && target ? (
-                <AppSignIn {...props} app={target} title={title} />
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  {t('not-connected', 'Not connected')}
-                </p>
-              )}
-            </>
+            <p className="text-xs text-muted-foreground">{t('not-connected', 'Not connected')}</p>
           )
         }
       </QueryState>

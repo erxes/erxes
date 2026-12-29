@@ -108,10 +108,22 @@ export const MSD_SYNC_KINDS = ['products', 'categories', 'prices', 'customers'] 
 /** What a sync does to the rows picked on a check page. */
 export const MSD_SYNC_ACTIONS = ['create', 'update', 'delete'] as const;
 
-export const MCP_TRANSPORTS = ['streamable_http', 'sse'] as const;
+/** `vault`: an app such as Gmail, whose sign-in is held for erxes and used over plain HTTP. */
+export const MCP_TRANSPORTS = ['streamable_http', 'sse', 'vault'] as const;
 
-export const MCP_AUTH_KINDS = ['none', 'bearer', 'headers', 'oauth'] as const;
+export const MCP_AUTH_KINDS = ['none', 'bearer', 'headers', 'oauth', 'vault'] as const;
 
 export const MCP_SERVER_STATUSES = ['active', 'needs_auth', 'disabled'] as const;
 
-export const MCP_SIGN_IN_THEMES = ['light', 'dark'] as const;
+/** What the assistant may call an app's own API with. */
+export const APP_ACTION_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+
+/** What an app's connect form asks with. */
+export const APP_FIELD_TYPES = [
+  'input',
+  'password',
+  'textarea',
+  'number',
+  'select',
+  'switch',
+] as const;

@@ -10,6 +10,10 @@ const member = () => caller('user');
 
 const managesOrgConnectors = () => can(member(), MCP_PERMISSION);
 
+/** One owner's connectors: a member's own, or the organisation's for null. */
+export const ownedBy = (ownerId: string | null) =>
+  ownerId ? eq(mcpServers.ownerId, ownerId) : isNull(mcpServers.ownerId);
+
 export const listedServers = (): SQL | undefined =>
   or(isNull(mcpServers.ownerId), eq(mcpServers.ownerId, member().userId));
 

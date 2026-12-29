@@ -44,6 +44,18 @@ describe('an MCP connector edited while erxes talks to it', { timeout: 60_000 },
     expect(toolNames(synced)).toEqual(['new_tool']);
   });
 
+  it('keeps a connector off that is turned off during a sync', async () => {
+    const served = await site({ tools: ['a_tool'] });
+    const { id } = await t.member().assistant.addMcpServer({ url: served.mcp, auth: 'none' });
+
+    served.site.onTools = async () => {
+      served.site.onTools = undefined;
+      await t.member().assistant.updateMcpServer({ id, enabled: false });
+    };
+
+    expect((await t.member().assistant.syncMcpServer({ id })).status).toBe('disabled');
+  });
+
   it('keeps an address changed while another edit re-checks the old one', async () => {
     const next = await branded();
     const old = await site({ tools: ['old_tool'] });

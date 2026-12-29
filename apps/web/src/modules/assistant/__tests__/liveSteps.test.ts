@@ -131,7 +131,7 @@ describe('steps while they run', () => {
 
     client.setQueryData(orpc.assistant.mcpServers.queryKey({ input: {} }), {
       data: [],
-      appsUrl: 'https://apps.example.com/mcp',
+      appsEnabled: true,
       popularApps: [],
     });
 

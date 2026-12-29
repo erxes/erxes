@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { VAULT_PORT } from './appVault';
 import { MODEL_PORT } from './assistantModel';
 import { OWNER_STATE } from './fixtures';
 
@@ -20,11 +21,14 @@ const ORG_WIDE = ['ebarimt.spec.ts', 'onboarding.spec.ts'];
 export default defineConfig({
   testDir: '.',
   outputDir: 'test-results',
-  webServer: {
-    command: 'pnpm exec tsx modelServer.ts',
-    port: MODEL_PORT,
+  webServer: [
+    { server: 'modelServer.ts', port: MODEL_PORT },
+    { server: 'vaultServer.ts', port: VAULT_PORT },
+  ].map(({ server, port }) => ({
+    command: `pnpm exec tsx ${server}`,
+    port,
     reuseExistingServer: !CI,
-  },
+  })),
   fullyParallel: true,
   forbidOnly: Boolean(CI),
   workers: CI ? 4 : 2,
