@@ -96,7 +96,7 @@ describe('assistant: what the member can connect', { timeout: 120_000 }, () => {
         expect.objectContaining({ key: 'openai', auth: 'keys', connected: false }),
         expect.objectContaining({
           key: 'erxes',
-          name: 'Erxes AI',
+          name: 'erxes AI',
           category: 'ai',
           auth: 'keys',
           connectable: true,
