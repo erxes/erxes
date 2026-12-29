@@ -1,3 +1,4 @@
+import type { AssistantAppearance } from '@erxes/core-contract';
 import {
   IconArrowUpRight,
   IconClockPlay,
@@ -12,10 +13,15 @@ import { paths } from '~/lib/paths';
 import { AgentBloub } from '~/modules/assistant/AgentBloub';
 import { COLORS } from '~/modules/assistant/bloub/colors';
 import { useCan } from '~/modules/auth/session';
-import { TEAM_STARTERS } from '~/modules/settings/agents/teamStarters';
 import { HOME_NS } from '../i18n';
 import { type Employee, useEmployees, useStateCaption } from '../useEmployees';
 import { DashboardWidgetEmptyState, DashboardWidgetListSkeleton } from './DashboardWidgetCard';
+
+const SAMPLE_LOOKS: AssistantAppearance[] = [
+  { body: 'squircle', color: 'blue', expression: 'attentive' },
+  { body: 'capsule', color: 'amber', expression: 'excited' },
+  { body: 'pebble', color: 'teal', expression: 'happy' },
+];
 
 const STATUS_PILLS = {
   needs: 'border-warning/35 bg-warning/12 text-warning-text',
@@ -100,12 +106,12 @@ const HireMoreStrip = () => {
       className="group mt-2 flex items-center gap-3 rounded-xl border border-dashed border-foreground/15 bg-foreground/[0.02] px-3 py-2.5 transition-colors outline-none hover:border-primary/40 hover:bg-primary/[0.05] focus-visible:shadow-focus dark:bg-white/[0.015]"
     >
       <div aria-hidden className="flex shrink-0 -space-x-2">
-        {TEAM_STARTERS.slice(0, 3).map((starter) => (
+        {SAMPLE_LOOKS.map((look) => (
           <span
-            key={starter.id}
+            key={look.body}
             className="inline-flex size-7 items-center justify-center rounded-full bg-background ring-2 ring-background dark:bg-card"
           >
-            <AgentBloub appearance={starter.look} size="xs" />
+            <AgentBloub appearance={look} size="xs" />
           </span>
         ))}
       </div>
@@ -132,12 +138,12 @@ const Invite = ({ manages }: { manages: boolean }) => {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-3 py-5 text-center">
       <div aria-hidden className="flex items-center gap-2.5">
-        {TEAM_STARTERS.slice(0, 3).map((starter) => (
+        {SAMPLE_LOOKS.map((look) => (
           <span
-            key={starter.id}
+            key={look.body}
             className="flex size-12 items-center justify-center rounded-2xl border border-foreground/8 bg-foreground/[0.03] dark:bg-white/[0.03]"
           >
-            <AgentBloub appearance={starter.look} size="md" />
+            <AgentBloub appearance={look} size="md" />
           </span>
         ))}
       </div>

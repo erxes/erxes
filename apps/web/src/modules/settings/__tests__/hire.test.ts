@@ -74,17 +74,13 @@ const open = async () => {
   );
 };
 
-/** The button of the job the member writes: the ready roles name theirs after the role. */
-const hireOwn = () =>
-  [...document.querySelectorAll('button')].find(
-    (each) => each.textContent === 'Hire' && !each.hasAttribute('aria-label'),
-  );
-
 describe('hiring an AI employee', () => {
-  it('hires a ready role with its own name and face, and opens its profile', async () => {
+  it('hires with just a name and default role, no upfront prompt required, and opens its profile', async () => {
     const page = await open();
 
-    await press('Hire Sales assistant');
+    expect(button('Hire')?.disabled).toBe(true);
+    await fill(page.querySelector('input'), 'Maya');
+    await act(async () => button('Hire')?.click());
     await vi.waitFor(() => expect(page.textContent).toBe('Its profile'));
 
     expect(window.location.pathname).toBe(`/ai-team/${EMPLOYEE.id}`);
@@ -92,35 +88,32 @@ describe('hiring an AI employee', () => {
     expect(hired).toEqual([
       expect.objectContaining({
         role: 'member',
-        name: 'Sales assistant',
-        avatarBody: 'capsule',
-        avatarColor: 'amber',
-        avatarExpression: 'excited',
+        name: 'Maya',
+        instructions: '',
+        memory: true,
         inTeam: true,
       }),
     ]);
   });
 
-  it('names a job the member writes as they type, and hires it with the face they pick', async () => {
+  it('hires with the face the member picks', async () => {
     const page = await open();
 
-    expect(hireOwn()?.disabled).toBe(true);
-    await fill(page.querySelector('textarea'), 'Check unpaid invoices every morning');
-    expect(page.textContent).toContain('Unpaid invoice checker');
-
+    await fill(page.querySelector('input'), 'Sales assistant');
     await press('Change its look');
     await vi.waitFor(() => expect(button('Violet')).toBeDefined());
     await press('Violet');
-    await act(async () => hireOwn()?.click());
+    await act(async () => button('Hire')?.click());
     await vi.waitFor(() => expect(page.textContent).toContain('Its profile'));
 
     expect(hired[0]).not.toHaveProperty('access');
     expect(hired).toEqual([
       expect.objectContaining({
         role: 'member',
-        name: 'Unpaid invoice checker',
-        instructions: 'Check unpaid invoices every morning',
+        name: 'Sales assistant',
+        instructions: '',
         avatarColor: 'violet',
+        inTeam: true,
       }),
     ]);
   });

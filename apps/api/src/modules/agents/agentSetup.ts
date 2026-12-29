@@ -262,8 +262,10 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
   const guides = GUIDES[definition.audience];
   const { finished, searchKnowledge } = definition;
 
+  const brief = definition.instructions.trim();
+
   const instructions = [
-    definition.instructions,
+    ...(brief ? [brief] : []),
     guides[callsApi ? 'api' : searchKnowledge ? 'knowledgeOnly' : 'instructionsOnly'],
     ...(searchKnowledge ? [KNOWLEDGE_GUIDE] : []),
     guides.guide,

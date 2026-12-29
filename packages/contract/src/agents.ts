@@ -170,7 +170,7 @@ export const AgentConversation = z.object({
  */
 export const AgentSettings = z.object({
   name: z.string().trim().min(1).max(100),
-  instructions: z.string().trim().min(1).max(12_000),
+  instructions: z.string().trim().max(12_000),
   /** Null: the organisation's default provider and its default model. */
   provider: AssistantProvider.nullable(),
   model: AssistantModelId.nullable(),
@@ -202,6 +202,7 @@ const AgentAccess = z.object({
 
 /** A new agent: its settings, the template it came from and what it may do. */
 export const NewAgent = AgentSettings.extend({
+  instructions: AgentSettings.shape.instructions.default(''),
   provider: AgentSettings.shape.provider.default(null),
   model: AgentSettings.shape.model.default(null),
   portalId: AgentSettings.shape.portalId.default(null),

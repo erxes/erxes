@@ -35,10 +35,17 @@ export const BriefFields = ({
   return (
     <Form.Section
       title={t('brief-title', 'Brief it')}
-      description={t(
-        'brief-text',
-        'Write it the way you would brief a new colleague: what to check, what to do, what to leave to people.',
-      )}
+      description={
+        team
+          ? t(
+              'brief-text-team',
+              'Optional starting guidance. You can also just tell it what to do in chat and it will remember.',
+            )
+          : t(
+              'brief-text',
+              'Write it the way you would brief a new colleague: what to check, what to do, what to leave to people.',
+            )
+      }
       action={face}
     >
       <div className="space-y-1.5">
@@ -56,7 +63,9 @@ export const BriefFields = ({
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor={`${id}-job`}>{t('its-job', 'What it does')}</Label>
+        <Label htmlFor={`${id}-job`}>
+          {team ? t('its-job-optional', 'What it does (optional)') : t('its-job', 'What it does')}
+        </Label>
         <Textarea
           id={`${id}-job`}
           value={draft.instructions}

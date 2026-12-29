@@ -95,10 +95,10 @@ const en = {
     'ready-hint': 'Click to chat or add a routine',
     'open-chat': 'Chat',
     'routine-more': '{{name}} +{{more}}',
-    'add-specialist': 'Add another AI specialist',
-    'add-specialist-hint': 'Daily reporter, Sales assistant, or a custom role',
+    'add-specialist': 'Add an AI employee',
+    'add-specialist-hint': 'Give it a name and role, then tell it what to do in chat',
     'empty-hint':
-      'Hire ready-made specialists in one click — they chat, run on schedule, and ask before guessing.',
+      'Give an AI employee a name and role, then tell it what to do in chat — it will remember.',
   },
 };
 
@@ -188,10 +188,9 @@ const mn: typeof en = {
     'ready-hint': 'Чатлах эсвэл хуваарь нэмэхээр дарна уу',
     'open-chat': 'Чат',
     'routine-more': '{{name}} +{{more}}',
-    'add-specialist': 'Өөр AI мэргэжилтэн нэмэх',
-    'add-specialist-hint': 'Өдрийн тайланч, Борлуулалтын туслах эсвэл шинэ үүрэг',
-    'empty-hint':
-      'Бэлэн мэргэжилтнүүдийг нэг товшилтоор ажилд ав — тэд чаталж, хуваариар ажиллаж, эргэлзвэл асуудаг.',
+    'add-specialist': 'AI ажилтан нэмэх',
+    'add-specialist-hint': 'Нэр, үүрэг өгөөд чатаар юу хийхийг нь хэлээрэй',
+    'empty-hint': 'AI ажилтанд нэр, үүрэг өгөөд чатаар юу хийхийг нь хэлээрэй — тэр санаж авна.',
   },
 };
 

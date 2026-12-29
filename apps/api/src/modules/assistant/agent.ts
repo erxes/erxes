@@ -92,11 +92,16 @@ const OWN_WORKFLOWS =
 const agentInstructions = (
   { name, instructions }: { name: string; instructions: string },
   thread: Thread,
-) =>
-  [
-    `You are ${name}, an agent on the team. Your own instructions:\n\n${instructions}`,
+) => {
+  const brief = instructions.trim();
+
+  return [
+    brief
+      ? `You are ${name}, an agent on the team. Your own instructions:\n\n${brief}`
+      : `You are ${name}, an agent on the team. Teammates will tell you what to do in chat—follow their direction and use remember to save durable instructions, preferences, and responsibilities for next time.`,
     ...(talksWithEmployee(thread) ? [SHARED_CHAT, OWN_WORKFLOWS] : []),
   ].join('\n\n');
+};
 
 /** In a shared chat whose last sender has left, the member who opens it: they may write next. */
 const opener = (thread: Thread) => {
