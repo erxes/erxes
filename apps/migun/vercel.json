@@ -1,0 +1,16 @@
+{
+  "framework": null,
+  "installCommand": "npx --yes corepack@0.34.6 pnpm install --frozen-lockfile --ignore-workspace",
+  "buildCommand": "npx --yes corepack@0.34.6 pnpm build",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    }
+  ]
+}
