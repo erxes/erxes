@@ -4,7 +4,6 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bundle } from '@remotion/bundler';
 import { makeCancelSignal, renderMedia, selectComposition } from '@remotion/renderer';
 import { randomUUID, sha256 } from '~/lib/crypto';
 import { workerGate } from '~/lib/workers';
@@ -28,16 +27,18 @@ const renderGate = workerGate(1, 4);
 let cachedBundle: { hash: string; promise: Promise<string> } | null = null;
 let cachedBrowser: Promise<string | undefined> | null = null;
 
-const resolveStudioDir = () => {
+const prebuiltStudioDir = () => {
+  const built = join(import.meta.dirname, 'video-studio');
+
+  return existsSync(join(built, 'index.html')) ? built : null;
+};
+
+const resolveStudioSourceDir = () => {
   const local = join(import.meta.dirname, 'studio');
 
   if (existsSync(join(local, 'index.ts'))) return local;
 
-  const built = join(import.meta.dirname, 'video-studio');
-
-  if (existsSync(join(built, 'index.ts'))) return built;
-
-  throw new Error('Remotion video studio source files not found');
+  throw new Error('Remotion video studio files not found');
 };
 
 const hashDirectory = async (dir: string) => {
@@ -70,7 +71,11 @@ const browserExecutable = () => {
 };
 
 const ensureStudioBundle = async () => {
-  const studioDir = resolveStudioDir();
+  const prebuilt = prebuiltStudioDir();
+
+  if (prebuilt) return prebuilt;
+
+  const studioDir = resolveStudioSourceDir();
   const hash = await hashDirectory(studioDir);
 
   if (cachedBundle?.hash === hash) return cachedBundle.promise;
@@ -81,6 +86,8 @@ const ensureStudioBundle = async () => {
     if (existsSync(join(outDir, 'index.html'))) return outDir;
 
     log.info({ hash }, 'video: bundling remotion studio');
+
+    const { bundle } = await import('@remotion/bundler');
 
     return bundle({
       entryPoint: join(studioDir, 'index.ts'),

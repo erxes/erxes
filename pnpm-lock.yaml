@@ -202,9 +202,6 @@ importers:
       '@orpc/zod':
         specifier: 1.16.2
         version: 1.16.2(@opentelemetry/api@1.10.0)(@orpc/contract@1.16.2(@opentelemetry/api@1.10.0))(@orpc/server@1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.1))(ws@8.23.1)(zod@4.6.7)
-      '@remotion/bundler':
-        specifier: 4.0.552
-        version: 4.0.552(@module-federation/runtime-tools@2.9.3)(@swc/helpers@0.5.24)(postcss@8.5.34)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@remotion/renderer':
         specifier: 4.0.552
         version: 4.0.552(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -314,6 +311,9 @@ importers:
       '@erxes/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
+      '@remotion/bundler':
+        specifier: 4.0.552
+        version: 4.0.552(@module-federation/runtime-tools@2.9.3)(@swc/helpers@0.5.24)(postcss@8.5.34)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6

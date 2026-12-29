@@ -54,7 +54,6 @@
     "@orpc/otel": "1.16.2",
     "@orpc/server": "1.16.2",
     "@orpc/zod": "1.16.2",
-    "@remotion/bundler": "4.0.552",
     "@remotion/renderer": "4.0.552",
     "@repeaterjs/repeater": "^3.1.0",
     "bcryptjs": "^3.0.3",
@@ -93,6 +92,7 @@
   },
   "devDependencies": {
     "@erxes/plugin-sdk": "workspace:*",
+    "@remotion/bundler": "4.0.552",
     "@types/express": "^5.0.6",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.11.10",

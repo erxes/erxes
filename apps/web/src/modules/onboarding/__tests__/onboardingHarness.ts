@@ -10,6 +10,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
+import { detectedTimeZone } from '~/lib/timeZones';
 import { AssistantHost } from '~/modules/assistant/AssistantHost';
 import {
   assistantActiveTabState,
@@ -196,6 +197,12 @@ const handleFetch = async (request: Request) => {
 
 export const callsTo = (path: string) =>
   state.calls.filter((call) => call.path === `/core/v1${path}`).map((call) => call.body);
+
+export const expectedOnboarded = () => {
+  const timezone = detectedTimeZone();
+
+  return timezone ? { timezone } : undefined;
+};
 
 export const writesTo = (path: string) =>
   state.calls
