@@ -94,7 +94,14 @@ export const UrlField = ({
   );
 };
 
-const useAddFlow = (scope: IntegrationScope, onClose: () => void) => {
+interface AddProps {
+  scope: IntegrationScope;
+  /** The page a sign-in comes back to, when it isn't Connectors. */
+  returnTo?: string;
+  onClose: () => void;
+}
+
+const useAddFlow = ({ scope, returnTo, onClose }: AddProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const { toast } = useToast();
   const [url, setUrl] = useState('');
@@ -105,7 +112,9 @@ const useAddFlow = (scope: IntegrationScope, onClose: () => void) => {
   const found = probe.data?.url === url.trim() ? probe.data : null;
 
   const add = useAddConnector((server) => {
-    if (server.auth === 'oauth') return signIn.mutate({ id: server.id }, { onError: onClose });
+    if (server.auth === 'oauth') {
+      return signIn.mutate({ id: server.id, returnTo }, { onError: onClose });
+    }
 
     toast({ title: t('connected', 'Connected') });
     onClose();
@@ -144,16 +153,11 @@ const useAddFlow = (scope: IntegrationScope, onClose: () => void) => {
   };
 };
 
-export const AddConnectorSheet = ({
-  scope,
-  onClose,
-}: {
-  scope: IntegrationScope;
-  onClose: () => void;
-}) => {
+export const AddConnectorSheet = (props: AddProps) => {
+  const { scope, onClose } = props;
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const ids = { url: useId(), name: useId() };
-  const flow = useAddFlow(scope, onClose);
+  const flow = useAddFlow(props);
   const { url, setUrl, name, setName, auth, setAuth } = flow.fields;
   const { found } = flow;
 

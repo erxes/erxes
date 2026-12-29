@@ -1,19 +1,17 @@
-import { CONNECTORS, expectNoVendor, openAsNewMember } from './appVault';
+import { CONNECTORS, expectNoVendor, INTEGRATIONS, openAsNewMember } from './appVault';
 import { expect, expectAccessible, test } from './fixtures';
 
 test('an admin sees real apps at once and finds any other in the directory', async ({ page }) => {
   await page.goto(CONNECTORS);
 
   const yours = page.getByRole('region', { name: 'Yours' });
-  const shared = page.getByRole('region', { name: 'Organization' });
 
   await Promise.all(
     ['Gmail', 'Google Calendar', 'Slack', 'GitHub'].map((name) =>
       expect(yours.getByRole('button', { name, exact: true })).toBeVisible(),
     ),
   );
-  await expect(shared.getByRole('button', { name: 'Stripe' })).toBeVisible();
-  await expect(shared.getByText('use a company account')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Yours']);
   await expectNoVendor(page);
   await expectAccessible(page);
 
@@ -42,6 +40,64 @@ test('an admin sees real apps at once and finds any other in the directory', asy
 
   await page.keyboard.press('Escape');
   await expect(directory).toBeHidden();
+
+  // What the organization shares is among its integrations.
+  await page.getByRole('link', { name: 'Organization integrations' }).click();
+  await expect(page).toHaveURL(new RegExp(`${INTEGRATIONS}$`));
+  await expect(page.getByRole('region', { name: 'Apps', exact: true })).toBeVisible();
+});
+
+test('an admin finds services and apps at once, and browses every app in place', async ({
+  page,
+}) => {
+  await page.goto(INTEGRATIONS);
+
+  const views = page.getByRole('navigation', { name: 'Integration lists' });
+  const search = page.getByRole('searchbox', { name: 'Search integrations…' });
+  const apps = page.getByRole('region', { name: 'Apps', exact: true });
+  const gateways = page.getByRole('region', { name: 'Payment gateways' });
+
+  await expect(apps.getByRole('button', { name: 'Slack', exact: true })).toBeVisible();
+  await expect(apps.getByText('Use a company account.')).toBeVisible();
+  await expect(gateways).toBeVisible();
+  await expectAccessible(page);
+
+  await search.fill('stripe');
+  await expect(apps.getByRole('button', { name: /^Stripe/ })).toBeVisible();
+  await expect(gateways.getByRole('link', { name: /Stripe/ })).toBeVisible();
+  await expect(apps.getByRole('button', { name: 'Slack', exact: true })).toHaveCount(0);
+  await search.fill('no such app');
+  await expect(page.getByText('No integrations match')).toBeVisible();
+  await expectAccessible(page);
+  await search.fill('');
+
+  await apps.getByRole('button', { name: 'Browse all apps' }).click();
+  await expect(page).toHaveURL(/\?view=apps$/);
+  await expect(views.getByRole('button', { name: /^Apps/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(gateways).toHaveCount(0);
+  await expect(apps.getByRole('button', { name: 'Gmail', exact: true })).toBeVisible();
+  await expectNoVendor(page);
+  await expectAccessible(page);
+
+  await apps.getByRole('combobox', { name: 'Categories' }).click();
+  await page.getByRole('option', { name: 'Developer Tools' }).click();
+  await expect(apps.getByRole('button', { name: 'GitHub', exact: true })).toBeVisible();
+  await expect(apps.getByRole('button', { name: 'Gmail', exact: true })).toHaveCount(0);
+
+  // On a phone the views are one list.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(views).toBeHidden();
+  await expectAccessible(page);
+  await page.getByRole('combobox', { name: 'Integration lists' }).click();
+  await page.getByRole('option', { name: /^Banks/ }).click();
+  await expect(page.getByRole('region', { name: 'Banks' })).toBeVisible();
+  await expect(apps).toHaveCount(0);
+  await page.goBack();
+  await expect(apps).toBeVisible();
 });
 
 test('a server that connects no apps offers only custom MCP servers', async ({ page, api }) => {
@@ -50,11 +106,20 @@ test('a server that connects no apps offers only custom MCP servers', async ({ p
   await page.route('**/core/v1/mcp-servers', (route) =>
     route.fulfill({ json: { ...listed, data: [], appsEnabled: false, popularApps: [] } }),
   );
-  await page.goto(CONNECTORS);
 
-  await expect(page.getByRole('button', { name: 'Custom MCP' })).toHaveCount(2);
-  await expect(page.getByRole('button', { name: 'Browse all apps' })).toHaveCount(0);
+  const browse = page.getByRole('button', { name: 'Browse all apps' });
+
+  await page.goto(CONNECTORS);
+  await expect(page.getByRole('button', { name: 'Custom MCP' })).toBeVisible();
+  await expect(browse).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Gmail', exact: true })).toHaveCount(0);
+
+  // No apps to view, so an old link to them opens everything.
+  await page.goto(`${INTEGRATIONS}?view=apps`);
+  await expect(page.getByRole('button', { name: 'Custom MCP' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Payment gateways' })).toBeVisible();
+  await expect(browse).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Apps', exact: true })).toHaveCount(0);
 });
 
 test('on a phone the directory switches between its lists', async ({ page }) => {
@@ -87,12 +152,8 @@ test('on a phone the directory switches between its lists', async ({ page }) => 
 });
 
 test('an admin adds a custom MCP server for themselves or the organization', async ({ page }) => {
-  await page.goto(CONNECTORS);
-
-  await page
-    .getByRole('region', { name: 'Organization' })
-    .getByRole('button', { name: 'Custom MCP' })
-    .click();
+  await page.goto(INTEGRATIONS);
+  await page.getByRole('button', { name: 'Custom MCP' }).click();
 
   const sheet = page.getByRole('dialog', { name: 'Share a custom MCP' });
 
@@ -102,13 +163,25 @@ test('an admin adds a custom MCP server for themselves or the organization', asy
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
 
-  await page
-    .getByRole('region', { name: 'Yours' })
-    .getByRole('button', { name: 'Custom MCP' })
-    .click();
+  await page.goto(CONNECTORS);
+  await page.getByRole('button', { name: 'Custom MCP' }).click();
   await expect(page.getByRole('dialog', { name: 'Add a custom MCP' })).toContainText(
     'Only your assistant can use it.',
   );
+});
+
+test('a sign-in that did not finish says so on Integrations until it is dismissed', async ({
+  page,
+}) => {
+  await page.goto(`${INTEGRATIONS}?error=access_denied`);
+
+  const failed = page.getByText('Sign-in did not finish. Try again.');
+
+  await expect(failed).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(failed).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${INTEGRATIONS}$`));
 });
 
 test('a member connects apps for themselves and is refused for the organization', async ({
@@ -119,10 +192,14 @@ test('a member connects apps for themselves and is refused for the organization'
   const { page, member, yours } = await openAsNewMember(browser, api, baseURL);
 
   await expect(yours.getByRole('button', { name: 'Gmail', exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Organization' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Organization integrations' })).toHaveCount(0);
   await expectAccessible(page);
 
   await expect(
     member.assistant.startAppConnect({ slug: 'gmail', scope: 'org' }),
   ).rejects.toMatchObject({ status: 403 });
+
+  await page.goto(INTEGRATIONS);
+  await expect(page).not.toHaveURL(new RegExp(INTEGRATIONS));
+  await expect(page.getByRole('link', { name: 'Integrations' })).toHaveCount(0);
 });
