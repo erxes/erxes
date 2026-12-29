@@ -202,6 +202,7 @@ const Env = z
     MASS_DELETE_LIMIT: positive(500),
 
     COMPUTE_URL: overrideUrl,
+    SEARXNG_URL: overrideUrl,
     TAVILY_API_KEY: text,
     BRAVE_SEARCH_API_KEY: text,
 
