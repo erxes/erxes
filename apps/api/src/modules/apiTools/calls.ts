@@ -20,6 +20,7 @@ import { type PluginProcedure, pluginProcedures } from './pluginDocument';
 import { callPluginProcedure, callPluginRoute } from './pluginOperations';
 import type { InstalledPlugin } from './plugins';
 import { answered, Denial, describeError, type IssuedReference, refusal } from './results';
+import { rankProcedures } from './search';
 
 export type { Denial } from './results';
 
@@ -85,40 +86,6 @@ export const CallApiInput = z.object({
 
 export type CallApiInput = z.infer<typeof CallApiInput>;
 
-const tokensOf = (text: string) =>
-  text
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length > 1)
-    .map((token) => token.replace(/(ies|s)$/, (end) => (end === 'ies' ? 'y' : '')));
-
-const stemmed = (text: string) => tokensOf(text).join(' ');
-
-const scoreOf = (procedure: ApiProcedure, tokens: string[]) => {
-  const name = stemmed(procedure.name);
-  const path = stemmed(procedure.path);
-  const summary = stemmed(`${procedure.summary} ${procedure.description}`);
-
-  return tokens.reduce((score, token) => {
-    const inName = name.includes(token) ? 3 : 0;
-    const inPath = path.includes(token) ? 2 : 0;
-    const inSummary = summary.includes(token) ? 1 : 0;
-
-    return score + inName + inPath + inSummary;
-  }, 0);
-};
-
-/**
- * Does the query name every word of the route's own name, without its plugin
- * (`catalog.read` of `ecommerce:catalog.read`)? Such a route ranks above routes that share
- * more words but add their own, like `catalog.products.available`.
- */
-const coversName = ({ name }: ApiProcedure, tokens: string[]) => {
-  const words = tokensOf(name.slice(name.lastIndexOf(':') + 1));
-
-  return words.length > 0 && words.every((word) => tokens.includes(word));
-};
-
 type Entry = ApiProcedure | PluginProcedure | IntegrationProcedure | McpProcedure;
 
 const isPluginEntry = (entry: Entry): entry is PluginProcedure => 'plugin' in entry;
@@ -128,19 +95,15 @@ const isAppEntry = (entry: Entry): entry is IntegrationProcedure => 'integration
 const isMcpEntry = (entry: Entry): entry is McpProcedure => 'serverId' in entry;
 
 /** The actions of the apps the member has a connection to, read as them. */
-const appProcedures = async (scope: ToolScope) => {
-  const member = scope.apps ? await scope.caller() : null;
-
-  return member
+const appProcedures = (scope: ToolScope, member: Member | null) =>
+  scope.apps && member
     ? enterScope(member, scope.orgId, () => withOrg(scope.orgId, integrationProcedures))
-    : [];
-};
+    : Promise.resolve([]);
 
-const remoteProcedures = async (scope: ToolScope) => {
-  const member = scope.apps ? await scope.caller() : null;
-
-  return member ? enterScope(member, scope.orgId, () => withOrg(scope.orgId, mcpProcedures)) : [];
-};
+const remoteProcedures = (scope: ToolScope, member: Member | null) =>
+  scope.apps && member
+    ? enterScope(member, scope.orgId, () => withOrg(scope.orgId, mcpProcedures))
+    : Promise.resolve([]);
 
 /** The routes of the plugins on the scope's portal: guests', and a signed-in customer's own. */
 const portalProcedures = async ({ portal, plugins }: ToolScope) => {
@@ -157,16 +120,19 @@ const portalProcedures = async ({ portal, plugins }: ToolScope) => {
 };
 
 /** Every route the scope reaches: core's, plugins' member routes, its portal's and its apps'. */
-const entriesOf = async (scope: ToolScope): Promise<Entry[]> => [
-  ...apiCatalog().values(),
-  ...(await pluginProcedures(scope.plugins)),
-  ...(await portalProcedures(scope)),
-  ...(await appProcedures(scope)),
-  ...(await remoteProcedures(scope)),
-];
+const entriesOf = async (scope: ToolScope, member: Member | null): Promise<Entry[]> =>
+  member
+    ? [
+        ...apiCatalog().values(),
+        ...(await pluginProcedures(scope.plugins)),
+        ...(await portalProcedures(scope)),
+        ...(await appProcedures(scope, member)),
+        ...(await remoteProcedures(scope, member)),
+      ]
+    : portalProcedures(scope);
 
-const findEntry = async (scope: ToolScope, name: string) =>
-  apiCatalog().get(name) ?? (await entriesOf(scope)).find((entry) => entry.name === name);
+const findEntry = async (scope: ToolScope, name: string, member: Member | null) =>
+  apiCatalog().get(name) ?? (await entriesOf(scope, member)).find((entry) => entry.name === name);
 
 /** Kept from every caller (credentials), or from one nobody watches (what people do themselves). */
 const withheld = (scope: ToolScope, entry: Entry) =>
@@ -179,7 +145,11 @@ const withheld = (scope: ToolScope, entry: Entry) =>
  * portal's route that changes nothing needs nothing from the key: it runs with the portal's
  * token, as the website's visitor calls it, never as the key's member.
  */
-const mayCall = (member: Member, entry: Entry) => {
+const mayCall = (member: Member | null, entry: Entry) => {
+  if (isPluginEntry(entry) && entry.audience !== 'member' && !entry.changes) return true;
+
+  if (!member) return false;
+
   if (isAppEntry(entry)) return !member.key || member.key.integrations.includes(entry.integration);
 
   if (isMcpEntry(entry)) return !member.key || member.key.mcpServers.includes(entry.serverId);
@@ -189,8 +159,6 @@ const mayCall = (member: Member, entry: Entry) => {
       ? decideKeyCall({ ...member, key: member.key }, entry.name).allowed
       : memberMayCall(entry.name, member);
   }
-
-  if (entry.audience !== 'member' && !entry.changes) return true;
 
   const permitted =
     entry.permissions.length === 0 || entry.permissions.some((action) => can(member, action));
@@ -248,38 +216,24 @@ const appForbidden = (member: Member, name: string) => {
 };
 
 export const searchApi = async (scope: ToolScope, query: string, limit = SEARCH_LIMIT) => {
-  const tokens = tokensOf(query);
   const member = await scope.caller();
 
-  if (!member) return { procedures: [] };
+  if (!member && !scope.portal) return { procedures: [] };
 
-  const found = (await entriesOf(scope))
+  const visible = (await entriesOf(scope, member))
     .filter((entry) => !withheld(scope, entry))
-    .map((procedure) => ({
-      procedure,
-      allowed: mayCall(member, procedure),
-      score: scoreOf(procedure, tokens),
-      named: coversName(procedure, tokens),
-    }))
-    .filter(({ score }) => score > 0)
-    .toSorted(
-      (a, b) =>
-        Number(b.named) - Number(a.named) ||
-        b.score - a.score ||
-        Number(b.allowed) - Number(a.allowed) ||
-        a.procedure.name.localeCompare(b.procedure.name),
-    )
-    .slice(0, limit)
-    .map(({ procedure, allowed }) => ({
-      procedure: procedure.name,
-      ...(!allowed && { allowed: false }),
-      method: procedure.method,
-      path: procedure.path,
-      summary: procedure.summary,
-      description: procedure.description,
-      changes: procedure.changes,
-      input: procedure.input,
-    }));
+    .map((procedure) => ({ procedure, allowed: mayCall(member, procedure) }));
+
+  const found = rankProcedures(visible, query, limit).map(({ procedure, allowed }) => ({
+    procedure: procedure.name,
+    ...(!allowed && { allowed: false }),
+    method: procedure.method,
+    path: procedure.path,
+    summary: procedure.summary,
+    description: procedure.description,
+    changes: procedure.changes,
+    input: procedure.input,
+  }));
 
   return { procedures: found };
 };
@@ -316,11 +270,10 @@ export const callProcedure = async (
   input: Record<string, unknown> = {},
   kind: CallKind = 'any',
 ) => {
-  const entry = await findEntry(scope, name);
+  const member = await scope.caller();
+  const entry = await findEntry(scope, name, member);
 
   if (!entry) {
-    const member = await scope.caller();
-
     return (
       (member && appForbidden(member, name)) ??
       refusal('UNKNOWN_PROCEDURE', `No procedure is named ${name}; use searchApi`)
@@ -340,9 +293,19 @@ export const callProcedure = async (
     return refusal('CHANGES_DATA', `${name} changes data; call it as a write`);
   }
 
-  const member = await scope.caller();
+  const { portal } = scope;
 
-  if (!member) return refusal('UNAUTHORIZED', 'The member or key this acts as is no longer active');
+  if (!member) {
+    if (portal && isPluginEntry(entry) && entry.audience !== 'member' && !entry.changes) {
+      const result = await callPluginRoute(entry, input, portal.credentials);
+
+      if (!result.ok) return heard(scope, result);
+
+      return { ...result, changed: false };
+    }
+
+    return refusal('UNAUTHORIZED', 'The member or key this acts as is no longer active');
+  }
 
   // Core checks its own procedures when they run; a plugin's routes are checked here.
   if (isPluginEntry(entry) && !mayCall(member, entry))
@@ -351,8 +314,6 @@ export const callProcedure = async (
   if (isMcpEntry(entry) && !mayCall(member, entry)) {
     return refusal('FORBIDDEN', `The agent's access doesn't open ${entry.serverName}`);
   }
-
-  const { portal } = scope;
 
   const run = () => {
     if (isAppEntry(entry)) return runIntegrationAction(scope.orgId, name, input);

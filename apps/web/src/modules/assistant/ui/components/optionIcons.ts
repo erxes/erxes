@@ -35,7 +35,7 @@ import {
   IconWorld,
 } from '@tabler/icons-react';
 
-export const OPTION_ICON: Record<(typeof OPTION_ICONS)[number], Icon> = {
+const OPTION_ICON: Record<(typeof OPTION_ICONS)[number], Icon> = {
   users: IconUsers,
   'user-plus': IconUserPlus,
   building: IconBuilding,
@@ -69,3 +69,7 @@ export const OPTION_ICON: Record<(typeof OPTION_ICONS)[number], Icon> = {
   settings: IconSettings,
   school: IconSchool,
 };
+
+const OPTION_ICON_MAP = new Map<string, Icon>(Object.entries(OPTION_ICON));
+
+export const optionIcon = (name?: string) => (name ? OPTION_ICON_MAP.get(name) : undefined);

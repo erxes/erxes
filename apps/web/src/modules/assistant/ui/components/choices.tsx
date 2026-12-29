@@ -8,7 +8,7 @@ import { useUiHost } from '../host';
 import { useAskInput } from './ask';
 import { numbered } from './children';
 import { Field, Problems } from './field';
-import { OPTION_ICON } from './optionIcons';
+import { optionIcon } from './optionIcons';
 import { useOther } from './other';
 import { listOf, optionalText, textOf } from './values';
 
@@ -144,7 +144,7 @@ export const ChoicePicker = createComponentImplementation(ChoicePickerApi, ({ pr
     label: textOf(option.label),
     value: option.value,
     hint: option.hint,
-    icon: option.icon && OPTION_ICON[option.icon],
+    icon: optionIcon(option.icon),
   }));
 
   const other = useOther({

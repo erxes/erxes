@@ -18,7 +18,11 @@ export const automationQuery = (id: string) =>
     ...liveOptions([`automations.runs:${id}`], false),
   });
 
-export const automationsQuery = () => orpc.automations.list.queryOptions({ input: {} });
+export const automationsQuery = () =>
+  orpc.automations.list.queryOptions({
+    input: {},
+    ...liveOptions(['automations.runs:']),
+  });
 
 /** The newest runs and how many there are: the Runs tab counts what its list shows. */
 export const runsQuery = (id: string) =>

@@ -147,20 +147,34 @@ describe('a server locked to one model', { timeout: 120_000 }, () => {
     }
   });
 
-  it('answers on the server model at the picked effort, and the watch names no model or vendor', async () => {
-    pool.script(() => ({ text: 'Hello from Erxes', thinking: 'Weighing it up' }));
+  it('ignores member thinkingLevel, lets the agent adjust effort itself, and leaks no model or vendor', async () => {
+    let calls = 0;
+
+    pool.script(() => {
+      calls += 1;
+
+      if (calls === 1) {
+        return { tool: 'setThinking', input: { level: 'high', reason: 'Careful check' } };
+      }
+
+      return { text: 'Hello from Erxes', thinking: 'Weighing it up' };
+    });
 
     const { threadId } = await t.member().assistant.send({
       message: userMessage('Who are you?'),
-      thinkingLevel: 'medium',
+      thinkingLevel: 'xhigh',
     });
 
     const { events, view } = await watched(t.member(), threadId);
 
     expect(textOf(view)).toBe('Hello from Erxes');
+    expect(pool.requests.at(-2)).toMatchObject({
+      model: 'gpt-6-luna',
+      reasoning: { effort: 'low' },
+    });
     expect(pool.requests.at(-1)).toMatchObject({
       model: 'gpt-6-luna',
-      reasoning: { effort: 'medium' },
+      reasoning: { effort: 'high' },
     });
     const sent = JSON.stringify(pool.requests.at(-1));
 

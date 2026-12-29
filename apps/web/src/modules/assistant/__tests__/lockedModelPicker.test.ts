@@ -67,7 +67,7 @@ afterEach(() => {
 });
 
 describe('the model picker on a server locked to one model', () => {
-  it('shows Erxes AI without an off thinking level and opens on the thinking slider alone', async () => {
+  it('shows Erxes AI disabled with no thinking slider or model popover', async () => {
     const container = document.createElement('div');
 
     document.body.append(container);
@@ -91,7 +91,7 @@ describe('the model picker on a server locked to one model', () => {
 
     await vi.waitFor(() => {
       expect(trigger()?.textContent).toBe('Erxes AI');
-      expect(trigger()?.disabled).toBe(false);
+      expect(trigger()?.disabled).toBe(true);
     });
     expect(trigger()?.getAttribute('aria-label')).toBe('Model: Erxes AI');
 
@@ -99,10 +99,8 @@ describe('the model picker on a server locked to one model', () => {
       trigger()?.click();
     });
 
-    await vi.waitFor(() =>
-      expect(document.querySelector('[aria-label="Thinking: Off"]')).not.toBeNull(),
-    );
-    expect(document.body.textContent).toContain('Thinking');
+    expect(document.querySelector('[role="slider"]')).toBeNull();
+    expect(document.body.textContent).not.toContain('Thinking');
     expect(document.body.textContent).not.toContain('Find a model');
     expect(document.body.textContent).not.toContain('Manage AI providers');
     expect(document.querySelector('[cmdk-input], [role="combobox"]')).toBeNull();

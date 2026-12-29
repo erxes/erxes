@@ -64,12 +64,15 @@ const ChoicePickerApi = {
               ),
               value: z.string().describe('The stable value associated with this option.'),
               icon: z
-                .enum(OPTION_ICONS)
-                .optional()
-                .describe('For displayStyle "cards": the icon that fits the option.'),
-              hint: z
                 .string()
                 .max(40)
+                .optional()
+                .describe(
+                  `For displayStyle "cards": the icon that fits the option (prefer: ${OPTION_ICONS.join(', ')}).`,
+                ),
+              hint: z
+                .string()
+                .max(80)
                 .optional()
                 .describe(
                   'For displayStyle "cards": what the option covers, in two to five words.',

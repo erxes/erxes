@@ -1,27 +1,7 @@
 import type { Page } from '@playwright/test';
-import { expectNoVendor, openAsNewMember, signOutApp } from './appVault';
+import { allow, expectNoVendor, openAsNewMember, signIn, signOutApp } from './appVault';
 import { ask, connectFakeModel, openAssistant } from './assistantPanel';
 import { expect, expectAccessible, test } from './fixtures';
-
-/** Does what opens an app's sign-in, answers it, and waits for its window to be gone. */
-const allow = async (page: Page, app: string, opens: () => Promise<void>) => {
-  const [popup] = await Promise.all([page.waitForEvent('popup'), opens()]);
-
-  await expect(popup.getByRole('heading', { name: `Sign in to ${app}` })).toBeVisible();
-  await expectNoVendor(page);
-  await expectAccessible(page);
-
-  const closed = popup.waitForEvent('close');
-
-  await popup.getByRole('link', { name: 'Allow' }).click();
-  await closed;
-  await expect(page.getByRole('dialog', { name: `Connecting ${app}…` })).toHaveCount(0);
-};
-
-const signIn = async (page: Page, app: string, opens: () => Promise<void>) => {
-  await allow(page, app, opens);
-  await expect(page.getByText(`${app} is connected`)).toBeVisible();
-};
 
 /** Finds an app in the directory and picks it, and gives the form it asks for. */
 const pick = async (page: Page, app: string) => {
@@ -193,9 +173,12 @@ test('the assistant connects an app from its answer', async ({ browser, api, bas
   await expectNoVendor(page);
   await expectAccessible(page);
 
-  const { data } = await member.assistant.mcpServers({});
+  // The organization's come too, and another test may be sharing one now.
+  const own = (await member.assistant.mcpServers({})).data.filter(
+    ({ scope }) => scope === 'personal',
+  );
 
-  expect(data.map(({ name, status }) => ({ name, status }))).toEqual([
+  expect(own.map(({ name, status }) => ({ name, status }))).toEqual([
     { name: 'Gmail', status: 'active' },
   ]);
 });

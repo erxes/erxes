@@ -4,12 +4,12 @@ import { modelToRun, sendRequest } from '../modelChoice';
 import { transcriptOf } from '../transcriptRows';
 
 describe('sendRequest', () => {
-  it('sends the message with the thread and the model that will run', () => {
+  it('sends the message with the thread and the model that will run, without thinkingLevel', () => {
     const body = sendRequest({
       threadId: 'thread-1',
       agent: null,
       parts: [{ type: 'text', text: 'Second' }],
-      run: { provider: 'kimi', model: 'kimi-k3', thinkingLevel: 'low' },
+      run: { provider: 'kimi', model: 'kimi-k3' },
     });
 
     expect(body).toEqual({
@@ -17,23 +17,21 @@ describe('sendRequest', () => {
       message: { parts: [{ type: 'text', text: 'Second' }] },
       provider: 'kimi',
       model: 'kimi-k3',
-      thinkingLevel: 'low',
     });
   });
 
-  it('sends only the thinking level when the server runs one model', () => {
+  it('omits provider, model, and thinkingLevel when the server runs one locked model', () => {
     const body = sendRequest({
       threadId: 'thread-1',
       agent: null,
       parts: [{ type: 'text', text: 'Hi' }],
-      run: { provider: 'erxes-ai', model: 'erxes-ai', thinkingLevel: 'medium' },
+      run: { provider: 'erxes-ai', model: 'erxes-ai' },
       locked: true,
     });
 
     expect(body).toEqual({
       threadId: 'thread-1',
       message: { parts: [{ type: 'text', text: 'Hi' }] },
-      thinkingLevel: 'medium',
     });
   });
 
@@ -65,7 +63,7 @@ describe('sendRequest', () => {
 
   it('starts a chat with an AI employee by its member id, and never picks its model', () => {
     const parts = [{ type: 'text', text: 'Hi' }];
-    const run = { provider: 'kimi' as const, model: 'kimi-k3', thinkingLevel: 'low' as const };
+    const run = { provider: 'kimi' as const, model: 'kimi-k3' };
     const request = { agent: null, actsAs: 'user-9', parts, run };
 
     expect(sendRequest({ ...request, threadId: null })).toEqual({
@@ -119,56 +117,26 @@ describe('modelToRun', () => {
     });
   });
 
-  it('runs the picked model, and thinking only where the model supports it', () => {
+  it('runs the picked model cleanly without exposing a thinking level', () => {
     expect(
       modelToRun({
         ...connections,
         catalog,
-        picked: { provider: 'openai', model: 'gpt-b', thinkingLevel: 'low' },
+        picked: { provider: 'openai', model: 'gpt-b' },
       }),
-    ).toMatchObject({
+    ).toEqual({
       provider: 'openai',
       model: 'gpt-b',
       label: 'gpt-b',
-      thinkingLevel: undefined,
+      source: 'OpenAI',
     });
 
-    expect(
-      modelToRun({ ...connections, catalog, picked: { provider: 'kimi', thinkingLevel: 'low' } }),
-    ).toMatchObject({ model: 'kimi-k3', thinkingLevel: 'low' });
-  });
-
-  it('names the thinking level that will run when none is picked or the pick is not offered', () => {
-    const effortOnly = [
-      {
-        provider: 'kimi' as const,
-        label: 'Kimi',
-        error: null,
-        models: [
-          {
-            id: 'kimi-k3',
-            name: 'Kimi K3',
-            recommended: true,
-            thinking: {
-              kind: 'effort' as const,
-              levels: ['low' as const, 'high' as const, 'max' as const],
-            },
-          },
-        ],
-      },
-    ];
-
-    expect(modelToRun({ ...connections, catalog, picked: {} })).toMatchObject({
-      thinkingLevel: 'off',
+    expect(modelToRun({ ...connections, catalog, picked: { provider: 'kimi' } })).toEqual({
+      provider: 'kimi',
+      model: 'kimi-k3',
+      label: 'Kimi K3',
+      source: 'Kimi',
     });
-
-    expect(modelToRun({ ...connections, catalog: effortOnly, picked: {} })).toMatchObject({
-      thinkingLevel: 'low',
-    });
-
-    expect(
-      modelToRun({ ...connections, catalog: effortOnly, picked: { thinkingLevel: 'medium' } }),
-    ).toMatchObject({ thinkingLevel: 'high' });
   });
 
   it('starts on the default model the settings name, while its provider is connected', () => {

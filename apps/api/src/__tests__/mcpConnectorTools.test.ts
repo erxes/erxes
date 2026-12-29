@@ -211,4 +211,25 @@ describe('The assistant calls connected MCP servers’ tools', { timeout: 300_00
     expect(JSON.stringify(found)).toContain('procedures');
     expect(JSON.stringify(found)).not.toContain('mcp:');
   });
+
+  it('queues burst concurrent MCP calls for one org instead of failing immediately', async () => {
+    const code = `
+      const cities = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+      const results = await Promise.all(
+        cities.map((city) => callApi('mcp:shared:get_weather', { city })),
+      );
+      return { ok: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok) };
+    `;
+
+    const { view } = await ask(t.owner(), (request) =>
+      lastToolResult(request) === null
+        ? { tool: 'runCode', input: { code } }
+        : { text: 'All queued.' },
+    );
+
+    expect(resultsOf(view, 'runCode')[0]).toMatchObject({
+      ok: true,
+      result: { ok: 8, failed: [] },
+    });
+  });
 });

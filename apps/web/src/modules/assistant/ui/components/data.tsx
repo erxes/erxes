@@ -17,7 +17,9 @@ const BADGE_VARIANTS = {
 
 const CHANGE_TONES = {
   neutral: 'bg-muted text-muted-foreground',
+  info: 'bg-(--info)/12 text-(--info-text)',
   good: 'bg-(--success)/12 text-(--success-text)',
+  warning: 'bg-(--warning)/15 text-warning',
   bad: 'bg-(--destructive)/12 text-destructive-text',
 } as const;
 

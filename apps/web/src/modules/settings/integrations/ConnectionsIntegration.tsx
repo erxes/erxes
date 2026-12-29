@@ -74,9 +74,7 @@ const Overview = ({ integration }: { integration: Integration }) => {
             <p className="rounded-lg border p-4 text-sm">{t('none', 'Nothing connected yet.')}</p>
           }
         >
-          {({ data }) => (
-            <ConnectionList rows={connectionsOf(data, [integration])} showService={false} />
-          )}
+          {({ data }) => <ConnectionList rows={connectionsOf(data, [integration])} />}
         </QueryState>
       </OverviewSection>
       <JoinedUses integration={integration} />

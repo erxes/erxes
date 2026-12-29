@@ -35,6 +35,59 @@ export type HostAnswer = z.infer<typeof HostAnswer>;
 const PRELUDE = `
 const __logs = [];
 globalThis.console = { log: (...items) => { if (__logs.length < 20) __logs.push(items.map((item) => typeof item === 'string' ? item : JSON.stringify(item)).join(' ').slice(0, 500)); } };
+const __B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+globalThis.btoa = (input) => {
+  const s = String(input);
+  let out = '';
+  for (let i = 0; i < s.length; i += 3) {
+    const a = s.charCodeAt(i);
+    const b = i + 1 < s.length ? s.charCodeAt(i + 1) : 0;
+    const c = i + 2 < s.length ? s.charCodeAt(i + 2) : 0;
+    if (a > 255 || b > 255 || c > 255) throw new Error('btoa: non-Latin1 character');
+    const n = (a << 16) | (b << 8) | c;
+    out += __B64[(n >> 18) & 63] + __B64[(n >> 12) & 63] + (i + 1 < s.length ? __B64[(n >> 6) & 63] : '=') + (i + 2 < s.length ? __B64[n & 63] : '=');
+  }
+  return out;
+};
+globalThis.atob = (input) => {
+  const s = String(input).replace(/[\\t\\n\\f\\r ]+/g, '').replace(/=+$/, '');
+  if (s.length % 4 === 1) throw new Error('atob: invalid base64');
+  let out = '';
+  for (let i = 0; i < s.length; i += 4) {
+    const a = __B64.indexOf(s[i]);
+    const b = __B64.indexOf(s[i + 1]);
+    const c = i + 2 < s.length ? __B64.indexOf(s[i + 2]) : 0;
+    const d = i + 3 < s.length ? __B64.indexOf(s[i + 3]) : 0;
+    if (a < 0 || b < 0 || c < 0 || d < 0) throw new Error('atob: invalid base64');
+    const n = (a << 18) | (b << 12) | (c << 6) | d;
+    out += String.fromCharCode((n >> 16) & 255);
+    if (i + 2 < s.length) out += String.fromCharCode((n >> 8) & 255);
+    if (i + 3 < s.length) out += String.fromCharCode(n & 255);
+  }
+  return out;
+};
+globalThis.TextEncoder = class TextEncoder {
+  encoding = 'utf-8';
+  encode(input = '') {
+    const encoded = encodeURIComponent(String(input));
+    const bytes = [];
+    for (let i = 0; i < encoded.length; i += 1) {
+      if (encoded[i] === '%') { bytes.push(parseInt(encoded.slice(i + 1, i + 3), 16)); i += 2; }
+      else bytes.push(encoded.charCodeAt(i));
+    }
+    return new Uint8Array(bytes);
+  }
+};
+globalThis.TextDecoder = class TextDecoder {
+  encoding = 'utf-8';
+  decode(input) {
+    if (!input) return '';
+    const bytes = input instanceof Uint8Array ? input : ArrayBuffer.isView(input) ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength) : new Uint8Array(input);
+    let pct = '';
+    for (let i = 0; i < bytes.length; i += 1) pct += '%' + bytes[i].toString(16).padStart(2, '0');
+    return decodeURIComponent(pct);
+  }
+};
 `;
 
 const wrap = (code: string) =>

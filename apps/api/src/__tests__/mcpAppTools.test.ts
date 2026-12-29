@@ -190,6 +190,22 @@ describe('the assistant uses a connected app', { timeout: 180_000 }, () => {
     expect(await run({})).toContain('UNKNOWN_PROCEDURE');
   });
 
+  it('names the page that signs an app in again: a member’s own or the organisation’s', async () => {
+    await connect(t.member(), 'gmail');
+    await connect(t.owner(), 'gmail', { scope: 'org', name: 'Shared mail' });
+
+    for (const { id } of vault().connections()) vault().drop(id);
+
+    expect(await run({})).toContain('reconnect it in Settings › Assistant › Connectors');
+    expect(
+      await call(t.member(), 'shared_mail:execute_action', {
+        actionId: 'conn_mod_def::gmail::1',
+        method: 'GET',
+        path: '/users/me/messages',
+      }),
+    ).toContain('reconnect it in Settings › Integrations');
+  });
+
   it('keeps an app reconnected while a call fails on its old sign-in', async () => {
     const { id } = await connect(t.member(), 'gmail');
 
