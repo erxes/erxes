@@ -56,24 +56,25 @@ const byOwner = (
   models: Shown[],
   entries: readonly ProviderModelEntry[],
 ) => {
-  const groups = new Map<string, Shown[]>();
+  const groups = new Map<string, { label: string; models: Shown[] }>();
 
   for (const model of models) {
     const entry = entries.find(({ id }) => id === model.id);
-    const owner = entry?.ownedBy ?? label;
 
-    groups.set(owner, [
-      ...(groups.get(owner) ?? []),
-      { ...model, name: entry?.name ?? model.name },
-    ]);
+    const owner =
+      !entry?.ownedBy || entry.ownedBy.toLowerCase() === label.toLowerCase()
+        ? label
+        : entry.ownedBy;
+
+    const key = owner.toLowerCase();
+    const item = { ...model, name: entry?.name ?? model.name };
+    const existing = groups.get(key);
+
+    if (existing) existing.models.push(item);
+    else groups.set(key, { label: owner, models: [item] });
   }
 
-  return [...groups].map(([owner, owned]) => ({
-    provider,
-    label: owner,
-    error: null,
-    models: owned,
-  }));
+  return [...groups.values()].map((group) => ({ provider, ...group, error: null }));
 };
 
 const providerModels = async ({ provider, key }: ConnectedProvider) => {
