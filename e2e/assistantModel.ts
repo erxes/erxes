@@ -258,6 +258,11 @@ export const script = (request: ChatRequest): Reply => {
       text: 'Orders so far.\n\n<a2ui>\nsurface("gauge")\nroot = Gauge("Orders", 312)\n</a2ui>',
     };
 
+  if (turn.asked.startsWith('Connect my Gmail'))
+    return {
+      text: 'Connect it here.\n\n<a2ui>\nsurface("gmail")\nroot = Connect("app", "gmail")\n</a2ui>',
+    };
+
   if (turn.asked.startsWith('Show me around contacts')) return showContacts(turn);
 
   if (turn.asked.startsWith('Set up an automation')) return automationPlan(turn);

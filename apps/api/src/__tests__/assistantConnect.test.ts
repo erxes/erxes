@@ -7,6 +7,7 @@ import { adminDb, useTestDatabase } from './db';
 import { BEARER, type FakeMcp, fakeMcp } from './fakeMcp';
 import { connectProvider, fakeModel, lastToolResult, type Script } from './fakeModel';
 import { useTwoOrgs } from './support';
+import { useVault } from './vaultFixture';
 
 const KEY = 'fake-kimi-key-for-connect-0004';
 
@@ -48,6 +49,7 @@ describe('assistant: what the member can connect', { timeout: 120_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
+  const { connect } = useVault(t);
   let model: Awaited<ReturnType<typeof fakeModel>>;
   let mcp: FakeMcp;
 
@@ -113,6 +115,20 @@ describe('assistant: what the member can connect', { timeout: 120_000 }, () => {
       ]),
     );
     expect(sent).not.toMatch(/callbackUrl|clientId|clientSecret|secretId|oauthMeta|connectKey/);
+  });
+
+  it('finds any app by name, says where it is connected, and lists it with no address', async () => {
+    await connect(t.owner(), 'trello');
+
+    model.script(callThen('listConnectable', { app: 'trello' }));
+    await ask('Can you use Trello?');
+
+    const sent = model.lastToolResult() ?? '';
+    const listed = Connectable.parse(JSON.parse(sent));
+
+    expect(listed.apps).toEqual([{ key: 'trello', name: 'Trello', connected: ['personal'] }]);
+    expect(listed.mcpServers.map(({ name }) => name)).not.toContain('Trello');
+    expect(sent).not.toMatch(/withone|passthrough|live::/i);
   });
 
   it('tests an MCP server for the agent: the ways that work, and why sign-in was refused', async () => {
@@ -183,6 +199,8 @@ describe('assistant: what the member can connect', { timeout: 120_000 }, () => {
     ['integrations.authorize', { key: 'googlesheets' }],
     ['assistant.addMcpServer', { url: 'https://mcp.example.com/mcp', auth: 'bearer' }],
     ['assistant.authorizeMcpServer', { id: 'k2Xp9aQ0vB7LmN4rT' }],
+    ['assistant.startAppConnect', { slug: 'gmail' }],
+    ['assistant.completeAppConnect', { ticket: 'x' }],
   ])('keeps %s away from the assistant', async (procedure, input) => {
     model.script(callThen('callApi', { procedure, input }));
     await ask('Connect it for me');

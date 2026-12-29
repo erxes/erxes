@@ -8,6 +8,7 @@ import { FormSheet } from '~/components/FormSheet';
 import {
   type AuthDraft,
   AuthFields,
+  authKindOf,
   credentialsOf,
   emptyAuth,
   ProbedAuthFields,
@@ -202,10 +203,11 @@ export const EditConnectorSheet = ({
 }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const ids = { url: useId(), name: useId() };
+  const saved = authKindOf(server);
   const clientId = server.clientId ?? '';
   const [url, setUrl] = useState(server.url);
   const [name, setName] = useState(server.name);
-  const [auth, setAuth] = useState<AuthDraft>(() => emptyAuth(server.auth, clientId));
+  const [auth, setAuth] = useState<AuthDraft>(() => emptyAuth(saved, clientId));
   const probe = useProbe((result) => setAuth(emptyAuth(result.auth, clientId)));
   const update = useUpdateConnector(onClose);
   const moved = url.trim() !== server.url;
@@ -214,7 +216,7 @@ export const EditConnectorSheet = ({
   const changeUrl = (next: string) => {
     setUrl(next);
 
-    if (next.trim() === server.url) setAuth(emptyAuth(server.auth, clientId));
+    if (next.trim() === server.url) setAuth(emptyAuth(saved, clientId));
   };
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -233,7 +235,7 @@ export const EditConnectorSheet = ({
       id: server.id,
       ...(name.trim() && name.trim() !== server.name ? { name: name.trim() } : {}),
       ...(moved ? { url: url.trim() } : {}),
-      ...(auth.auth !== server.auth ? { auth: auth.auth } : {}),
+      ...(auth.auth !== saved ? { auth: auth.auth } : {}),
       ...credentials,
       ...(newClient || (nextClient && credentials.clientSecret) ? { clientId: nextClient } : {}),
     });
@@ -255,10 +257,10 @@ export const EditConnectorSheet = ({
       {reprobed && <Found probe={reprobed} />}
       {(!moved || reprobed) && (
         <AuthFields
-          methods={reprobed ? reprobed.authMethods : [server.auth]}
+          methods={reprobed ? reprobed.authMethods : [saved]}
           draft={auth}
           onChange={setAuth}
-          keep={auth.auth === server.auth}
+          keep={auth.auth === saved}
           ready={
             reprobed ? Boolean(reprobed.oauth?.ready) : server.dynamicClient || !server.clientId
           }

@@ -1,22 +1,18 @@
 import type { McpServerChanges } from '@erxes/core-contract/mcpServers';
-import { type McpTool, mcpServers, requestOrgId, withOrg } from '@erxes/core-db';
+import { mcpServers, requestOrgId, withOrg } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { connectedApps, savedApps } from './apps';
-import {
-  type Loaded,
-  lockedServer,
-  markNeedsAuth,
-  withCredentials,
-  withServer,
-} from './connection';
-import { authHeaders, type Sealed, saveSealed, type ServerRow } from './credentials';
+import { type Loaded, lockedServer, markNeedsAuth, withServer } from './connection';
+import { authHeaders, type Sealed, saveSealed, type ServerRow, vaultOf } from './credentials';
 import { discoverMcpIcon } from './icon';
-import { inspect, oauthMetaFor, sealedOf } from './mcpServers.service';
+import { getServer, inspect, invalid, oauthMetaFor, sealedOf } from './mcpServers.service';
+import { synced } from './newServer';
 import { serverMcpClient } from './oauth';
 import { editableServer, visibleServer } from './queries';
 import { McpAuthError, McpReachError, readServer, type ServerInfo } from './remote';
+import { connectionHeld } from './vaultApi';
+import { VAULT_TOOLS } from './vaultTools';
 
 type Row = Partial<Omit<ServerRow, 'id' | 'orgId'>>;
 
@@ -53,14 +49,6 @@ const saveChanges = (id: string, plan: (before: ServerRow) => Write | null) =>
     return visibleServer(tx, id);
   });
 
-const synced = ({ tools, instructions }: { tools: McpTool[]; instructions: string | null }) => ({
-  tools,
-  instructions,
-  toolsSyncedAt: new Date(),
-  lastError: null,
-  status: 'active' as const,
-});
-
 const oauthChanges = async (loaded: Loaded, input: McpServerChanges, url: string) => {
   const { row } = loaded;
   const signIn = url !== row.url || row.auth !== 'oauth';
@@ -83,9 +71,8 @@ const oauthChanges = async (loaded: Loaded, input: McpServerChanges, url: string
         status: 'needs_auth' as const,
         tools: [],
         instructions: null,
-        apps: [],
       },
-      sealed: serverMcpClient(url, meta) ? {} : { clientSecret },
+      sealed: serverMcpClient(meta) ? {} : { clientSecret },
     };
   }
 
@@ -114,14 +101,33 @@ const keyChanges = async (loaded: Loaded, input: McpServerChanges, url: string) 
   const found = await inspect({ url, headers: authHeaders(auth, sealed) });
 
   return {
-    row: { url, auth, apps: [], ...synced(found) },
+    row: { url, auth, ...synced(found) },
     sealed: given || auth !== row.auth ? sealed : null,
     info: found.info,
   };
 };
 
+const updateApp = ({ id, name, enabled, ...given }: McpServerChanges) => {
+  const [field] = Object.keys(given);
+
+  if (field)
+    throw invalid(field, 'An app has no address or credentials to change: connect it again');
+
+  return saveChanges(id, ({ status }) => ({
+    row: {
+      ...(name ? { name } : {}),
+      ...(enabled === false ? { status: 'disabled' } : {}),
+      ...(enabled && status === 'disabled' ? { status: 'active' } : {}),
+    },
+    sealed: null,
+  }));
+};
+
 export const updateServer = async (input: McpServerChanges) => {
   const loaded = await withOrg(requestOrgId(), (tx) => editableServer(tx, input.id));
+
+  if (loaded.row.transport === 'vault') return updateApp(input);
+
   const url = input.url ?? loaded.row.url;
   const name = input.name ? { name: input.name } : {};
 
@@ -167,9 +173,34 @@ const failSync = async (row: ServerRow, error: unknown) => {
   throw error;
 };
 
+/** What a sync saves: a connector that is off stays off. */
+const syncedRow = (row: ServerRow, found: Parameters<typeof synced>[0]): Row => ({
+  ...synced(found),
+  ...(row.status === 'disabled' ? { status: 'disabled' } : {}),
+});
+
+const syncApp = async ({ row, sealed }: Loaded) => {
+  const isHeld = await connectionHeld(vaultOf(sealed)).catch((error: unknown) =>
+    failSync(row, error),
+  );
+
+  if (!isHeld) {
+    await markNeedsAuth(requestOrgId(), row.id, 'The sign-in was removed: connect the app again');
+
+    return getServer(row.id);
+  }
+
+  return saveChanges(row.id, () => ({
+    row: syncedRow(row, { tools: VAULT_TOOLS, instructions: null }),
+    sealed: null,
+  }));
+};
+
 export const syncServer = async (id: string) => {
   const loaded = await withOrg(requestOrgId(), (tx) => editableServer(tx, id));
   const { row } = loaded;
+
+  if (row.transport === 'vault') return syncApp(loaded);
 
   if (row.auth === 'oauth' && !loaded.sealed.accessToken) {
     throw fail('NOT_SET_UP', 'Sign in to this server first');
@@ -179,15 +210,7 @@ export const syncServer = async (id: string) => {
     failSync(row, error),
   );
 
-  const [icon, apps] = await Promise.all([
-    iconFor(row, found.info),
-    savedApps(row, () =>
-      withCredentials(requestOrgId(), loaded, ({ sealed }) => connectedApps(sealed)),
-    ),
-  ]);
-
-  const kept = row.status === 'disabled' ? { status: 'disabled' as const } : {};
-  const changes = { ...synced(found), ...kept, ...icon, ...apps };
+  const changes = { ...syncedRow(row, found), ...(await iconFor(row, found.info)) };
 
   return saveChanges(id, (before) =>
     before.url !== row.url || before.auth !== row.auth ? null : { row: changes, sealed: null },

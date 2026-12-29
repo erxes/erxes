@@ -54,4 +54,6 @@ export const ASSISTANT_ACCESS = {
   'assistant.syncMcpServer': needs('assistant.chat'),
   'assistant.authorizeMcpServer': needs('assistant.chat'),
   'assistant.mcpApps': needs('assistant.chat'),
+  'assistant.startAppConnect': needs('assistant.chat'),
+  'assistant.completeAppConnect': needs('assistant.chat'),
 } as const;

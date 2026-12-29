@@ -1,27 +1,21 @@
 import type { IntegrationScope } from '@erxes/core-contract';
-import { IconLogin2, IconSparkles } from '@tabler/icons-react';
+import { IconPlugConnected, IconSparkles } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { ConnectorIcon } from '~/modules/assistant/ConnectorIcon';
 import { useCan } from '~/modules/auth/session';
+import { AppConnect } from '~/modules/settings/assistant/connectors/AppConnect';
+import { useAppConnect } from '~/modules/settings/assistant/connectors/useAppConnect';
 import {
   useAppCatalog,
-  useConnectApp,
   useConnectors,
 } from '~/modules/settings/assistant/connectors/useConnectors';
 import { ConnectionScopePicker } from '~/modules/settings/vault/ConnectionScope';
-import {
-  ConnectCard,
-  ConnectedRow,
-  type ConnectProps,
-  Problem,
-  useRememberSignIn,
-  useReturnTo,
-} from './connectCard';
+import { ConnectCard, ConnectedRow, type ConnectProps, Problem } from './connectCard';
 
-const AppSignIn = ({ card, app, title, scope: wanted, onAsk }: ConnectProps & AppTarget) => {
+const AppSignIn = ({ app, title, scope: wanted, onDone, onAsk }: ConnectProps & AppTarget) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
 
   const open: IntegrationScope[] = useCan()('assistant.manage')
@@ -33,11 +27,9 @@ const AppSignIn = ({ card, app, title, scope: wanted, onAsk }: ConnectProps & Ap
   );
 
   const [problem, setProblem] = useState<string | null>(null);
-  const returnTo = useReturnTo();
-  const rememberSignIn = useRememberSignIn();
 
-  const connect = useConnectApp(scope, {
-    onStart: () => rememberSignIn(card),
+  const flow = useAppConnect({
+    onConnected: ({ name }) => onDone({ kind: 'app', id: app, name }),
     onFailed: setProblem,
   });
 
@@ -60,15 +52,16 @@ const AppSignIn = ({ card, app, title, scope: wanted, onAsk }: ConnectProps & Ap
       <Button
         size="sm"
         className="self-end"
-        disabled={connect.isPending}
+        disabled={flow.connecting !== null}
         onClick={() => {
           setProblem(null);
-          connect.mutate({ app, returnTo });
+          flow.connect({ slug: app, scope });
         }}
       >
-        <IconLogin2 />
-        {t('sign-in', 'Sign in')}
+        <IconPlugConnected />
+        {t('connect', 'Connect')}
       </Button>
+      <AppConnect flow={flow} />
     </>
   );
 };
@@ -78,12 +71,12 @@ interface AppTarget {
   title: string;
 }
 
-/** One app such as Gmail: the member signs in to it right from the answer. */
+/** One app such as Gmail: the member connects it right from the answer. */
 export const ConnectApp = (props: ConnectProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
   const servers = useConnectors();
   const catalog = useAppCatalog();
-  const { target, live, returned, scope } = props;
+  const { target, live, scope } = props;
 
   const app = [...(servers.data?.popularApps ?? []), ...(catalog.data?.data ?? [])].find(
     ({ slug }) => slug === target,
@@ -93,6 +86,7 @@ export const ConnectApp = (props: ConnectProps) => {
 
   const connected = servers.data?.data.some(
     (server) =>
+      server.transport === 'vault' &&
       server.status === 'active' &&
       (!scope || server.scope === scope) &&
       server.apps.some(({ slug }) => slug === target),
@@ -105,19 +99,12 @@ export const ConnectApp = (props: ConnectProps) => {
     >
       <QueryState query={servers} className="p-2">
         {() =>
-          returned.done || connected ? (
+          connected ? (
             <ConnectedRow />
+          ) : live && target ? (
+            <AppSignIn {...props} app={target} title={title} />
           ) : (
-            <>
-              <Problem text={returned.error} onRetry={returned.retry} />
-              {live && target ? (
-                <AppSignIn {...props} app={target} title={title} />
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  {t('not-connected', 'Not connected')}
-                </p>
-              )}
-            </>
+            <p className="text-xs text-muted-foreground">{t('not-connected', 'Not connected')}</p>
           )
         }
       </QueryState>

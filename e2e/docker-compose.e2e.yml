@@ -2,6 +2,10 @@ services:
   api:
     environment:
       ASSISTANT_KIMI_URL: http://host.docker.internal:3510/v1
+      # The fake app service (e2e/vaultServer.ts) and its key; it has no public https address.
+      ONE_API_URL: http://host.docker.internal:3520
+      ONE_API_KEY: one-account-key-0001
+      OUTBOUND_ALLOW_PRIVATE: 'true'
       # Production sends only through a real provider: the flows' emails go to Mailpit.
       EMAIL_SMTP_URL: smtp://mailpit:1025
     extra_hosts:

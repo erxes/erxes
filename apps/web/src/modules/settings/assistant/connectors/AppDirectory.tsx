@@ -114,7 +114,7 @@ const KeyHints = () => {
 
 interface Picking {
   connected: string[];
-  connecting: boolean;
+  connecting: string | null;
   onConnect: (slug: string) => void;
 }
 
@@ -123,8 +123,7 @@ const AppGrid = ({
   apps,
   query,
   connected,
-  connecting,
-  onConnect,
+  ...picking
 }: Picking & { ref: RefObject<HTMLDivElement | null>; apps: CatalogApp[]; query: string }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
 
@@ -144,9 +143,8 @@ const AppGrid = ({
           app={app}
           variant={query && index === 0 ? 'secondary' : 'ghost'}
           connected={connected.includes(app.slug)}
-          disabled={connecting}
           tabIndex={index ? -1 : 0}
-          onClick={() => onConnect(app.slug)}
+          {...picking}
         />
       ))}
     </div>
@@ -202,7 +200,7 @@ export const AppDirectory = ({
                 {scope === 'org'
                   ? t(
                       'org-account',
-                      'They act through the account you sign in with: use a company account and pick your organization, not Personal.',
+                      'They act through the account you sign in with, so use a company account.',
                     )
                   : t('add-help', 'Only your assistant can use it.')}
               </Dialog.Description>

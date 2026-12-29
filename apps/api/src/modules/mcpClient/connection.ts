@@ -100,7 +100,7 @@ const leaseRefresh = (orgId: string, used: Loaded) =>
     return leased
       ? {
           lease: {
-            server: { url: row.url, meta: row.oauthMeta, sealed },
+            server: { meta: row.oauthMeta, sealed },
             refreshToken,
             until: leased.until,
           },
@@ -193,7 +193,8 @@ const CALLS_PER_ORG = 5;
 
 const inFlight = new Map<string, number>();
 
-const held = async <T>(orgId: string, run: () => Promise<T>) => {
+/** Runs a call to an outside server while its organisation has few enough of them open. */
+export const held = async <T>(orgId: string, run: () => Promise<T>) => {
   const calls = inFlight.get(orgId) ?? 0;
 
   if (calls >= CALLS_PER_ORG) {
@@ -213,7 +214,7 @@ const held = async <T>(orgId: string, run: () => Promise<T>) => {
 };
 
 /** Runs a call with a server's credentials, renewed first when due and once when refused. */
-export const withCredentials = async <T>(
+const withCredentials = async <T>(
   orgId: string,
   loaded: Loaded,
   run: (current: Loaded) => Promise<T>,

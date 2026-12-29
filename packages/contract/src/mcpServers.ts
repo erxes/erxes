@@ -1,7 +1,6 @@
 import {
   MCP_AUTH_KINDS,
   MCP_SERVER_STATUSES,
-  MCP_SIGN_IN_THEMES,
   MCP_TRANSPORTS,
 } from '@erxes/core-db/integrationEnums';
 import { mcpServers } from '@erxes/core-db/schema';
@@ -10,14 +9,17 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { Id, isoDate, listOf, readsByPost, ReturnTo } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
-import { AppSlug, CATALOG_MAX, CatalogApp, McpApp } from './mcpApps';
+import { AppFormField, CATALOG_MAX, CatalogApp, McpApp, NewAppConnection } from './mcpApps';
 import { IntegrationScope } from './values';
 
 const McpTransport = z.enum(MCP_TRANSPORTS);
 
-export const McpAuthKind = z.enum(MCP_AUTH_KINDS);
+const McpAuthKind = z.enum(MCP_AUTH_KINDS);
 
 export type McpAuthKind = z.infer<typeof McpAuthKind>;
+
+/** How a server the member adds by address signs in; `vault` is for apps only. */
+const ServerAuthKind = McpAuthKind.exclude(['vault']);
 
 const McpServerStatus = z.enum(MCP_SERVER_STATUSES);
 
@@ -93,8 +95,8 @@ const Credentials = z.object({
 
 export const McpProbe = z.object({
   url: z.string(),
-  auth: McpAuthKind,
-  authMethods: z.array(McpAuthKind).min(1),
+  auth: ServerAuthKind,
+  authMethods: z.array(ServerAuthKind).min(1),
   serverName: z.string().nullable(),
   iconUrl: z.string().nullable(),
   tools: z.array(McpTool),
@@ -117,7 +119,7 @@ export const NewMcpServer = Credentials.extend({
   url: ServerUrl,
   name: z.string().trim().min(1).max(100).optional(),
   scope: IntegrationScope.default('personal'),
-  auth: McpAuthKind,
+  auth: ServerAuthKind,
 });
 
 export type NewMcpServer = z.infer<typeof NewMcpServer>;
@@ -126,17 +128,45 @@ export const McpServerChanges = Credentials.extend({
   id: Id,
   name: z.string().trim().min(1).max(100).optional(),
   url: ServerUrl.optional(),
-  auth: McpAuthKind.optional(),
+  auth: ServerAuthKind.optional(),
   enabled: z.boolean().optional(),
 });
 
 export type McpServerChanges = z.infer<typeof McpServerChanges>;
 
-const { INVALID_URL, MCP_UNREACHABLE, MCP_REFUSED, NOT_SET_UP, LIMIT_EXCEEDED } = ERRORS;
+/** What connecting an app needs next: answers, a sign-in in the member's browser, or nothing. */
+const AppConnectStep = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('form'),
+    app: CatalogApp,
+    description: z.string(),
+    isOAuth: z.boolean(),
+    fields: z.array(AppFormField),
+  }),
+  z.object({
+    kind: z.literal('oauth'),
+    app: CatalogApp,
+    url: z.string(),
+    ticket: z.string(),
+  }),
+  z.object({ kind: z.literal('connected'), server: McpServer }),
+]);
+
+export type AppConnectStep = z.infer<typeof AppConnectStep>;
+
+const AppConnectResult = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('pending') }),
+  z.object({ status: z.literal('failed'), error: z.string() }),
+  z.object({ status: z.literal('connected'), server: McpServer }),
+]);
+
+const { INVALID_URL, INVALID_LINK, MCP_UNREACHABLE, MCP_REFUSED, NOT_SET_UP, LIMIT_EXCEEDED } =
+  ERRORS;
 
 const base = oc.errors({
   ...COMMON_ERRORS,
   INVALID_URL,
+  INVALID_LINK,
   MCP_UNREACHABLE,
   MCP_REFUSED,
   NOT_SET_UP,
@@ -161,20 +191,42 @@ export const mcpServersContract = {
       path: '/mcp-servers',
       summary: 'List MCP connectors',
       description:
-        "The organisation's MCP connectors and the member's own, with their cached tools. Apps such as Gmail connect through the server at `appsUrl`, whose connectors list the connected ones in `apps`; `popularApps` are the first to offer",
+        "The organisation's MCP connectors and the member's own, with their cached tools. A connected app such as Gmail is a connector with transport `vault`, named in `apps`. `appsEnabled` says whether this server connects apps; `popularApps` are the first to offer",
     })
     .input(z.object({}).optional())
-    .output(listOf(McpServer).extend({ appsUrl: ServerUrl, popularApps: z.array(CatalogApp) })),
+    .output(
+      listOf(McpServer).extend({ appsEnabled: z.boolean(), popularApps: z.array(CatalogApp) }),
+    ),
   mcpApps: base
     .route({
       method: 'GET',
       path: '/mcp-apps',
       summary: 'List connectable apps',
       description:
-        'Every app the assistant can use once a member signs in to it, by category. To connect one, add the MCP server at `appsUrl` and authorize it with `openApp`',
+        'Every app the assistant can use once a member connects it with `startAppConnect`, by category; none while this server has no apps set up',
     })
     .input(z.object({}).optional())
     .output(z.object({ data: z.array(CatalogApp).max(CATALOG_MAX) })),
+  startAppConnect: base
+    .route({
+      method: 'POST',
+      path: '/mcp-apps/connect',
+      summary: 'Connect an app',
+      description:
+        "Connects an app for the member (`personal`) or the organisation (`org`, assistant.manage). `form`: call again with `formData`, the answers to `fields`. `oauth`: open `url` in the member's browser and call `completeAppConnect` with `ticket` until it is no longer pending. `connected`: done. A connector of the same app and `name` that needs signing in again is renewed, not added twice. 409 NOT_SET_UP when this server has no apps, 400 MCP_REFUSED when the app refuses the answers, 502 MCP_UNREACHABLE when it can't connect now, 400 LIMIT_EXCEEDED past 20 organisation or 10 personal connectors",
+    })
+    .input(NewAppConnection)
+    .output(AppConnectStep),
+  completeAppConnect: base
+    .route({
+      method: 'POST',
+      path: '/mcp-apps/complete',
+      summary: 'Finish connecting an app',
+      description:
+        'Whether the sign-in `startAppConnect` began is done, and saves its connector once it is: calling again answers with the same one. 400 INVALID_LINK for a ticket past its 10 minutes or of another member or organisation',
+    })
+    .input(z.object({ ticket: z.string().min(1).max(4000) }))
+    .output(AppConnectResult),
   mcpServer: base
     .route({
       method: 'GET',
@@ -201,7 +253,7 @@ export const mcpServersContract = {
       path: '/mcp-servers/{id}',
       summary: 'Change an MCP connector',
       description:
-        'Rename, turn on or off, or replace its address or credentials; a new address or credentials are checked live. 400 MCP_REFUSED, 502 MCP_UNREACHABLE as for create',
+        'Rename, turn on or off, or replace its address or credentials; a new address or credentials are checked live. An app has neither: 400 INVALID_INPUT. 400 MCP_REFUSED, 502 MCP_UNREACHABLE as for create',
     })
     .input(McpServerChanges)
     .output(McpServer),
@@ -220,7 +272,7 @@ export const mcpServersContract = {
       path: '/mcp-servers/{id}/sync',
       summary: 'Refresh MCP tools',
       description:
-        "Reads the server's tool list again. 409 NOT_SET_UP while an OAuth server needs sign-in",
+        "Reads the server's tool list again, or checks that an app is still signed in: `needs_auth` when it isn't. 409 NOT_SET_UP while an OAuth server needs sign-in",
     })
     .input(z.object({ id: Id }))
     .output(McpServer),
@@ -230,15 +282,8 @@ export const mcpServersContract = {
       path: '/mcp-servers/{id}/authorize',
       summary: 'Start an MCP sign-in',
       description:
-        'Where to send the member to sign in to an OAuth MCP server; it sends them back to the callback, which saves the tokens, then to `returnTo` or Settings. `openApp` opens the sign-in on one app and `theme` matches it to the page, both at `appsUrl` only. Registers erxes with the server first when it allows that. 409 NOT_SET_UP when the server needs a client id and has none',
+        'Where to send the member to sign in to an OAuth MCP server; it sends them back to the callback, which saves the tokens, then to `returnTo` or Settings. Registers erxes with the server first when it allows that. 409 NOT_SET_UP when the server needs a client id and has none',
     })
-    .input(
-      z.object({
-        id: Id,
-        returnTo: ReturnTo.optional(),
-        openApp: AppSlug.optional(),
-        theme: z.enum(MCP_SIGN_IN_THEMES).optional(),
-      }),
-    )
+    .input(z.object({ id: Id, returnTo: ReturnTo.optional() }))
     .output(z.object({ url: z.string() })),
 };
