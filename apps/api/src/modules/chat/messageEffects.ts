@@ -25,18 +25,18 @@ type Message = Pick<
 
 const snippet = (body: string) => (body.length > 140 ? `${body.slice(0, 140)}…` : body);
 
-const writerName = async (client: Db, message: Message) => {
-  if (message.author) return message.author.name;
+const writerOf = async (client: Db, message: Message) => {
+  if (message.author) return { name: message.author.name, agent: false };
 
-  if (!message.userId) return 'Someone';
+  if (!message.userId) return { name: 'Someone', agent: false };
 
   const [row] = await client
-    .select({ name: users.fullName, email: users.email })
+    .select({ name: users.fullName, email: users.email, kind: users.kind })
     .from(users)
     .where(eq(users.id, message.userId))
     .limit(1);
 
-  return row?.name ?? row?.email ?? 'Someone';
+  return { name: row?.name ?? row?.email ?? 'Someone', agent: row?.kind === 'agent' };
 };
 
 /**
@@ -49,6 +49,7 @@ const tellApps = async (
   channel: Conversation,
   message: Message,
   recipients: string[],
+  notificationKind = `core.chat.${kind}`,
 ) => {
   const rows = await client
     .select({ id: users.id, settings: users.notificationSettings })
@@ -56,7 +57,7 @@ const tellApps = async (
     .where(inArray(users.id, recipients));
 
   const userIds = rows
-    .filter((row) => deliveryFor(row.settings, 'core', `core.chat.${kind}`) !== 'off')
+    .filter((row) => deliveryFor(row.settings, 'core', notificationKind) !== 'off')
     .map((row) => row.id);
 
   if (!userIds.length) return;
@@ -108,7 +109,7 @@ export const notifyMentioned = async (
 
   if (!recipients.length) return;
 
-  const name = await writerName(client, message);
+  const { name } = await writerOf(client, message);
 
   await notify(client, {
     userIds: recipients,
@@ -139,11 +140,12 @@ const notifyDirect = async (client: Db, channel: Conversation, message: Message)
 
   if (!recipients.length) return;
 
-  const name = await writerName(client, message);
+  const { name, agent } = await writerOf(client, message);
+  const notificationKind = agent ? 'core.chat.agent_reply' : 'core.chat.direct';
 
   await notify(client, {
     userIds: recipients,
-    kind: 'core.chat.direct',
+    kind: notificationKind,
     title: `${name} sent you a message`,
     body: snippet(message.body),
     link: chatLink(channel.id, message.threadId),
@@ -154,7 +156,7 @@ const notifyDirect = async (client: Db, channel: Conversation, message: Message)
     data: { writer: name },
   });
 
-  await tellApps(client, 'direct', channel, message, recipients);
+  await tellApps(client, 'direct', channel, message, recipients, notificationKind);
 };
 
 /**
