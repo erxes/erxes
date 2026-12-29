@@ -9,7 +9,7 @@ const KEY = 'sk-erxes-ai-key-for-tests-0001';
 
 const SERVED = ['erxes-ai', 'gemini-4-neon-high', 'pool-fast'];
 
-const OWNERS = { 'erxes-ai': 'erxes AI', 'pool-fast': 'Erxes Pool' };
+const OWNERS = { 'erxes-ai': 'Erxes AI', 'pool-fast': 'Erxes Pool' };
 
 describe('erxes AI on a self-hosted server, connected with an API key', () => {
   useTestDatabase();
