@@ -74,6 +74,9 @@ const pathOf = (id: string) => id.split('/').map(encodeURIComponent).join('/');
 export const imageIdOf = (fileId: string, name: string) =>
   `${fileId}-${name.replace(/[^A-Za-z0-9._-]/g, '_')}`.slice(0, 200);
 
+/** The widest an image is resized to. */
+export const MAX_IMAGE_WIDTH = 4096;
+
 /** The public address of an image, resized to `width` pixels when given. */
 export const imageAddress = (id: string, width?: number) => {
   const { imagesUrl, accountHash } = config.files.cloudflare;
@@ -115,7 +118,7 @@ export const putImage = async (id: string, source: string) => {
 };
 
 export const cloudflareImages: StoredBytes = {
-  downloadUrl: (key) => Promise.resolve(imageAddress(key)),
+  downloadUrl: (key, { width }) => Promise.resolve(imageAddress(key, width)),
   remove: (key) =>
     call(`/images/v1/${pathOf(key)}`, z.unknown(), { method: 'DELETE' }).then(
       () => undefined,

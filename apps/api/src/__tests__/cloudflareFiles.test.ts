@@ -60,6 +60,21 @@ describe('Cloudflare files', () => {
     expect(cf.r2.has(r2Key)).toBe(false);
     expect(await downloadOf(done.id)).toBe(`${cf.base()}/images/hash/${done.id}-logo.png/public`);
 
+    const shown = async (query: string) => {
+      const response = await fetch(t.url(`/core/v1/files/${done.id}/download${query}`), {
+        headers: t.headers(await t.token(t.ids.member)),
+        redirect: 'manual',
+      });
+
+      return response.headers.get('location');
+    };
+
+    const image = `${cf.base()}/images/hash/${done.id}-logo.png`;
+
+    // As wide as a list needs it; in full for a width that isn't one.
+    expect(await shown('?width=320')).toBe(`${image}/w=320`);
+    expect(await shown('?width=wide')).toBe(`${image}/public`);
+
     // Deleting the file removes the image.
     await t.member().files.remove({ id: done.id });
     await purgeDeletedFiles();

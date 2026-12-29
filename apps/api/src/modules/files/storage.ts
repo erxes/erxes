@@ -45,6 +45,8 @@ interface DownloadRequest {
   /** Show in the browser (images, PDFs) instead of saving. */
   inline: boolean;
   expiresIn: number;
+  /** An image at most this many pixels wide, where the storage resizes (Cloudflare Images). */
+  width?: number;
 }
 
 /**
