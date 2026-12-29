@@ -70,6 +70,19 @@ describe('the goal question with plugins', () => {
     await vi.waitFor(() => expect(landed()).toBe('/hotel'));
   });
 
+  it('matches the chosen role even when another plugin lists its goal first', async () => {
+    uninstallAll();
+    stubbed.permissions = ['hotel.rooms.view', 'store.items.view'];
+    install('store', { onboarding: { goals: [{ key: 'orders', label: 'Ship orders' }] } });
+    install('hotel', { onboarding: { goals } });
+    await render();
+    await toGoal('Hotel');
+
+    expect(cards()).toContain('Ship orders');
+    expect(checked('Take a booking')).toBe(true);
+    expect(checked('Ship orders')).toBe(false);
+  });
+
   it('suggests the goal of the plugin picked as the role', async () => {
     await render();
     await toGoal('Hotel');
