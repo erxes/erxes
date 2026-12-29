@@ -19,7 +19,7 @@ const saved = (layout: string, watermark: 'on' | 'off' = 'on') =>
           images: JSON.stringify([
             { url: 'https://example.com/a.png', caption: 'a' },
             { url: 'https://example.com/b.png', caption: 'b' },
-            { url: 'https://example.com/c.png' },
+            { url: 'https://example.com/c.png', alt: 'A blue lake' },
           ]),
           layout,
           watermark,
@@ -45,6 +45,9 @@ const displayOf = (layout: string) => {
 
   return gallery instanceof HTMLElement ? gallery.style.display : undefined;
 };
+
+const altsOf = (gallery: Element | null) =>
+  [...(gallery?.querySelectorAll('img') ?? [])].map((img) => img.getAttribute('alt'));
 
 const captionsOf = (gallery: Element | null) =>
   [...(gallery?.querySelectorAll('figcaption') ?? [])].map((caption) => caption.textContent);
@@ -72,6 +75,13 @@ describe("a gallery's saved HTML", () => {
 });
 
 describe("a gallery's watermark in saved HTML", () => {
+  it('reads out the alt text, or the caption without one, and opens again with them', () => {
+    const gallery = saved('grid');
+
+    expect(altsOf(gallery)).toEqual(['a', 'b', 'A blue lake']);
+    expect(altsOf(reopened(gallery?.outerHTML ?? ''))).toEqual(['a', 'b', 'A blue lake']);
+  });
+
   it('marks every image when the gallery turns the watermark off', () => {
     expect(watermarksOf(saved('grid', 'off'))).toEqual(['off', 'off', 'off']);
     expect(watermarksOf(saved('carousel', 'off'))).toEqual(['off', 'off', 'off']);

@@ -133,6 +133,9 @@
   "editor": {
     "add-images": "Add images to gallery",
     "add-more": "Add more",
+    "alt-hint": "Read out for the picture; the caption is, without one.",
+    "alt-placeholder": "Describe the image",
+    "alt-text": "Alt text",
     "block-type": "Block type",
     "blocknote": {
       "add": {
@@ -206,11 +209,11 @@
     },
     "cancel": "Cancel",
     "caption": "Caption",
-    "caption-hint": "Shown under the picture, and read out for it.",
+    "caption-hint": "Shown under the picture.",
     "columns": "{{count}} columns",
     "default": "Default",
     "delete-table": "Delete table",
-    "edit-caption": "Edit caption",
+    "edit-image-text": "Caption and alt text",
     "font": "Font",
     "font-size": "Font size",
     "gallery": "Gallery",

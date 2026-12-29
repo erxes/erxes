@@ -8,6 +8,7 @@ import {
   keyGalleryImages,
   moveGalleryImage,
   type GalleryImage,
+  type GalleryImageText,
   type GalleryLayout,
 } from '../utils/galleryImages';
 import { GalleryView } from './GalleryLayouts';
@@ -38,11 +39,11 @@ const Gallery = ({ layout, initial }: { layout: GalleryLayout; initial: GalleryI
         actions={{
           count: images.length,
           readonly: false,
-          captions: images.map((image) => image.caption ?? ''),
+          texts: images.map(({ caption = '', alt = '' }) => ({ caption, alt })),
           onZoom: () => undefined,
           onMove: (index, by) => setImages(moveGalleryImage(images, index, by)),
-          onCaption: (index, caption) =>
-            setImages(images.map((image, at) => (at === index ? { ...image, caption } : image))),
+          onText: (index, text: GalleryImageText) =>
+            setImages(images.map((image, at) => (at === index ? { ...image, ...text } : image))),
           onRemove: (index) => setImages(images.filter((_, at) => at !== index)),
         }}
       />
@@ -123,30 +124,36 @@ describe('a carousel gallery in the editor', () => {
   });
 });
 
-describe('the caption of a gallery picture', () => {
-  it('is set from the picture options, and shows under it in the grid', async () => {
+/** The open dialog's field under `label`. */
+const fieldOf = (label: string) =>
+  [...document.querySelectorAll('label')].find((element) => element.textContent === label)?.control;
+
+/**
+ * Types into a field. React tracks the value it last set and skips an input event that matches
+ * it: setting the value through the prototype's setter goes past that tracker, as typing does.
+ */
+const type = (field: HTMLElement | null | undefined, text: string) =>
+  act(() => {
+    if (!field) return;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, text);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+describe('the words of a gallery picture', () => {
+  it('are set from the picture options: the caption shows under it, the alt text is read out', async () => {
     const container = render('grid', ['a']);
 
-    await choose('Edit caption');
-    await actUntil(() => document.querySelector('input[aria-label="Caption"]') !== null);
+    await choose('Caption and alt text');
+    await actUntil(() => Boolean(fieldOf('Caption')));
 
-    const field = document.querySelector<HTMLInputElement>('input[aria-label="Caption"]');
-
-    // React tracks the value it last set and skips an input event that matches it: setting the
-    // value through the prototype's setter goes past that tracker, as typing does.
-    act(() => {
-      if (!field) return;
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
-        field,
-        'Lake Khövsgöl',
-      );
-      field.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    act(() => field?.form?.requestSubmit());
+    type(fieldOf('Caption'), 'Lake Khövsgöl');
+    type(fieldOf('Alt text'), 'A blue lake between hills');
+    act(() => document.querySelector('form')?.requestSubmit());
 
     await actUntil(() => container.querySelector('figcaption')?.textContent === 'Lake Khövsgöl');
 
     expect(container.querySelector('figcaption')?.textContent).toBe('Lake Khövsgöl');
-    expect(document.querySelector('input[aria-label="Caption"]')).toBeNull();
+    expect(shown(container)).toBe('A blue lake between hills');
+    expect(document.querySelector('form')).toBeNull();
   });
 });

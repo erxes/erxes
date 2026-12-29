@@ -8,6 +8,7 @@ import {
   IMAGE_RATIO_CSS,
   type ImagePlacement,
 } from 'erxes-ui/modules/blocks/constant/imageProps';
+import { imageAlt } from 'erxes-ui/modules/blocks/utils/imageAlt';
 
 // Where an image in the text sits in the line, as the editor shows it.
 const ALIGNMENT_MARGIN: Record<ImageAlignment, string> = {
@@ -41,7 +42,7 @@ const getFigureStyle = (
  * floated inline. A ratio crops the image to that shape.
  */
 export const ImageExternalHtml = ({ block }: ImageRenderProps) => {
-  const { url, caption, name, previewWidth, textAlignment, placement, size, ratio, watermark } =
+  const { url, caption, previewWidth, textAlignment, placement, size, ratio, watermark } =
     block.props;
 
   if (!url) return <p>Add image</p>;
@@ -59,7 +60,7 @@ export const ImageExternalHtml = ({ block }: ImageRenderProps) => {
     >
       <img
         src={url}
-        alt={caption || name || ''}
+        alt={imageAlt(block.props)}
         style={{
           width: '100%',
           height: 'auto',
