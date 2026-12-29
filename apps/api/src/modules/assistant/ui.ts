@@ -14,9 +14,7 @@ let cached: ReturnType<typeof createProcessor> | undefined;
 const processor = () => (cached ??= createProcessor());
 
 export const UI_EXAMPLES = [
-  `## Top customers, October 2026
-
-Ranked by paid orders.
+  `Top customers, Oct 2026.
 
 <a2ui>
 surface("top-customers")
@@ -26,11 +24,7 @@ table = Table([{label: "Customer"}, {label: "Revenue", align: "end"}], [["[[ref:
 actions = Row([Button(Text("Email these customers"), "primary", Event("email_top_customers")), Button(Text("Show all 148"), "default", Event("show_all_customers"))])
 next = Suggestions(["Compare to September", "Only new customers"])
 </a2ui>`,
-  `## New task
-
-I need two details before I create the task.
-
-<a2ui>
+  `<a2ui>
 surface("new-task")
 $/form/priority = ["normal"]
 $/form/assignee = []
@@ -49,15 +43,13 @@ root = Ask("Where should the offer go out?", channel, send)
 channel = ChoicePicker(_, "mutuallyExclusive", [{label: "Email", value: "email", icon: "mail", hint: "Newsletter list"}, {label: "SMS", value: "sms", icon: "phone", hint: "Customers with a phone"}, {label: "Messenger", value: "messenger", icon: "message", hint: "Recent chats"}], $/form/channel, "cards")
 send = Button(Text("Next"), "primary", Event("pick_channel", {channel: $/form/channel}))
 </a2ui>`,
-  `Sign in to Fal.ai here; I won't see your key.
+  `Sign in to Fal.ai.
 
 <a2ui>
 surface("connect-fal")
 root = Connect("mcp", "https://mcp.fal.ai/mcp-relay", "Fal.ai")
 </a2ui>`,
-  `## Monday lead report
-
-Lead Reporter is hired and starts next Monday.
+  `Lead Reporter hired.
 
 <a2ui>
 surface("monday-lead-report")

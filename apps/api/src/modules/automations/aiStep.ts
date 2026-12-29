@@ -1,5 +1,5 @@
 import { caller, type Db, withOrg } from '@erxes/core-db';
-import type { AutomationStep } from '@erxes/core-contract';
+import { type AutomationStep, CHAT_ARTIFACTS_MAX } from '@erxes/core-contract';
 import { localDateTime, orgTimezone } from '~/lib/orgTime';
 import { employeeLink } from '~/modules/agents/links';
 import { MEMBER_ENTRY } from '~/modules/assistant/names';
@@ -37,8 +37,8 @@ const unattended = (
 
   return [
     `The AI workflow "${workflow}" ran automatically; nobody is here to answer questions.`,
-    `Your reply is posted straight into the member's direct chat under a "${workflow}" divider, so do not repeat the workflow name as a title or prefix. Give the bottom line right away in 1–2 sentences (what you did or found, and what changed since your last update if anything).`,
-    'Whenever the update has metrics, items, comparisons, trends, statuses or highlights, show them cleanly in one <a2ui> block (Stat, Table, Chart, Badge, Callout, Card, Tabs, Video, Suggestions) instead of walls of Markdown bullets or Markdown tables. Keep text inside every A2UI component minimal: short labels, compact cells, zero prose notes, zero disclaimers ("I only read records", "Coverage: full", "no prior run to compare"), and zero instructions telling the member how to tap controls. Skip empty or zero-count rows and never call createArtifact. The member can click a Suggestion or reply in chat for more detail.',
+    `Your reply is posted straight into the member's direct chat under a "${workflow}" divider, so do not repeat the workflow name. Aim for 1–10 simple words in chat, and never exceed 100 visible words total (prose + visible words inside A2UI components; component syntax does not count).`,
+    'Show metrics, items, comparisons, trends or statuses cleanly in one compact <a2ui> block (Stat, Table, Chart, Badge, Callout, Card, Tabs, Video, Suggestions) instead of Markdown bullets or prose. Keep labels 1–3 words, skip empty/zero rows, and skip disclaimers or button-click instructions. Only when the workflow genuinely requires a detailed report over 100 words, produce it via createArtifact and still keep your chat message to 1–10 simple words (max 100).',
     ...(trigger ? [`Trigger data: ${trigger}`] : []),
     ...(previous
       ? [
@@ -81,7 +81,7 @@ export const askEmployee = async (
   const previous = await lastDirectFromAgent(orgId, step.agentId);
   const timeZone = await withOrg(orgId, orgTimezone);
 
-  const { answer, link, threadId, employeeId } = await askTeamAgent(orgId, userId, {
+  const { answer, artifacts, link, threadId, employeeId } = await askTeamAgent(orgId, userId, {
     agentId: step.agentId,
     title: workflow.name,
     content: unattended(workflow.name, task, context, previous, timeZone),
@@ -95,7 +95,15 @@ export const askEmployee = async (
   });
 
   const body = chatBodyOf(answer, workflow.name);
-  const posted = await postDirectFromAgent(orgId, step.agentId, body, workflow);
+
+  const posted = await postDirectFromAgent(
+    orgId,
+    step.agentId,
+    body,
+    workflow,
+    artifacts.slice(-CHAT_ARTIFACTS_MAX),
+  );
+
   const target = employeeId ? employeeLink(employeeId) : posted ? chatLink(posted.channelId) : link;
 
   await tellFinished(orgId, userId, {

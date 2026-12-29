@@ -3,29 +3,23 @@ import type { Skill } from './builtIn';
 export const A2UI_DESIGN_SKILL: Skill = {
   name: 'a2ui-design',
   description:
-    'Compose ultra-minimal, visual-first A2UI surfaces in chat without prose walls, filler captions, or redundant copy.',
-  instructions: `Every A2UI component is a visual instrument, not a paragraph container. Strip every unnecessary word before emitting <a2ui>.
+    'Keep every chat reply to 1–10 simple words by default (hard max 100 visible words including words inside A2UI components) and use compact A2UI components or report artifacts when more detail is required.',
+  instructions: `Every A2UI component is a visual instrument, not a paragraph container.
 
-## Word budgets (strict)
-- Surrounding chat text: 0–1 short sentence (<= 18 words) stating the headline answer. Never repeat figures, rows, or labels that appear inside <a2ui>.
-- Text inside <a2ui>: omit unless a short section header (2–4 words) or a single 1-line takeaway (<= 12 words) adds real signal. Never put paragraphs, multi-sentence explanations, source caveats, or "click a button to…" instructions inside <a2ui>.
-- Stat: label 1–3 words, value compact ("$4.0B", "412", "+14%"), optional change 1–2 words ("vs Oct").
-- Table: short title (2–4 words), concise 1–2 word column headers, scannable cell values (<= 5 words each, no parenthetical notes or full sentences in cells). At most 8 rows unless the member asked for a full list.
-- Badge / ChoicePicker chip / Button / Suggestion: 1–4 words max.
-- Callout: only for real warnings, errors, or missing prerequisites — 1 short line (<= 14 words).
-- Ask: crisp question title (<= 10 words), minimal option hints (<= 6 words each), zero instruction text explaining how to tap chips or submit.
+## Hard chat word budget (enforced)
+- Normal reply: **1–10 simple words**.
+- Hard ceiling: **100 visible words total** across the entire chat message (prose outside \`<a2ui>\` PLUS every visible word inside A2UI components).
+- A2UI component syntax/structure itself does NOT count as words — only the visible words rendered inside components count.
+- Need >100 words for a genuine report or document? Call \`createArtifact\` (\`report\`, \`markdown\`, or \`csv\`) and still reply in chat with **1–10 simple words** (max 100).
 
-## Component choice
-- Headline KPIs -> Row of 2–4 Stats.
-- Trends or distributions -> Chart (line/area for time, bar/hbar for ranked categories, pie for <= 6 shares).
-- Structured records or comparisons -> Table (align numbers "end", mark delta columns signed: true).
-- Interactive follow-ups -> Suggestions (2–3 crisp actions) or ChoicePicker chips.
-- Workflow or status pipeline -> Flow or AgentCard.
-- Generated video -> Video(viewPath, title, caption) with a 2–4 word title and optional 3–5 word caption.
-
-## Anti-patterns to never emit
-- Never write "Click an option below and send it to me…" or explain how A2UI controls work.
-- Never dump bullet lists inside Text when Table, Chart, Stats, or Cards express the data directly.
-- Never append methodology disclaimers ("Only one source verified…", "No prior run…") inside a surface.
-- Never repeat the same number in prose, a Stat, and a Table unless each adds a distinct view.`,
+## Per-component discipline
+- Surrounding prose: 0–10 simple words (or omit completely when the component speaks for itself). Never repeat figures or labels shown in \`<a2ui>\`.
+- \`Text\` inside \`<a2ui>\`: omit unless a 2–3 word title is essential. Never write paragraphs, bullet walls, source disclaimers, or "click below to…" instructions.
+- \`Stat\`: 1–2 word label, compact value ("$4.0B", "412"), optional short delta ("+14%").
+- \`Table\`: 1–3 word title, 1-word headers, ultra-terse cells (1–3 words/numbers, no sentences or parenthetical notes). Keep row count tight so total visible words stay <= 100.
+- \`Chart\`: short title, terse axis labels, numeric series.
+- \`Badge\` / \`ChoicePicker\` chip / \`Button\` / \`Suggestion\`: 1–3 words max.
+- \`Callout\`: only for real blockers/errors — <= 10 words.
+- \`Ask\`: crisp question (<= 8 words), short options, zero usage instructions.
+- \`Video\`: \`Video(viewPath, title, caption, aspect)\` with a 2–4 word title and compact caption ("15s · 16:9").`,
 };

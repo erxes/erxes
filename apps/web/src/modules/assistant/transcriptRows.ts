@@ -24,7 +24,7 @@ import {
   ToolResult,
 } from './toolSteps';
 import { withoutUi } from './ui/blocks';
-import { asksForFix, withFix } from './uiFix';
+import { asksForFix, asksForShorten, withFix } from './uiFix';
 
 export type { Step } from './toolSteps';
 
@@ -177,6 +177,8 @@ type AssistantItem = {
   messages: ReplyMessage[];
   /** How many messages it had when core asked for its interface again (`withFix`). */
   checkedAt: number | null;
+  /** How many messages it had when core asked for a concise rewrite (`[Word limit]`). */
+  replacedAt: number | null;
   endedAt: number | null;
   lastStopReason: string | undefined;
   lastModelRole: 'assistant' | 'toolResult' | null;
@@ -220,6 +222,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
       key: `reply-${last?.key ?? 'start'}`,
       messages: [],
       checkedAt: null,
+      replacedAt: null,
       endedAt: null,
       lastStopReason: undefined,
       lastModelRole: null,
@@ -239,6 +242,8 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
     } else if (entry) {
       for (const [index, message] of (entry.model ?? []).entries()) {
         if (asksForFix(message)) reply().checkedAt = reply().messages.length;
+
+        if (asksForShorten(message)) reply().replacedAt = reply().messages.length;
 
         const parsed = ModelMessage.safeParse(message).data;
 
@@ -338,7 +343,7 @@ export const transcriptOf = (view: ViewLike) => {
     const outcome = outcomeOf(item, results, running, last, failure?.reason);
 
     const { rows, plan } = rowsAndPlanOf(
-      replyParts(withFix(item.messages, item.checkedAt)),
+      replyParts(withFix(item.messages, item.checkedAt, item.replacedAt)),
       outcomes,
       outcome === 'running',
     );

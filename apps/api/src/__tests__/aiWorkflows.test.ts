@@ -184,7 +184,7 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     ).toEqual([]);
   });
 
-  it('strips malformed interface blocks, refuses separate HTML reports, and sends optional email', async () => {
+  it('strips malformed interface blocks, attaches report artifacts when created, and sends optional email', async () => {
     let triedReport = false;
 
     model.script(() => {
@@ -229,7 +229,7 @@ describe('AI workflows', { timeout: 120_000 }, () => {
       );
 
       expect(posted?.body).toBe('Pipeline summary ran: two new leads joined today.');
-      expect(posted?.artifacts).toEqual([]);
+      expect(posted?.artifacts).toMatchObject([{ format: 'report', title: 'Pipeline report' }]);
 
       const [told] = await toldOf(id);
 

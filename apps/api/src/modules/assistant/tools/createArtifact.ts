@@ -16,7 +16,6 @@ import {
 } from '~/modules/agents/workspace/workspace.service';
 import type { WorkspaceToolScope } from '~/modules/agents/workspace/workspaceTools';
 import { reportSource } from '../reportSource';
-import { startedByWorkflow } from './workflowRun';
 
 const log = logger.child({ component: 'assistant' });
 
@@ -165,12 +164,6 @@ export const createArtifactTool = (scope: WorkspaceToolScope) =>
       'Deliver a file the member asked for: a report or dashboard, a CSV table or a Markdown document. Pass either inline content or a workspacePath saved by runCode or writeWorkspace. The chat shows its title and description, and opens it beside the chat with downloads (a report also as PDF and as a page anyone with its link can open, CSV also as Excel, Markdown also as Word and PDF). It is also saved to your files under artifacts/, where one of the same title replaces it. Never use it for an ordinary answer, a greeting or a question. It changes no workspace records.',
     input: ArtifactInput,
     execute: async (input, call) => {
-      if (input.format === 'report' && (await startedByWorkflow(call))) {
-        throw new Error(
-          'Workflow runs deliver results directly in chat, not as separate HTML reports. Write the update directly in your chat reply with concise prose and an <a2ui> block when structured.',
-        );
-      }
-
       const hasContent = input.content !== undefined;
       const hasPath = input.workspacePath !== undefined;
 

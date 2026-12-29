@@ -250,7 +250,7 @@ export const ASSISTANT_COMPONENT_APIS: ComponentApi[] = [
 
 const INSTRUCTIONS = `Lay a surface out with Column and Row; put related content in a Card.
 
-Minimize text everywhere inside A2UI surfaces — let numbers, charts, badges, tables and controls speak. Keep labels 1–3 words, Table headers 1–2 words, Table cells terse (no sentences or parenthetical disclaimers), ChoicePicker hints 2–4 words, Callout body at most one short line, and Suggestions 2–5 words. Never put prose paragraphs, bullet essays, or instructions telling the member how to click buttons or chips inside A2UI.
+Chat word budget: aim for 1–10 simple words by default and never exceed 100 visible words total (prose outside <a2ui> plus visible words rendered inside A2UI components; A2UI component syntax does not count). Let Stats, Charts, short Tables, Badges, Flows, Videos and controls carry structure with 1–3 word labels and compact values. Never write prose paragraphs, bullet essays, source disclaimers, or instructions telling the member how to tap buttons or chips. If the member genuinely needs a report or document over 100 words, deliver it with createArtifact and still reply in 1–10 simple words (max 100).
 
 Text renders Markdown. A record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] inside a Text or a Table cell shows as a live link with the record's current name, so write the reference in place of the name.
 
