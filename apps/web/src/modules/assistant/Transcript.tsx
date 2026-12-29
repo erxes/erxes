@@ -1,9 +1,9 @@
 import { IconAlertTriangle, IconArrowDown } from '@tabler/icons-react';
-import { Button, Spinner } from 'erxes-ui';
+import { Button, cn, Spinner } from 'erxes-ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AssistantTurn, type TranscriptActions } from './AssistantTurn';
-import type { TranscriptMessage } from './transcriptRows';
+import { OUTGOING, type TranscriptMessage } from './transcriptRows';
 import { UserMessage } from './UserMessage';
 
 export { type TranscriptActions, WorkingRow } from './AssistantTurn';
@@ -202,7 +202,7 @@ export const Transcript = ({
   const { scroller, list, onScroll, away, toLatest } = useFollowBottom(messages, history);
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="@container/chat relative flex min-h-0 flex-1 flex-col">
       <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
         <ol ref={list} className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-5 pb-8">
           {history && <EarlierRow history={history} />}
@@ -210,7 +210,11 @@ export const Transcript = ({
             <li
               key={message.key}
               data-row={message.role === 'user' ? message.key : undefined}
-              className="animate-in fade-in slide-in-from-bottom-1"
+              // A sent message came in as it was sent; the server's copy takes its place quietly.
+              className={cn(
+                (message.role === 'assistant' || message.key === OUTGOING) &&
+                  'animate-in fade-in slide-in-from-bottom-1',
+              )}
             >
               {message.role === 'user' ? (
                 <UserMessage parts={message.parts} postedBy={message.postedBy} />

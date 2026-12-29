@@ -63,8 +63,10 @@ const ChatFoot = ({
 }) => (
   <div
     className={cn(
-      'relative px-3 pb-3',
+      'relative',
+      compact ? 'px-4 pb-4 pt-1' : 'px-3 pb-3',
       !empty &&
+        !compact &&
         'before:pointer-events-none before:absolute before:inset-x-0 before:-top-8 before:h-8 before:bg-linear-to-t before:from-background before:to-transparent',
     )}
   >
@@ -117,12 +119,12 @@ const useChatDrop = (enabled: boolean) => {
 };
 
 /**
- * The page a message carries. An AI employee's own page is no context for it, and neither is
- * Today for the chat drawn on it (`compact`), unless a record is open beside it.
+ * The page a message carries. An AI employee's own page is no context for it, and neither is the
+ * page a chat is drawn on (`onPage`), unless a record is open beside it.
  */
-const useSentPage = (teamAgent: TeamAgent | null, compact: boolean): PageContext => {
+const useSentPage = (teamAgent: TeamAgent | null, onPage: boolean): PageContext => {
   const { page, hide } = usePageContext();
-  const useless = teamAgent !== null || (compact && !page?.record);
+  const useless = teamAgent !== null || (onPage && !page?.record);
 
   return { page: useless ? null : page, hide };
 };
@@ -154,8 +156,8 @@ export const Conversation = ({
   onGone,
 }: ConversationProps) => {
   const thread = useThread(tab.threadId);
-  const teamAgent = useChatEmployee(thread.data?.actsAs);
-  const context = useSentPage(teamAgent, compact);
+  const teamAgent = useChatEmployee(thread.data?.actsAs ?? tab.actsAs);
+  const context = useSentPage(teamAgent, onPage);
   const view = useConversation({ tab, onThreadId, open, page: context.page, takesAsks: !compact });
   const { transcript } = view;
   const agent = useChatAgent(view.agent);

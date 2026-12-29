@@ -3,6 +3,7 @@ import { type automations, type Db, runAs, savepoint } from '@erxes/core-db';
 import { ORPCError } from '@orpc/server';
 import { fromDatabase } from '~/http/errors';
 import { withRunCause } from '~/lib/causation';
+import { orgTimezone, parseZonedDateTime } from '~/lib/orgTime';
 import { coreAction } from './actions/catalog';
 import type { ActionContext } from './actions/context';
 import { type Cursor, enterArm, nextCursor, splitPath } from './cursor';
@@ -63,15 +64,22 @@ export const armConditions = (step: AutomationStep) => {
 
 const SECONDS = { minutes: 60, hours: 3600, days: 86_400 } as const;
 
-const delayUntil = (step: Extract<AutomationStep, { type: 'delay' }>, context: RunContext) => {
+const delayUntil = async (
+  tx: Db,
+  step: Extract<AutomationStep, { type: 'delay' }>,
+  context: RunContext,
+) => {
   if (step.until) {
-    const rendered = render(step.until, context);
-    const time = typeof rendered === 'string' ? Date.parse(rendered) : Number.NaN;
+    const timeZone = await orgTimezone(tx);
+    const rendered = render(step.until, context, timeZone);
 
-    if (Number.isNaN(time))
+    const when =
+      typeof rendered === 'string' ? parseZonedDateTime(rendered, timeZone) : new Date(Number.NaN);
+
+    if (Number.isNaN(when.getTime()))
       throw new Error(`${JSON.stringify(rendered)} is not a date to wait until`);
 
-    return new Date(time);
+    return when;
   }
 
   return new Date(Date.now() + SECONDS[step.unit ?? 'minutes'] * (step.amount ?? 1) * 1000);
@@ -178,7 +186,7 @@ export const runStep = async (state: StepState, step: AutomationStep): Promise<S
     case 'delay': {
       // First time here: wait. Woken up: carry on.
       if (run.status !== 'waiting') {
-        const until = delayUntil(step, context);
+        const until = await delayUntil(state.tx, step, context);
 
         if (until.getTime() > Date.now()) return { kind: 'wait', until, event: null };
       }

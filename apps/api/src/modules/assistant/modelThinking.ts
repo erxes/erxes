@@ -1,10 +1,11 @@
+import { getSupportedThinkingLevels } from '@earendil-works/pi-ai/models';
 import { type AssistantThinkingLevel, type AssistantProvider } from '@erxes/core-contract';
 import {
   ASSISTANT_THINKING_LEVELS,
   type ASSISTANT_THINKING_KINDS,
 } from '@erxes/core-db/assistantEnums';
 import { findModelsDevModel } from './modelsDev';
-import { customFamilyOf, customProviderOf } from './providers';
+import { customFamilyOf, customProviderOf, knownModelOf } from './providers';
 
 type ThinkingKind = (typeof ASSISTANT_THINKING_KINDS)[number];
 
@@ -12,6 +13,8 @@ interface Thinking {
   kind: ThinkingKind;
   levels: AssistantThinkingLevel[];
 }
+
+export const NO_THINKING: Thinking = { kind: 'none', levels: [] };
 
 const describedModel = (provider: AssistantProvider, model: string) => {
   const custom = customProviderOf(provider);
@@ -39,15 +42,26 @@ const effortThinking = (values: string[]): Thinking | null => {
   return levels.length > 0 ? { kind: 'effort', levels } : null;
 };
 
-/** How a model thinks and the levels the member can pick, from models.dev. */
-export const modelThinking = (provider: AssistantProvider, model: string): Thinking | null => {
+const knownThinking = (provider: AssistantProvider, model: string): Thinking => {
+  const known = knownModelOf(provider, model);
+
+  if (!known?.reasoning) return NO_THINKING;
+
+  const supported = new Set(getSupportedThinkingLevels(known));
+  const levels = ASSISTANT_THINKING_LEVELS.filter((level) => supported.has(level));
+
+  return levels.length > 1 ? { kind: 'effort', levels } : { kind: 'fixed', levels: [] };
+};
+
+/** How a model thinks and the levels the member can pick, from models.dev or pi-ai's catalog. */
+export const modelThinking = (provider: AssistantProvider, model: string): Thinking => {
+  if (customProviderOf(provider)?.api === 'openai-completions') return NO_THINKING;
+
   const entry = describedModel(provider, model);
 
-  if (!entry) return null;
+  if (!entry) return knownThinking(provider, model);
 
-  if (customProviderOf(provider)?.api === 'openai-completions') return { kind: 'none', levels: [] };
-
-  if (!entry.reasoning) return { kind: 'none', levels: [] };
+  if (!entry.reasoning) return NO_THINKING;
 
   const options = entry.reasoning_options ?? [];
   const effort = options.find((option) => option.type === 'effort' && option.values);

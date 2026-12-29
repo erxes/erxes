@@ -3,6 +3,7 @@ import { IconX } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
 import { atom, useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
+import { hasUi, withoutUi } from '~/modules/assistant/ui/blocks';
 import { clock } from './clock';
 import { useJumpToMessage } from './messageJump';
 
@@ -31,9 +32,12 @@ export const useBrief = () => {
   }: Pick<ChatQuote, 'body' | 'voiceSeconds'> & { deleted?: boolean }) => {
     if (deleted) return t('deleted', 'This message was deleted.');
 
-    return voiceSeconds === null
-      ? body
-      : t('voice-message', 'Voice message, {{length}}', { length: clock(voiceSeconds) });
+    if (voiceSeconds !== null)
+      return t('voice-message', 'Voice message, {{length}}', { length: clock(voiceSeconds) });
+
+    if (hasUi(body)) return withoutUi(body) || t('interactive-view', 'Interactive view');
+
+    return body;
   };
 };
 

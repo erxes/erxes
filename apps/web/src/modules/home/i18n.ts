@@ -72,6 +72,13 @@ const en = {
     ready: 'Ready',
     customer: 'Customer agent',
   },
+  ask: {
+    who: 'Who to ask',
+    one: 'Ask {{name}}',
+    more: '+{{rest}} in the AI team',
+    placeholder: 'Ask anything',
+    shared: 'Your team sees this chat',
+  },
   work: {
     needs: 'Needs you',
     'needs-empty': 'Nothing waits for you.',
@@ -80,6 +87,18 @@ const en = {
     open: 'Open',
     build: 'Build your AI team',
     hire: 'Hire',
+    'needs-explainer': 'When an AI employee has a question or needs sign-off, it pauses here.',
+    'recent-heading': 'Recently handled',
+  },
+  team: {
+    'default-brief': 'Dedicated AI teammate ready to chat or run scheduled routines.',
+    'ready-hint': 'Click to chat or add a routine',
+    'open-chat': 'Chat',
+    'routine-more': '{{name}} +{{more}}',
+    'add-specialist': 'Add an AI employee',
+    'add-specialist-hint': 'Give it a name and role, then tell it what to do in chat',
+    'empty-hint':
+      'Give an AI employee a name and role, then tell it what to do in chat — it will remember.',
   },
 };
 
@@ -146,6 +165,13 @@ const mn: typeof en = {
     ready: 'Бэлэн',
     customer: 'Харилцагчийн агент',
   },
+  ask: {
+    who: 'Хэнээс асуух',
+    one: 'Асуух: {{name}}',
+    more: '+{{rest}} AI ажилтан',
+    placeholder: 'Юу ч асуугаарай',
+    shared: 'Багийнхан харна',
+  },
   work: {
     needs: 'Таныг хүлээж байна',
     'needs-empty': 'Таныг хүлээж буй зүйл алга.',
@@ -154,6 +180,17 @@ const mn: typeof en = {
     open: 'Нээх',
     build: 'AI багаа бүрдүүл',
     hire: 'Ажилд авах',
+    'needs-explainer': 'AI ажилтанд асуулт гарах эсвэл баталгаажуулалт хэрэгтэй үед энд зогсдог.',
+    'recent-heading': 'Сүүлд гүйцэтгэсэн',
+  },
+  team: {
+    'default-brief': 'Чатлах эсвэл тогтмол ажил гүйцэтгэхэд бэлэн AI ажилтан.',
+    'ready-hint': 'Чатлах эсвэл хуваарь нэмэхээр дарна уу',
+    'open-chat': 'Чат',
+    'routine-more': '{{name}} +{{more}}',
+    'add-specialist': 'AI ажилтан нэмэх',
+    'add-specialist-hint': 'Нэр, үүрэг өгөөд чатаар юу хийхийг нь хэлээрэй',
+    'empty-hint': 'AI ажилтанд нэр, үүрэг өгөөд чатаар юу хийхийг нь хэлээрэй — тэр санаж авна.',
   },
 };
 

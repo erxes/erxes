@@ -120,10 +120,9 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     const systemPrompt = JSON.stringify(lastChat.filter((message) => message.role === 'system'));
     const userPrompt = JSON.stringify(lastChat.at(-1));
 
-    expect(systemPrompt).not.toContain('<a2ui>');
-    expect(systemPrompt).not.toContain('When the member asks for a file to keep');
+    expect(systemPrompt).toContain('<a2ui>');
     expect(userPrompt).toContain('direct chat');
-    expect(userPrompt).toContain('no Markdown tables');
+    expect(userPrompt).toContain('<a2ui>');
 
     const schedule = { every: 'week' as const, weekdays: [1], at: '09:00' };
 
@@ -185,7 +184,7 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     ).toEqual([]);
   });
 
-  it('strips stray interface blocks, refuses separate HTML reports, and sends optional email', async () => {
+  it('strips malformed interface blocks, attaches report artifacts when created, and sends optional email', async () => {
     let triedReport = false;
 
     model.script(() => {
@@ -230,7 +229,7 @@ describe('AI workflows', { timeout: 120_000 }, () => {
       );
 
       expect(posted?.body).toBe('Pipeline summary ran: two new leads joined today.');
-      expect(posted?.artifacts).toEqual([]);
+      expect(posted?.artifacts).toMatchObject([{ format: 'report', title: 'Pipeline report' }]);
 
       const [told] = await toldOf(id);
 

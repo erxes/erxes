@@ -7,6 +7,7 @@ import {
   callsTo,
   checked,
   click,
+  expectedOnboarded,
   heading,
   assistantPanel,
   composerFocused,
@@ -78,7 +79,7 @@ describe('a SaaS owner arriving with a password', () => {
     await render();
     await click('Skip to workspace');
 
-    await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toEqual([undefined]));
+    await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toEqual([expectedOnboarded()]));
     expect(callsTo('/users/u1')).toEqual([]);
   });
 });
@@ -130,7 +131,7 @@ describe('the owner’s five screens', () => {
     await click('Enter workspace');
 
     await vi.waitFor(() => expect(landed()).toBe('/contacts/leads'));
-    expect(callsTo('/auth/onboarded')).toEqual([undefined]);
+    expect(callsTo('/auth/onboarded')).toEqual([expectedOnboarded()]);
     expect(callsTo('/auth/appearance')).toEqual([]);
   });
 
@@ -303,7 +304,7 @@ describe('the last screen', () => {
 
     await vi.waitFor(() => expect(landed()).toBe('/contacts/leads'));
     expect(text()).not.toContain('Connect AI');
-    expect(callsTo('/auth/onboarded')).toEqual([undefined]);
+    expect(callsTo('/auth/onboarded')).toEqual([expectedOnboarded()]);
     await vi.waitFor(() =>
       expect(sentToAssistant()).toEqual([
         'Set up Acme with me. Business: Store. First: Track leads.',

@@ -297,35 +297,56 @@ describe('the AI team on Home', () => {
   });
 });
 
-const titles = (page: Element) => [...page.querySelectorAll('h2')].map((h) => h.textContent);
+const pressed = (page: Element) =>
+  [...page.querySelectorAll('[aria-pressed="true"]')].map((face) =>
+    face.getAttribute('aria-label'),
+  );
 
-describe('Today', () => {
-  it('opens with a chat with the assistant, the AI team and what needs the member', async () => {
+const labelled = (page: Element, name: string) =>
+  page.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
+
+describe('Home', () => {
+  it('asks the assistant first, and opens what waits for the member on a click', async () => {
     const { HomePage } = await import('../HomePage');
 
-    const page = await mount('/', 'How can I help?', createElement(HomePage));
+    server.works = [...WORKS, workOf('user-12', 'done')];
 
-    expect(titles(page)).toEqual(['Assistant', 'AI team', 'Needs you']);
-    expect(page.querySelector('textarea')).not.toBeNull();
-    expect(page.textContent).toContain('Every Monday at 9:00, summarize new leads');
-    // The chat is on the page it would pick from.
-    expect(page.querySelector('[aria-label="Select part of the page"]')).toBeNull();
+    const page = await mount('/', 'Needs you', createElement(HomePage));
+
+    expect(pressed(page)).toEqual(['Ask Assistant']);
+    expect(page.querySelector('textarea')?.placeholder).toBe('Ask anything');
+
+    const waiting = page.querySelector<HTMLButtonElement>('button[aria-expanded]');
+
+    expect(page.querySelector('li')).toBeNull();
+    act(() => waiting?.click());
+    expect(page.querySelectorAll('li')).toHaveLength(1);
+    expect(page.querySelector('li')?.textContent).toContain('user-9');
   });
 
-  it('has no chat, on the page or in its catalog, for a member who may not chat', async () => {
+  it('asks the AI employee whose face is picked, and says the team sees the chat', async () => {
+    const { HomePage } = await import('../HomePage');
+
+    const page = await mount('/', 'Bat', createElement(HomePage));
+
+    await vi.waitFor(() => expect(labelled(page, 'Ask Repeats')).not.toBeNull());
+    expect(page.textContent).not.toContain('Your team sees this chat');
+    act(() => labelled(page, 'Ask Repeats')?.click());
+
+    expect(pressed(page)).toEqual(['Ask Repeats']);
+    expect(page.querySelector('textarea')?.placeholder).toBe('Message Repeats');
+    expect(page.textContent).toContain('Your team sees this chat');
+  });
+
+  it('has no box to ask, and no chat in its catalog, for a member who may not chat', async () => {
     const { HomePage } = await import('../HomePage');
 
     member.chats = false;
 
-    const page = await mount('/', 'Needs you', createElement(HomePage));
+    const page = await mount('/', 'Bat', createElement(HomePage));
 
-    expect(titles(page)).toEqual(['AI team', 'Needs you']);
-
-    const customize = [...page.querySelectorAll('button')].find(
-      (button) => button.textContent === 'Customize',
-    );
-
-    act(() => customize?.click());
+    expect(page.querySelector('textarea')).toBeNull();
+    act(() => labelled(page, 'Customize')?.click());
     await vi.waitFor(() => expect(page.querySelector('aside')?.textContent).toContain('AI team'));
     expect(page.querySelector('aside')?.textContent).not.toContain('Assistant');
   });

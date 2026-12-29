@@ -50,9 +50,10 @@ export interface FilterColumn {
 /** The fields a list can be filtered by, keyed by the rules' paths (`subject.<name>`). */
 export type FilterFields = Record<string, FilterColumn>;
 
-/** "Me" in a member rule: the member asking, if a member is. */
+/** "Me" in a member rule and the organisation's time zone for day-based date rules. */
 export interface FilterContext {
   me?: string | null;
+  timeZone?: string;
 }
 
 /** A list's `filter` query parameter: the condition group as JSON. */
@@ -144,6 +145,9 @@ const monthDayOf = (day: SQL | Column) =>
 /** A month-day worked out once per query (a subquery), not once per row. */
 const once = (bound: SQL) => sql`(select (${bound})::smallint)`;
 
+const currentDaySql = (timeZone?: string) =>
+  timeZone ? sql`((now() at time zone ${timeZone})::date)` : sql`current_date`;
+
 /**
  * "Within the next n days, any year", over a month-day expression; the window may run past 31
  * December. Two ranges whose bounds depend only on today: from today to the window's end (or to
@@ -151,13 +155,14 @@ const once = (bound: SQL) => sql`(select (${bound})::smallint)`;
  * it doesn't). Plain ranges let an index on the month-day serve them, and each bound is a
  * subquery, worked out once per query instead of once per row.
  */
-const anniversary = (monthDay: SQL, value: unknown) => {
+const anniversary = (monthDay: SQL, value: unknown, timeZone?: string) => {
   const days = number(spanOf(value).amount);
 
   if (days < 0 || days > 366) throw invalidFilter('Between 0 and 366 days');
 
-  const from = monthDayOf(sql`current_date`);
-  const to = monthDayOf(sql`(current_date + ${days}::int)`);
+  const today = currentDaySql(timeZone);
+  const from = monthDayOf(today);
+  const to = monthDayOf(sql`(${today} + ${days}::int)`);
   const wraps = sql`${to} < ${from}`;
 
   return sql`(${monthDay} between ${once(from)} and ${once(sql`case when ${wraps} then 1231 else ${to} end`)}
@@ -171,21 +176,33 @@ export const compileDate = (
   value: unknown,
   dateOnly: boolean,
   monthDay?: SQL,
+  timeZone?: string,
 ): SQL | undefined => {
-  const today = dateOnly ? sql`current_date` : sql`now()`;
+  const todayDay = currentDaySql(timeZone);
+  const today = dateOnly ? todayDay : sql`now()`;
 
   const shift = (sign: '+' | '-') =>
     dateOnly
-      ? sql`(current_date ${sql.raw(sign)} ${interval(value)})::date`
+      ? sql`(${todayDay} ${sql.raw(sign)} ${interval(value)})::date`
       : sql`now() ${sql.raw(sign)} ${interval(value)}`;
 
   // A day compares with the column as it is, so its index applies: on a timestamp, "on D" is
-  // from D's start to the next day's, "after D" from the next day's start. The bounds are cast to
-  // the column's type: a date-to-timestamp comparison isn't leakproof, and row level security
-  // keeps such a condition out of the index.
-  const cast = sql.raw(dateOnly ? 'date' : 'timestamptz');
-  const start = () => sql`${text(value)}::date::${cast}`;
-  const end = () => sql`(${text(value)}::date + 1)::${cast}`;
+  // from D's start to the next day's, "after D" from the next day's start, on the organisation's
+  // clock when given. The bounds are cast to the column's type: a date-to-timestamp comparison
+  // isn't leakproof, and row level security keeps such a condition out of the index.
+  const start = () =>
+    dateOnly
+      ? sql`${text(value)}::date`
+      : timeZone
+        ? sql`((${text(value)}::date)::timestamp at time zone ${timeZone})`
+        : sql`${text(value)}::date::timestamptz`;
+
+  const end = () =>
+    dateOnly
+      ? sql`(${text(value)}::date + 1)::date`
+      : timeZone
+        ? sql`(((${text(value)}::date + 1)::timestamp) at time zone ${timeZone})`
+        : sql`(${text(value)}::date + 1)::timestamptz`;
 
   const on = () =>
     dateOnly ? sql`${x} = ${start()}` : sql`(${x} >= ${start()} and ${x} < ${end()})`;
@@ -219,7 +236,7 @@ export const compileDate = (
       return sql`(${x} >= ${today} and ${x} <= ${shift('+')})`;
 
     case 'anniversary_within':
-      return sql`(${x} is not null and ${anniversary(monthDay ?? monthDayOf(x), value)})`;
+      return sql`(${x} is not null and ${anniversary(monthDay ?? monthDayOf(x), value, timeZone)})`;
 
     default:
       return undefined;
@@ -372,7 +389,7 @@ export const compileColumn = (
     : field.type === 'number'
       ? compileNumber(x, rule)
       : field.type === 'date'
-        ? compileDate(x, op, rule.value, Boolean(field.dateOnly), field.monthDay)
+        ? compileDate(x, op, rule.value, Boolean(field.dateOnly), field.monthDay, context.timeZone)
         : isId(field)
           ? compileId(field, rule, context)
           : field.type === 'boolean'

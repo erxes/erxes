@@ -21,8 +21,8 @@ const config: KnipConfig = {
     },
     // Entries from package.json (main, exports), rsbuild.config.ts and tsdown.config.ts count too.
     'apps/api': {
-      entry: ['scripts/*.ts', 'src/**/*.test.ts'],
-      project: ['src/**/*.ts', 'scripts/**/*.ts'],
+      entry: ['scripts/*.ts', 'src/**/*.test.ts', 'src/modules/assistant/video/studio/index.ts'],
+      project: ['src/**/*.{ts,tsx}', 'scripts/**/*.ts'],
     },
     'apps/web': {
       // The opt-in perf scripts, run by hand with `pnpm perf` and `pnpm perf:seed`.

@@ -1,7 +1,5 @@
-import { IconLayoutDashboard } from '@tabler/icons-react';
-import { cn, Empty } from 'erxes-ui';
+import { cn } from 'erxes-ui';
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import {
   DASHBOARD_EDIT_STACK_BELOW_WIDTH,
   DASHBOARD_GRID_GAP,
@@ -19,35 +17,23 @@ const tileHeight = (rows: number) => rows * DASHBOARD_ROW_HEIGHT + (rows - 1) * 
 /** A tile's place on the grid: its column and row, and how many of each it spans. */
 const GridCell = ({
   item: { x, y, w, h },
+  at = 0,
   className,
   children,
 }: {
   item: Pick<TDashboardItem, 'x' | 'y' | 'w' | 'h'>;
+  /** Its turn to settle in. */
+  at?: number;
   className?: string;
   children?: ReactNode;
 }) => (
   <div
     className={cn('col-start-(--x) col-span-(--w) row-start-(--y) row-span-(--h)', className)}
-    style={{ '--x': x + 1, '--y': y + 1, '--w': w, '--h': h }}
+    style={{ '--x': x + 1, '--y': y + 1, '--w': w, '--h': h, '--step-index': at }}
   >
     {children}
   </div>
 );
-
-const HomeDashboardEmptyState = () => {
-  const { t } = useTranslation('common', { keyPrefix: 'home.dashboard' });
-
-  return (
-    <Empty variant="outline">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconLayoutDashboard />
-        </Empty.Media>
-        <Empty.Description>{t('empty')}</Empty.Description>
-      </Empty.Header>
-    </Empty>
-  );
-};
 
 export const HomeDashboard = () => {
   const { width, containerRef, mounted } = useContainerWidth<HTMLDivElement>();
@@ -60,19 +46,14 @@ export const HomeDashboard = () => {
     width < (isEditing ? DASHBOARD_EDIT_STACK_BELOW_WIDTH : DASHBOARD_STACK_BELOW_WIDTH);
 
   const renderContent = () => {
-    // While editing the empty grid stays, so a widget can be dropped on it
-    if (!tiles.length && !isEditing) {
-      return <HomeDashboardEmptyState />;
-    }
-
     if (isStacked) {
       return (
         <div className="flex flex-col gap-4">
-          {tiles.map(({ item, widget }) => (
+          {tiles.map(({ item, widget }, at) => (
             <div
               key={item.id}
-              className="h-(--tile-height)"
-              style={{ '--tile-height': `${tileHeight(item.h)}px` }}
+              className="h-(--tile-height) tile-enter"
+              style={{ '--tile-height': `${tileHeight(item.h)}px`, '--step-index': at }}
             >
               <DashboardTile item={item} widget={widget} />
             </div>
@@ -87,15 +68,19 @@ export const HomeDashboard = () => {
         className={cn(
           'grid grid-cols-12 auto-rows-10 gap-4',
           isEditing &&
-            'min-h-96 rounded-xl outline-2 outline-offset-8 outline-dashed outline-border',
+            'min-h-96 rounded-2xl outline-2 outline-offset-8 outline-dashed outline-border',
           activeId && 'select-none',
         )}
       >
-        {tiles.map(({ item, widget }) => (
+        {tiles.map(({ item, widget }, at) => (
           <GridCell
             key={item.id}
             item={item}
-            className={cn('min-w-0', activeId === item.id && 'z-20 opacity-90 shadow-lg')}
+            at={at}
+            className={cn(
+              'min-w-0 tile-enter',
+              activeId === item.id && 'z-20 opacity-90 shadow-lg',
+            )}
           >
             <DashboardTile
               item={item}
@@ -107,7 +92,7 @@ export const HomeDashboard = () => {
         {dropPreview && (
           <GridCell
             item={dropPreview}
-            className="pointer-events-none rounded-xl border-2 border-dashed border-primary/50 bg-primary/10"
+            className="pointer-events-none rounded-2xl border-2 border-dashed border-primary/50 bg-primary/10"
           />
         )}
       </div>

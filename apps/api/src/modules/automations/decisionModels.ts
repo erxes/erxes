@@ -11,7 +11,6 @@ import { providerErrorMessage, sanitizeProviderMessage } from '~/modules/assista
 import { manages } from '~/modules/integrations/connectable';
 import { ensureOffered } from '~/modules/integrations/registry';
 import { clientOf, connectionsWithSecret } from '~/modules/integrations/connections';
-import { ownFirst, pickable } from '~/modules/integrations/scopes';
 
 const log = logger.child({ component: 'automations' });
 
@@ -193,9 +192,8 @@ const openDecisionClient = async (provider: DecisionProvider, connectionId?: str
       and(
         eq(integrationConnections.key, integration.key),
         eq(integrationConnections.status, 'active'),
-        pickable(),
       ),
-    ).orderBy(ownFirst, asc(integrationConnections.createdAt), asc(integrationConnections.id));
+    ).orderBy(asc(integrationConnections.createdAt), asc(integrationConnections.id));
 
     const row = connectionId ? active.find((item) => item.id === connectionId) : active[0];
 

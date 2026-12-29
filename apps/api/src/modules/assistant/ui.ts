@@ -14,9 +14,7 @@ let cached: ReturnType<typeof createProcessor> | undefined;
 const processor = () => (cached ??= createProcessor());
 
 export const UI_EXAMPLES = [
-  `## Top customers, October 2026
-
-Ranked by paid orders.
+  `Top customers, Oct 2026.
 
 <a2ui>
 surface("top-customers")
@@ -26,11 +24,7 @@ table = Table([{label: "Customer"}, {label: "Revenue", align: "end"}], [["[[ref:
 actions = Row([Button(Text("Email these customers"), "primary", Event("email_top_customers")), Button(Text("Show all 148"), "default", Event("show_all_customers"))])
 next = Suggestions(["Compare to September", "Only new customers"])
 </a2ui>`,
-  `## New task
-
-I need two details before I create the task.
-
-<a2ui>
+  `<a2ui>
 surface("new-task")
 $/form/priority = ["normal"]
 $/form/assignee = []
@@ -49,15 +43,13 @@ root = Ask("Where should the offer go out?", channel, send)
 channel = ChoicePicker(_, "mutuallyExclusive", [{label: "Email", value: "email", icon: "mail", hint: "Newsletter list"}, {label: "SMS", value: "sms", icon: "phone", hint: "Customers with a phone"}, {label: "Messenger", value: "messenger", icon: "message", hint: "Recent chats"}], $/form/channel, "cards")
 send = Button(Text("Next"), "primary", Event("pick_channel", {channel: $/form/channel}))
 </a2ui>`,
-  `Sign in to Fal.ai here; I won't see your key.
+  `Sign in to Fal.ai.
 
 <a2ui>
 surface("connect-fal")
 root = Connect("mcp", "https://mcp.fal.ai/mcp-relay", "Fal.ai")
 </a2ui>`,
-  `## Monday lead report
-
-Lead Reporter is hired and starts next Monday.
+  `Lead Reporter hired.
 
 <a2ui>
 surface("monday-lead-report")
@@ -75,7 +67,17 @@ export const uiFormat = () => processor().promptSnippet;
  */
 export const uiParts = (text: string) => processor().parseResponse(text);
 
+const hasUnterminatedUiBlock = (text: string) => {
+  const lastOpen = text.lastIndexOf('<a2ui>');
+
+  if (lastOpen < 0) return false;
+
+  return text.indexOf('</a2ui>', lastOpen + '<a2ui>'.length) < 0;
+};
+
 export const uiProblem = (reply: string) => {
+  if (hasUnterminatedUiBlock(reply)) return 'Unclosed <a2ui> block';
+
   try {
     uiParts(reply);
 
@@ -85,4 +87,20 @@ export const uiProblem = (reply: string) => {
 
     throw error;
   }
+};
+
+/** Removes `<a2ui>...</a2ui>` blocks from text for plain previews, notices and external bridges. */
+export const stripUiBlocks = (text: string, replacement = '') =>
+  text
+    .replaceAll(/<a2ui>[\s\S]*?(?:<\/a2ui>|$)/g, replacement)
+    .replaceAll(/\n{3,}/g, '\n\n')
+    .trim();
+
+/** Keeps valid `<a2ui>` blocks intact and strips malformed ones so chat never renders raw syntax. */
+export const safeUiBody = (text: string) => {
+  const trimmed = text.trim();
+
+  if (!trimmed.includes('<a2ui>')) return trimmed;
+
+  return uiProblem(trimmed) === null ? trimmed : stripUiBlocks(trimmed);
 };

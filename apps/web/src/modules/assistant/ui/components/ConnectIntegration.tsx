@@ -1,8 +1,7 @@
-import type { IntegrationScope, VaultConnection } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconLogin2, IconPlugConnected } from '@tabler/icons-react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, buttonVariants, cn, Spinner, useToast } from 'erxes-ui';
+import { useMutation } from '@tanstack/react-query';
+import { Spinner, useToast } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -12,10 +11,6 @@ import {
   IntegrationMark,
   useIntegrationText,
 } from '~/modules/settings/integrations/IntegrationStatusBadge';
-import {
-  ConnectionScopePicker,
-  useConnectionScope,
-} from '~/modules/settings/vault/ConnectionScope';
 import { connectsThroughApp } from '~/modules/settings/vault/GithubAppPicker';
 import { KeysFields, useKeysForm } from '~/modules/settings/vault/KeysForm';
 import { useKeyedIntegrations } from '~/modules/settings/vault/useVault';
@@ -36,12 +31,11 @@ const useFailed = () => {
   return (error: unknown) => toast({ variant: 'destructive', title: messageOf(error) });
 };
 
-const SignIn = ({ card, integration, brand, scope: wanted }: FormProps) => {
+const SignIn = ({ card, integration, brand }: FormProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
   const returnTo = useReturnTo();
   const rememberSignIn = useRememberSignIn();
   const onError = useFailed();
-  const { open, scope, setScope } = useConnectionScope(integration, wanted);
 
   const authorize = useMutation(
     orpc.integrations.authorize.mutationOptions({
@@ -52,7 +46,6 @@ const SignIn = ({ card, integration, brand, scope: wanted }: FormProps) => {
 
   return (
     <>
-      <ConnectionScopePicker open={open} scope={scope} onChange={setScope} />
       {!integration.oauth?.client && (
         <Link
           to={paths.settings.integration(integration.key)}
@@ -61,28 +54,27 @@ const SignIn = ({ card, integration, brand, scope: wanted }: FormProps) => {
           {t('set-up-app', 'Set up the app first')}
         </Link>
       )}
-      <Button
-        size="sm"
-        className="self-end"
+      <button
+        type="button"
+        className="a2-btn a2-btn-primary a2-btn-sm self-end"
         disabled={!integration.oauth?.client || authorize.isPending}
         onClick={() => {
           rememberSignIn(card);
-          authorize.mutate({ key: integration.key, scope, returnTo });
+          authorize.mutate({ key: integration.key, returnTo });
         }}
       >
-        <IconLogin2 />
+        <IconLogin2 aria-hidden className="size-3.5" />
         {t('sign-in-with', 'Sign in with {{name}}', { name: brand })}
-      </Button>
+      </button>
     </>
   );
 };
 
-const KeysForm = ({ integration, brand, scope: wanted, onDone }: FormProps) => {
+const KeysForm = ({ integration, brand, onDone }: FormProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
   const [done, setDone] = useState(false);
 
   const form = useKeysForm(integration, {
-    scope: wanted,
     onConnected: (connection) => {
       setDone(true);
       onDone({ kind: 'integration', id: connection.id, name: connection.name });
@@ -92,72 +84,47 @@ const KeysForm = ({ integration, brand, scope: wanted, onDone }: FormProps) => {
 
   if (done) return <ConnectedRow />;
 
-  if (form.scope === 'org' && connectsThroughApp(integration.key)) {
+  if (connectsThroughApp(integration.key)) {
     return (
-      <>
-        <ConnectionScopePicker open={form.open} scope={form.scope} onChange={form.setScope} />
-        <Link
-          to={paths.settings.integration(integration.key)}
-          className={cn(buttonVariants({ size: 'sm' }), 'self-end')}
-        >
-          <IconPlugConnected />
-          {t('github-org', 'Connect in Settings')}
-        </Link>
-      </>
+      <Link
+        to={paths.settings.integration(integration.key)}
+        className="a2-btn a2-btn-primary a2-btn-sm self-end"
+      >
+        <IconPlugConnected aria-hidden className="size-3.5" />
+        {t('github-org', 'Connect in Settings')}
+      </Link>
     );
   }
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className="a2-connect-form flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
         form.submit();
       }}
     >
       <KeysFields form={form} />
-      <Button type="submit" size="sm" className="self-end" disabled={!form.complete || form.saving}>
-        <IconPlugConnected />
+      <button
+        type="submit"
+        className="a2-btn a2-btn-primary a2-btn-sm self-end"
+        disabled={!form.complete || form.saving}
+      >
+        <IconPlugConnected aria-hidden className="size-3.5" />
         {t('connect-named', 'Connect {{name}}', { name: brand })}
-      </Button>
+      </button>
     </form>
   );
 };
 
-const scopeOf = (connection: VaultConnection): IntegrationScope =>
-  connection.ownerId === null ? 'org' : 'personal';
-
-const connectedIn = (rows: VaultConnection[], key: string, scope: IntegrationScope) =>
-  rows.some((row) => row.key === key && row.status === 'active' && scopeOf(row) === scope);
-
 const IntegrationCard = (props: ConnectProps & { integration: Integration }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
-  const { integration, live, returned, scope } = props;
+  const { integration, live, returned } = props;
   const brand = useIntegrationText()(integration).name;
   const [again, setAgain] = useState(false);
   const mark = <IntegrationMark integration={integration} />;
   const title = props.label ?? brand;
-
-  const connections = useQuery(
-    orpc.integrations.connections.queryOptions({
-      input: { key: integration.key },
-      enabled: Boolean(scope),
-    }),
-  );
-
-  if (scope && connections.isError) {
-    return (
-      <ConnectCard title={title} mark={mark}>
-        <Problem text={messageOf(connections.error)} onRetry={() => void connections.refetch()} />
-      </ConnectCard>
-    );
-  }
-
-  if (scope && connections.isPending) return <Spinner />;
-
-  const connected = scope
-    ? connectedIn(connections.data?.data ?? [], integration.key, scope)
-    : integration.status.state === 'connected';
+  const connected = integration.status.state === 'connected';
 
   if (returned.done || (connected && !again)) {
     return (

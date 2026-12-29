@@ -306,13 +306,16 @@ describe("choosing an AI employee's model", () => {
     await vi.waitFor(() => expect(server.saved).toEqual([{ provider: 'openai', model: 'gpt-5' }]));
   });
 
-  it('names the providers connected only for the member, which it cannot run on', async () => {
+  it('says when no AI provider is connected for the organization', async () => {
     server.models = [];
     server.agent = { ...EMPLOYEE, runsOn: null };
 
-    const page = await open(`${PAGE}?tab=about`, 'Connected only for you: OpenAI, Anthropic.');
+    const page = await open(
+      `${PAGE}?tab=about`,
+      'No AI provider is connected for the organization.',
+    );
 
-    expect(page.textContent).toContain('No AI provider is connected for the organization.');
+    expect(page.textContent).not.toContain('Connected only for you');
   });
 
   it('shows who does not manage AI settings what it runs on, and why it is not theirs to change', async () => {

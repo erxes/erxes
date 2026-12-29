@@ -9,17 +9,16 @@ import type { Keys } from '@erxes/plugin-sdk/integrations';
 import { type ClientOptions, type KeyedIntegration, sealedValues, splitValues } from './define';
 import { freshKeys } from './oauth';
 import { keyedOf } from './registry';
-import { withinReach } from './scopes';
 
 export type ConnectionRow = WithSecret<typeof integrationConnections.$inferSelect>;
 
-/** The connections matching `where` that the caller reaches, with their secrets. */
+/** The connections matching `where`, with their secrets. */
 export const connectionsWithSecret = (client: Db, where?: SQL) =>
   client
     .select({ ...getTableColumns(integrationConnections), secret: secrets })
     .from(integrationConnections)
     .innerJoin(secrets, eq(secrets.id, integrationConnections.secretId))
-    .where(withinReach(where));
+    .where(where);
 
 export const keysOf = (integration: KeyedIntegration, row: ConnectionRow) =>
   integration.keys.parse({ ...row.settings, ...sealedValues(openSecret(row.secret)) });
@@ -92,7 +91,7 @@ export const listConnections = async (client: Db, keys: string[]) => ({
     client
       .select()
       .from(integrationConnections)
-      .where(withinReach(inArray(integrationConnections.key, keys)))
+      .where(inArray(integrationConnections.key, keys))
       .orderBy(integrationConnections.createdAt)
       .limit(limit),
   ),

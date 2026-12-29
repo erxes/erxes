@@ -3,6 +3,7 @@ import { asc, and, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { can } from '~/http/access';
 import { wholeList } from '~/lib/keyset';
+import { localDateTime, orgTimezone } from '~/lib/orgTime';
 import { employeeLink } from '~/modules/agents/links';
 import { agentTool } from '~/modules/agents/tool';
 import { listAutomations } from '~/modules/automations/automations.service';
@@ -67,7 +68,7 @@ const aiWorkflows = async (tx: Db) =>
     return step ? [{ ...workflow, employee: step.agentId, goal: step.goal }] : [];
   });
 
-const teamOf = async (tx: Db, memberId: string, seesWorkflows: boolean) => {
+const teamOf = async (tx: Db, memberId: string, seesWorkflows: boolean, timeZone: string) => {
   const employees = await wholeList((limit) =>
     selectEmployees(tx).orderBy(asc(agents.createdAt)).limit(limit),
   );
@@ -94,6 +95,7 @@ const teamOf = async (tx: Db, memberId: string, seesWorkflows: boolean) => {
           trigger: definition.trigger,
           goal: clipped(goal, TEXT_MAX),
           nextRunAt,
+          nextRunLocal: nextRunAt ? localDateTime(timeZone, nextRunAt) : null,
           stats,
           updatedAt,
         })) ?? null,
@@ -122,15 +124,20 @@ const teamOf = async (tx: Db, memberId: string, seesWorkflows: boolean) => {
 export const listAiTeam = (team: TeamScope) =>
   agentTool({
     name: 'listAiTeam',
-    description: `The organisation's active AI employees: what each is told to do, its AI workflows (null when the member may not see automations) with their next runs in UTC, the team's ${RECENT} newest chats with it and the ${RECENT} newest record works the member gave it. Call it before you pick, schedule or hand work to an AI employee.`,
+    description: `The organisation's active AI employees: what each is told to do, its AI workflows (null when the member may not see automations) with their next runs on the organisation's clock (nextRunLocal in timeZone), the team's ${RECENT} newest chats with it and the ${RECENT} newest record works the member gave it. Call it before you pick, schedule or hand work to an AI employee.`,
     input: z.object({}),
     replay: 'safe',
     outputLimits: { maxBytes: 256 * 1024 },
     execute: () =>
       asMember(team, [], (member) =>
-        withOrg(team.orgId, async (tx) => ({
-          ok: true as const,
-          employees: await teamOf(tx, member.userId, can(member, 'automations.view')),
-        })),
+        withOrg(team.orgId, async (tx) => {
+          const timeZone = await orgTimezone(tx);
+
+          return {
+            ok: true as const,
+            timeZone,
+            employees: await teamOf(tx, member.userId, can(member, 'automations.view'), timeZone),
+          };
+        }),
       ),
   });

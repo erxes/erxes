@@ -158,6 +158,22 @@ describe('a reply whose interface was asked for again', () => {
     await vi.waitFor(() => expect(count(chat, 'Catalog AuditorFlags gaps')).toBe(2));
     expect(chat.textContent).toContain('Next: Tomorrow, 09:00');
   });
+
+  it('replaces a verbose draft once core asks to shorten it under the word limit', async () => {
+    const chat = await draw([
+      asked({ type: 'text', text: 'Quick update' }),
+      said(30, 'Very long draft essay that exceeded the hundred word chat limit.'),
+      {
+        id: 31,
+        kind: 'pi.user',
+        model: [{ role: 'user', content: '[Word limit] Rewrite concisely under 100 words.' }],
+      },
+      said(32, 'Done. 3 deals closed.'),
+    ]);
+
+    expect(chat.textContent).not.toContain('Very long draft essay');
+    expect(chat.textContent).toContain('Done. 3 deals closed.');
+  });
 });
 
 describe('the next run on an AI employee’s card', () => {

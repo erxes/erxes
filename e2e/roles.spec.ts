@@ -92,10 +92,11 @@ test('a team employee gets a role at hiring and uses the team role picker afterw
   });
 
   await page.goto('/ai-team/new');
+  await page.getByRole('textbox', { name: 'Name' }).fill('Daily reporter');
   await page.getByRole('combobox', { name: 'Role' }).click();
   await page.getByRole('option', { name: reader.name }).click();
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Hire Daily reporter' }).click();
+  await page.getByRole('button', { name: 'Hire', exact: true }).click();
   await expect(page).toHaveURL(/\/ai-team\/(?!new$)[\w-]+$/);
   const id = new URL(page.url()).pathname.split('/').at(-1);
 

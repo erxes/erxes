@@ -20,7 +20,7 @@ const callThen =
   (request) =>
     lastToolResult(request) === null ? { tool, input: {} } : { text: 'Done.' };
 
-describe('Erxes AI in Settings › Integrations on SaaS, where the platform holds its key', () => {
+describe('erxes AI in Settings › Integrations on SaaS, where the platform holds its key', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
@@ -29,11 +29,11 @@ describe('Erxes AI in Settings › Integrations on SaaS, where the platform hold
   const aiTiles = async () =>
     (await t.owner().integrations.list()).data.filter((tile) => tile.category === 'ai');
 
-  it('lists Erxes AI alone under AI Provider, connected and with no key to fill in', async () => {
+  it('lists erxes AI alone under AI Provider, connected and with no key to fill in', async () => {
     expect(await aiTiles()).toEqual([
       expect.objectContaining({
         key: 'erxes',
-        name: 'Erxes AI',
+        name: 'erxes AI',
         keyed: false,
         fields: [],
         status: { state: 'connected', count: null },
@@ -55,7 +55,7 @@ describe('Erxes AI in Settings › Integrations on SaaS, where the platform hold
     }
   });
 
-  it('refuses to connect, change, list or remove an Erxes AI key', async () => {
+  it('refuses to connect, change, list or remove an erxes AI key', async () => {
     const owner = t.owner();
     const managed = { status: 404, code: 'NOT_FOUND' };
 
@@ -71,7 +71,7 @@ describe('Erxes AI in Settings › Integrations on SaaS, where the platform hold
     await expect(owner.integrations.connections({ key: 'erxes' })).rejects.toMatchObject(managed);
   });
 
-  it('tells the assistant Erxes AI is connected, with no Connect card to offer', async () => {
+  it('tells the assistant erxes AI is connected, with no Connect card to offer', async () => {
     gateway().script(callThen('listConnectable'));
     await chat(t.owner(), { message: userMessage('What can I connect?') });
 

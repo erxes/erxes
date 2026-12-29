@@ -2,7 +2,7 @@ import type { AssistantAppearance } from '@erxes/core-contract';
 import { TAU } from './math';
 import {
   SAMPLES,
-  filled,
+  circle,
   hullOfCircles,
   profileFromPolygon,
   regularPolygonProfile,
@@ -39,7 +39,7 @@ const cloud = normalize(
 );
 
 export const BODIES: Record<AvatarBody, number[]> = {
-  circle: filled(1),
+  circle: circle().radii,
   pebble,
   squircle: normalize(superellipseProfile(4.2), 1.15),
   capsule: profileFromPolygon(
@@ -49,7 +49,7 @@ export const BODIES: Record<AvatarBody, number[]> = {
   hexagon: regularPolygonProfile(6, 1.04, 0.26, 0),
   cloud,
   drop: normalize(
-    profileFromPolygon(hullOfCircles({ x: 0, y: 0.28, r: 0.66 }, { x: 0, y: -0.96, r: 0.05 })),
+    profileFromPolygon(hullOfCircles({ x: 0, y: 0.26, r: 0.74 }, { x: 0, y: -0.9, r: 0.12 })),
     1.04,
   ),
 };

@@ -109,5 +109,5 @@ test('a member picks how the assistant looks, and it looks that way in the panel
   const avatar = panel.getByRole('img', { name: 'Assistant' });
 
   await expect(avatar).toBeVisible();
-  await expect(avatar.locator('path').first()).toHaveAttribute('fill', '#2fbfa0');
+  await expect(avatar.locator('[stop-color="#2fbfa0"]')).toHaveCount(1);
 });

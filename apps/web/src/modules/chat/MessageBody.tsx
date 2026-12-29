@@ -1,4 +1,4 @@
-import type { ChatMessage, User } from '@erxes/core-contract';
+import type { ChatChannel, ChatMessage, User } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconFile, IconPaperclip } from '@tabler/icons-react';
 import { skipToken, useQuery } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { i18n } from '~/i18n';
 import { fileDownloadUrl } from '~/lib/files';
 import { lazyNamed } from '~/lib/lazyNamed';
+import { hasUi, withoutUi } from '~/modules/assistant/ui/blocks';
 import { filesOf } from './messageArtifacts';
 import { MessageSections } from './MessageSections';
 
@@ -26,6 +27,16 @@ const ArtifactRow = lazyNamed(async () => {
 
   return card;
 }, 'ArtifactRow');
+
+// The A2UI renderer loads on demand with the assistant vocabulary when a message carries `<a2ui>`.
+const MessageUi = lazyNamed<
+  'MessageUi',
+  { message: ChatMessage; channelKind?: ChatChannel['kind']; live: boolean; inThread?: boolean }
+>(async () => {
+  const [reply] = await Promise.all([import('./MessageUi'), i18n.loadNamespaces('assistant')]);
+
+  return reply;
+}, 'MessageUi');
 
 const VoicePlayer = lazyNamed(() => import('./VoicePlayer'), 'VoicePlayer');
 
@@ -67,15 +78,35 @@ const useMessageFiles = (fileIds: string[]) =>
 const MessageWords = ({
   message,
   members,
+  channelKind,
+  live,
+  inThread,
 }: {
   message: ChatMessage;
   members: Map<string, User>;
+  channelKind?: ChatChannel['kind'];
+  live: boolean;
+  inThread: boolean;
 }) => {
   const files = useMessageFiles(message.fileIds).data ?? [];
 
   const names = message.fileIds.map((id) => files.find((file) => file.id === id)?.name).join(', ');
 
   if (message.body === names) return null;
+
+  if (hasUi(message.body)) {
+    return (
+      <Suspense
+        fallback={
+          <p className="text-sm whitespace-pre-wrap text-foreground/90">
+            {withoutUi(message.body)}
+          </p>
+        }
+      >
+        <MessageUi message={message} channelKind={channelKind} live={live} inThread={inThread} />
+      </Suspense>
+    );
+  }
 
   const mentioned = message.mentions.flatMap((id) => {
     const person = members.get(id);
@@ -145,13 +176,19 @@ const MessageFiles = ({ fileIds }: { fileIds: string[] }) => {
   );
 };
 
-/** What a message says: Markdown with mentions, a deleted notice, and its files. */
+/** What a message says: Markdown or A2UI surfaces, a deleted notice, and its files. */
 export const MessageBody = ({
   message,
   members,
+  channelKind,
+  live = false,
+  inThread = false,
 }: {
   message: ChatMessage;
   members: Map<string, User>;
+  channelKind?: ChatChannel['kind'];
+  live?: boolean;
+  inThread?: boolean;
 }) => {
   const { t } = useTranslation('chat');
 
@@ -171,7 +208,13 @@ export const MessageBody = ({
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <MessageWords message={message} members={members} />
+      <MessageWords
+        message={message}
+        members={members}
+        channelKind={channelKind}
+        live={live}
+        inThread={inThread}
+      />
       <MessageArtifacts message={message} />
       <MessageSections sections={message.sections} />
       <MessageFiles fileIds={message.fileIds} />

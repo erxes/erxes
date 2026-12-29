@@ -1,7 +1,7 @@
 {
   "protocolVersion": "1.0",
   "catalogId": "https://erxes.io/a2ui/catalogs/assistant/v1.json",
-  "instructions": "Lay a surface out with Column and Row; put related content in a Card.\n\nText renders Markdown. A record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] inside a Text or a Table cell shows as a live link with the record's current name, so write the reference in place of the name.\n\nUse Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, and Badge for a status. Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), RecordPicker or MemberPicker when the answer is a record or a team member, and an AgentCard for each AI employee you hire, schedule or hand work to.\n\nPut a question to the member in an Ask, never a Card: its inputs go in its child and its Buttons in action and skip, so the Buttons are not part of the child. A ChoicePicker with displayStyle \"cards\" gives each option an icon and a short hint, and other=true lets the member write their own answer. Show the steps of a longer task you take with the member in a Plan.\n\nAn input keeps what the member enters at the data path it is bound to. Initialise every bound path. A Button's Event(name, context) sends the click to you as the member's next message, with the context's values read at that moment: pass each input's path in the context. The member sees those values under their message, so give options values they can read, such as \"sms\" or \"this_quarter\". openPage(path) opens a workspace page instead.\n\nTo join text with a bound value, use formatString(\"Hello ${/user/name}\"); there are no operators such as +.\n\nGive a validation check its own message; do not add a Text for the error.\n\nNever collect a password, API key or token with a TextField: what the member types there reaches you. Use Connect, which saves it to the vault without you seeing it.",
+  "instructions": "Lay a surface out with Column and Row; put related content in a Card.\n\nChat word budget: aim for 1–10 simple words by default and never exceed 100 visible words total (prose outside <a2ui> plus visible words rendered inside A2UI components; A2UI component syntax does not count). Let Stats, Charts, short Tables, Badges, Flows, Videos and controls carry structure with 1–3 word labels and compact values. Never write prose paragraphs, bullet essays, source disclaimers, or instructions telling the member how to tap buttons or chips. If the member genuinely needs a report or document over 100 words, deliver it with createArtifact and still reply in 1–10 simple words (max 100).\n\nText renders Markdown. A record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] inside a Text or a Table cell shows as a live link with the record's current name, so write the reference in place of the name.\n\nUse Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, Badge for a status, Icon for compact visual anchors, Slider for bounded numeric ranges, Modal for optional detail views behind a trigger button, and Video to play a video created by renderVideo (pass its viewPath). Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), RecordPicker or MemberPicker when the answer is a record or a team member, and an AgentCard for each AI employee you hire, schedule or hand work to.\n\nPut a question to the member in an Ask, never a Card: its inputs go in its child and its Buttons in action and skip, so the Buttons are not part of the child. A ChoicePicker with displayStyle \"cards\" gives each option an icon and a short hint, and other=true lets the member write their own answer. Show the steps of a longer task you take with the member in a Plan.\n\nAn input keeps what the member enters at the data path it is bound to. Initialise every bound path. A Button's Event(name, context) sends the click to you as the member's next message, with the context's values read at that moment: pass each input's path in the context. The member sees those values under their message, so give options values they can read, such as \"sms\" or \"this_quarter\". openPage(path) opens a workspace page instead.\n\nTo join text with a bound value, use formatString(\"Hello ${/user/name}\"); there are no operators such as +.\n\nGive a validation check its own message; do not add a Text for the error.\n\nNever collect a password, API key or token with a TextField: what the member types there reaches you. Use Connect, which saves it to the vault without you seeing it.",
   "components": {
     "Text": {
       "type": "object",
@@ -238,6 +238,112 @@
       },
       "required": [
         "component"
+      ]
+    },
+    "Icon": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Icon"
+        },
+        "name": {
+          "type": "string",
+          "enum": [
+            "accountCircle",
+            "add",
+            "arrowBack",
+            "arrowForward",
+            "attachFile",
+            "calendarToday",
+            "call",
+            "camera",
+            "check",
+            "close",
+            "delete",
+            "download",
+            "edit",
+            "event",
+            "error",
+            "fastForward",
+            "favorite",
+            "favoriteOff",
+            "folder",
+            "help",
+            "home",
+            "info",
+            "locationOn",
+            "lock",
+            "lockOpen",
+            "mail",
+            "menu",
+            "moreVert",
+            "moreHoriz",
+            "notificationsOff",
+            "notifications",
+            "pause",
+            "payment",
+            "person",
+            "phone",
+            "photo",
+            "play",
+            "print",
+            "refresh",
+            "rewind",
+            "search",
+            "send",
+            "settings",
+            "share",
+            "shoppingCart",
+            "skipNext",
+            "skipPrevious",
+            "star",
+            "starHalf",
+            "starOff",
+            "stop",
+            "upload",
+            "visibility",
+            "visibilityOff",
+            "volumeDown",
+            "volumeMute",
+            "volumeOff",
+            "volumeUp",
+            "warning"
+          ],
+          "description": "The named icon to display."
+        },
+        "weight": {
+          "type": "number",
+          "description": "The relative weight of this component within a Row or Column. This is similar to the CSS 'flex-grow' property. Note: this may ONLY be set when the component is a direct descendant of a Row or Column."
+        }
+      },
+      "required": [
+        "component",
+        "name"
+      ],
+      "unevaluatedProperties": false
+    },
+    "Modal": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Modal"
+        },
+        "trigger": {
+          "$ref": "common_types.json#/$defs/Child",
+          "description": "The ID of the component that opens the modal when interacted with (e.g., a button)."
+        },
+        "content": {
+          "$ref": "common_types.json#/$defs/Child",
+          "description": "The ID of the component to be displayed inside the modal."
+        },
+        "weight": {
+          "$ref": "#/$defs/Weight"
+        }
+      },
+      "required": [
+        "component",
+        "trigger",
+        "content"
       ]
     },
     "Button": {
@@ -538,6 +644,52 @@
           "required": [
             "component",
             "value"
+          ]
+        }
+      ]
+    },
+    "Slider": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "common_types.json#/$defs/Checkable"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "Slider"
+            },
+            "label": {
+              "$ref": "common_types.json#/$defs/DynamicString",
+              "description": "The label for the slider."
+            },
+            "min": {
+              "type": "number",
+              "description": "The minimum value of the slider.",
+              "default": 0
+            },
+            "max": {
+              "type": "number",
+              "description": "The maximum value of the slider."
+            },
+            "value": {
+              "$ref": "common_types.json#/$defs/DynamicNumber",
+              "description": "The current value of the slider."
+            },
+            "steps": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The number of discrete divisions in the slider range. If specified, the slider will snap to discrete values."
+            },
+            "weight": {
+              "$ref": "#/$defs/Weight"
+            }
+          },
+          "required": [
+            "component",
+            "value",
+            "max"
           ]
         }
       ]
@@ -1346,7 +1498,7 @@
               "description": "Invokes a named function, combining common function properties with the catalog function definition."
             }
           ],
-          "description": "When it runs next, the time alone with no \"Next:\" before it, e.g. \"Mon 09:00 UTC\"."
+          "description": "When it runs next on the organisation’s clock, the time alone with no \"Next:\" before it, e.g. \"Mon 09:00\"."
         },
         "threadId": {
           "type": "string",
@@ -1369,6 +1521,88 @@
         "component",
         "agentId",
         "name"
+      ],
+      "unevaluatedProperties": false
+    },
+    "Video": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Video"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall",
+              "description": "Invokes a named function, combining common function properties with the catalog function definition."
+            }
+          ],
+          "description": "Playable video path returned by renderVideo (its viewPath, e.g. \"/core/v1/files/<id>/download\") or an https URL."
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall",
+              "description": "Invokes a named function, combining common function properties with the catalog function definition."
+            }
+          ],
+          "description": "Short video title (2–6 words)."
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall",
+              "description": "Invokes a named function, combining common function properties with the catalog function definition."
+            }
+          ],
+          "description": "Compact metadata such as \"15s · 16:9\"."
+        },
+        "poster": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall",
+              "description": "Invokes a named function, combining common function properties with the catalog function definition."
+            }
+          ],
+          "description": "Optional poster image URL."
+        },
+        "aspect": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1"
+          ],
+          "description": "Frame aspect ratio: 16:9 (default), 9:16 portrait, or 1:1 square."
+        }
+      },
+      "required": [
+        "component",
+        "url"
       ],
       "unevaluatedProperties": false
     }
@@ -1884,6 +2118,12 @@
           "$ref": "#/components/Divider"
         },
         {
+          "$ref": "#/components/Icon"
+        },
+        {
+          "$ref": "#/components/Modal"
+        },
+        {
           "$ref": "#/components/Button"
         },
         {
@@ -1897,6 +2137,9 @@
         },
         {
           "$ref": "#/components/DateTimeInput"
+        },
+        {
+          "$ref": "#/components/Slider"
         },
         {
           "$ref": "#/components/Stat"
@@ -1939,6 +2182,9 @@
         },
         {
           "$ref": "#/components/AgentCard"
+        },
+        {
+          "$ref": "#/components/Video"
         }
       ],
       "discriminator": {

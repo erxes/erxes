@@ -22,7 +22,7 @@ export const locked = (baseUrl: string, changes: Record<string, unknown> = {}) =
         apiKey: POOL_KEY,
         api: 'openai-responses',
         defaultModel: 'gpt-6-luna',
-        modelLabel: 'Erxes AI',
+        modelLabel: 'erxes AI',
         discoverModels: false,
         exclusive: true,
         ...changes,

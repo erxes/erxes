@@ -28,17 +28,17 @@ export const avatarOf = ({ body, color, expression }: AssistantAppearance): Agen
   avatarExpression: expression,
 });
 
-/** `corner` is where the drawn face ends: its drawing keeps a margin for the face to move in. */
+/** `corner` is where the dot sits on the drawn body's edge. */
 const SIZES = {
   xs: { frame: 'size-5', avatar: 18, dot: 'size-1.5', corner: 'right-0 bottom-0' },
-  sm: { frame: 'size-7', avatar: 24, dot: 'size-2', corner: 'right-0.5 bottom-0.5' },
-  md: { frame: 'size-9', avatar: 32, dot: 'size-2.5', corner: 'right-1 bottom-1' },
-  lg: { frame: 'size-12', avatar: 44, dot: 'size-3', corner: 'right-1 bottom-1' },
-  xl: { frame: 'size-20', avatar: 72, dot: 'size-3.5', corner: 'right-3 bottom-3' },
+  sm: { frame: 'size-7', avatar: 24, dot: 'size-2', corner: 'right-0 bottom-0' },
+  md: { frame: 'size-9', avatar: 32, dot: 'size-2.5', corner: 'right-0 bottom-0' },
+  lg: { frame: 'size-12', avatar: 44, dot: 'size-3', corner: 'right-0.5 bottom-0.5' },
+  xl: { frame: 'size-20', avatar: 72, dot: 'size-3.5', corner: 'right-2 bottom-2' },
 } as const;
 
 const DOTS = {
-  working: 'bg-primary animate-pulse motion-reduce:animate-none',
+  working: 'bg-primary',
   needs: 'bg-warning',
   scheduled: 'bg-success',
 } as const;
@@ -50,8 +50,8 @@ interface AgentBloubProps extends Omit<BloubAvatarProps, 'size'> {
 }
 
 /**
- * An AI employee's face: its own avatar, with nothing around it. The large ones move, and the
- * small ones only while it works.
+ * An AI employee's face: its own avatar, with nothing around it. At work it reads and plays,
+ * whatever its size; at rest the large ones look about and the small ones wait to be greeted.
  */
 export const AgentBloub = ({
   appearance,
@@ -70,7 +70,7 @@ export const AgentBloub = ({
         {...avatar}
         appearance={appearance}
         size={avatarSize}
-        state={state}
+        state={state === 'idle' && dot === 'working' ? 'working' : state}
         animated={animated ?? (size === 'lg' || size === 'xl' || active)}
       />
       {dot && (

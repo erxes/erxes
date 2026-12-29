@@ -1,4 +1,6 @@
 import { cpSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { bundle } from '@remotion/bundler';
 import { defineConfig } from 'tsdown';
 
 // One ESM bundle; workspace packages are inlined, npm packages stay external
@@ -24,9 +26,17 @@ export default defineConfig({
   // The package is "type": "module", so `.js` is ESM.
   fixedExtension: false,
   sourcemap: true,
-  deps: { alwaysBundle: [/^@erxes\//] },
-  // The bundle applies core's migrations at startup: ship them next to it.
-  onSuccess: () => {
-    cpSync('../../packages/db/drizzle', 'dist/drizzle', { recursive: true });
+  deps: { alwaysBundle: [/^@erxes\//], neverBundle: ['@remotion/bundler'] },
+  // The bundle applies core's migrations at startup and serves the pre-bundled Remotion studio.
+  onSuccess: async () => {
+    cpSync(
+      resolve(import.meta.dirname, '../../packages/db/drizzle'),
+      resolve(import.meta.dirname, 'dist/drizzle'),
+      { recursive: true },
+    );
+    await bundle({
+      entryPoint: resolve(import.meta.dirname, 'src/modules/assistant/video/studio/index.ts'),
+      outDir: resolve(import.meta.dirname, 'dist/video-studio'),
+    });
   },
 });
