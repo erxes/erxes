@@ -1,5 +1,5 @@
-import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { formatEmails } from 'erxes-ui/modules/display/utils/formatEmails';
+import { useAutoAnimate } from 'erxes-ui/hooks/use-auto-animate';
 import { ValidationStatus } from 'erxes-ui/types/ValidationStatus';
 import { useContactFieldInput, type ContactFieldInput } from '../hooks/useContactFieldInput';
 import type {
@@ -52,7 +52,7 @@ const EmailRow = ({
 };
 
 const EmailList = (props: EmailListProps) => {
-  const [animationParent] = useAutoAnimate();
+  const animationParent = useAutoAnimate();
 
   if (props.emails.length === 0) {
     return <div className="pt-1" />;

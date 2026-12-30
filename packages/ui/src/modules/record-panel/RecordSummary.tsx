@@ -43,7 +43,7 @@ const FACT_TONE: Record<TRecordTone, string> = {
  */
 export const RecordFacts = ({ facts }: { facts: TRecordFact[] }) => (
   <div className="@container">
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg bg-muted/60 px-4 py-3 @md:flex @md:justify-between">
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg bg-muted/60 px-4 py-3 @md:flex @md:flex-wrap @md:gap-x-12">
       {facts.map((fact) => (
         <div key={fact.label} className="min-w-0">
           <dt className="text-xs text-muted-foreground">{fact.label}</dt>

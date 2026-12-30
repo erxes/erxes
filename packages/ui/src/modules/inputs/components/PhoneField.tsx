@@ -1,5 +1,5 @@
-import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { formatPhones } from 'erxes-ui/modules/display/utils/formatPhones';
+import { useAutoAnimate } from 'erxes-ui/hooks/use-auto-animate';
 import { ValidationStatus } from 'erxes-ui/types/ValidationStatus';
 import { usePhoneFormatter } from 'erxes-ui/utils/format/formatPhoneNumber';
 import { useContactFieldInput, type ContactFieldInput } from '../hooks/useContactFieldInput';
@@ -51,7 +51,7 @@ const PhoneRow = ({
 };
 
 const PhoneList = (props: PhoneListProps) => {
-  const [animationParent] = useAutoAnimate();
+  const animationParent = useAutoAnimate();
 
   return (
     <div className="p-1 space-y-1">

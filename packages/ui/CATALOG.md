@@ -382,7 +382,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `toIsoDay(date)` A local day as stored and typed, `yyyy-MM-dd`, in every language.
 - `useConfirm()` `confirm` shows a confirmation dialog in its own root.
 - `useDraftExtensions(contentType, defaults, contacts)` Other plugins' sections in a draft of this plugin's, and their saves.
-- `useFocusFirstField(ref)` Puts the cursor in the first field under `ref` when the form opens.
+- `useFocusFirstField(ref, enabled)` Puts the cursor in the first field under `ref` when the form opens.
 - `useFormat()` Date, number and money formatters in the UI's language, for components.
 - `useItemKeys(length)` Stable React keys for an editable list whose items have no id.
 - `useLoadOnScroll(pages)` Loads a list's next page as its end scrolls into view.

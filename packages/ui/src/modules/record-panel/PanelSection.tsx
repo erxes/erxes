@@ -70,6 +70,7 @@ export const PanelSection = ({
         {end && <div className="flex flex-none items-center gap-1 text-sm">{end}</div>}
       </div>
       <div
+        data-panel-section
         className={cn(
           'flex min-w-0 flex-col text-sm',
           nested ? 'pb-2 in-data-panel-form:gap-4' : 'px-4 pb-4',

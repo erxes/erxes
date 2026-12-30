@@ -1,6 +1,6 @@
 import { format, formatDistance, formatDistanceStrict, parseISO } from 'date-fns';
-import { enUS } from 'react-day-picker/locale/en-US';
-import { mn } from 'react-day-picker/locale/mn';
+import { enUS } from 'date-fns/locale/en-US';
+import { mn } from 'date-fns/locale/mn';
 import { useTranslation } from 'react-i18next';
 import { fixNum } from './numbers';
 
@@ -11,28 +11,11 @@ import { fixNum } from './numbers';
  */
 
 /**
- * react-day-picker's English, with each day button named "Monday, November 30, 2026". Its own
- * "November 30th" lacks the "30" the button shows, which is what voice control users say.
- */
-const en: typeof enUS = {
-  ...enUS,
-  labels: {
-    ...enUS.labels,
-    labelDayButton: (date, modifiers) => {
-      const label = format(date, 'EEEE, MMMM d, y', { locale: enUS });
-      const named = modifiers.today ? `Today, ${label}` : label;
-
-      return modifiers.selected ? `${named}, selected` : named;
-    },
-  },
-};
-
-/**
- * The UI's languages, each with its own name and date-fns locale. The locales are
- * react-day-picker's, date-fns's own plus the calendar's labels ("Go to the Next Month").
+ * The UI's languages, each with its own name and date-fns locale. The calendar's own words
+ * ("Go to the Next Month") load with it: `calendar-locale.ts`.
  */
 export const LANGUAGES = [
-  { code: 'en', label: 'English', dates: en },
+  { code: 'en', label: 'English', dates: enUS },
   { code: 'mn', label: 'Монгол', dates: mn },
 ] as const;
 
@@ -50,7 +33,7 @@ export const formatter = (language: string) => {
     LANGUAGES.find((entry) => language.startsWith(entry.code))?.dates ?? LANGUAGES[0].dates;
 
   return {
-    /** The language's date-fns locale with the calendar's labels, for `Calendar`. */
+    /** The language's date-fns locale. */
     locale,
     /** A date in a date-fns pattern; `PP` by default ("Nov 14, 2026"). */
     date: (value: DateInput, pattern = 'PP') => format(toDate(value), pattern, { locale }),

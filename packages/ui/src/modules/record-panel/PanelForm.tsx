@@ -214,6 +214,7 @@ const useEscapeToCancel = (
  * A new record's form in the side panel: its rows, then Cancel and Save.
  * Nothing is saved until Save. The first field takes focus when it opens; Enter in a field
  * saves, and Escape cancels (asking first once something was typed).
+ * In a `PanelSection` it lines up with the section's title, whose padding it takes.
  */
 export const PanelFormLayout = ({
   children,
@@ -245,11 +246,14 @@ export const PanelFormLayout = ({
       className="flex flex-1 min-h-0 flex-col"
       aria-busy={saving ? true : undefined}
     >
-      <div ref={bodyRef} className="flex-1 min-h-0 overflow-y-auto">
+      <div
+        ref={bodyRef}
+        className="flex-1 min-h-0 overflow-y-auto in-data-panel-section:overflow-visible"
+      >
         <Rows
           disabled={readOnly || undefined}
           data-panel-form
-          className="@container flex min-w-0 flex-col gap-4 px-4 py-5"
+          className="@container flex min-w-0 flex-col gap-4 px-4 py-5 in-data-panel-section:px-0 in-data-panel-section:pt-1"
         >
           {children}
         </Rows>
@@ -257,7 +261,7 @@ export const PanelFormLayout = ({
       {!readOnly && (
         <div
           data-save-bar
-          className="sticky bottom-0 flex shrink-0 justify-end gap-2 border-t bg-background px-4 py-3"
+          className="sticky bottom-0 flex shrink-0 justify-end gap-2 border-t bg-background px-4 py-3 in-data-panel-section:px-0"
         >
           <Button type="button" variant="ghost" size="lg" disabled={saving} onClick={onCancel}>
             {t('cancel', 'Cancel')}
