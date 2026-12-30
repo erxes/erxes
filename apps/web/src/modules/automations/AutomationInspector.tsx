@@ -96,7 +96,7 @@ const PanelHeader = ({
         <Button
           variant="ghost"
           size="icon"
-          className="size-6"
+          className="size-6 max-md:hidden"
           aria-label={expandLabel}
           aria-expanded={expanded}
           onClick={onToggleExpand}
@@ -232,6 +232,8 @@ export const AutomationInspector = (props: InspectorProps) => {
       <div
         className={cn(
           'flex min-h-0 min-w-0 shrink-0',
+          // On a phone the step covers the flow, with the data to insert under it.
+          'max-md:absolute max-md:inset-0 max-md:z-20 max-md:flex-col-reverse max-md:bg-background',
           expanded && 'absolute inset-0 z-20 bg-background',
         )}
       >
@@ -240,7 +242,7 @@ export const AutomationInspector = (props: InspectorProps) => {
         )}
         <aside
           className={cn(
-            'flex min-w-0 flex-col border-l bg-background',
+            'flex min-w-0 flex-col border-l bg-background max-md:min-h-0 max-md:w-full max-md:flex-1 max-md:border-l-0',
             expanded ? 'flex-1' : 'w-136 shrink-0',
           )}
         >

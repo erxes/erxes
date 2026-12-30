@@ -49,6 +49,24 @@ test('a member creates an automation, turns it on and it runs', async ({ page, a
   await expect(page.getByText(`Welcome Ada ${suffix}!`).first()).toBeVisible();
 });
 
+test('on a phone a step covers the flow, with the data to insert under it', async ({ page }) => {
+  await page.goto('/automations');
+  await page.getByRole('button', { name: 'New automation' }).click();
+  await page.waitForURL(/\/automations\/\w+$/);
+  await page.getByRole('button', { name: /^Do this Add a note/i }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const note = page.getByRole('textbox', { name: 'Note' });
+  const data = page.getByRole('complementary', { name: 'Data' });
+  await expect(note).toBeInViewport({ ratio: 1 });
+  await expect(data).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => (await data.boundingBox())?.width).toBe(390);
+  await expectAccessible(page);
+
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(note).toHaveCount(0);
+});
+
 test('a reload keeps edits that are not ready to save', async ({ page }) => {
   const suffix = unique();
 
