@@ -11,7 +11,11 @@ export const RECORD_CHIP =
 
 /** How a record's name reads as text, as a chip, or as a whole row of a list. */
 const LOOKS = {
-  text: { base: 'max-w-full min-w-0 rounded-sm', link: 'underline-offset-2 hover:underline' },
+  // A record table's rows have no line height, where a cut name would show nothing.
+  text: {
+    base: 'max-w-full min-w-0 rounded-sm in-[td]:leading-5',
+    link: 'underline-offset-2 hover:underline',
+  },
   chip: { base: RECORD_CHIP, link: 'hover:bg-accent' },
   row: {
     base: 'flex min-h-9 w-full min-w-0 items-center gap-3 rounded-md px-2 py-1.5 text-sm',
