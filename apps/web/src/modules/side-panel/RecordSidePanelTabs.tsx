@@ -67,11 +67,14 @@ const TabContent = ({
   tab,
   ownColumn,
   columns,
+  inBar,
   keepMounted,
 }: {
   tab: IRecordSidePanelTab;
   ownColumn: boolean;
   columns: boolean;
+  /** A tab in the row names it; without one it names itself. */
+  inBar: boolean;
   keepMounted: boolean;
 }) => (
   <Tabs.Content
@@ -80,8 +83,7 @@ const TabContent = ({
     // Detail's column shows beside the selected tab, so it is never hidden.
     hidden={ownColumn ? false : undefined}
     inert={ownColumn ? false : undefined}
-    // No tab names it: the row beside it leaves Detail out.
-    aria-label={ownColumn ? tab.label : undefined}
+    aria-label={inBar ? undefined : tab.label}
     // A quick fade when switching tabs or opening another record in the panel; a record's page
     // opens without one.
     fade={!columns}
@@ -186,6 +188,7 @@ export const RecordSidePanelTabs = ({
           tab={tab}
           ownColumn={split && tab.value === DETAIL_TAB}
           columns={split}
+          inBar={bar.length > 1 && bar.includes(tab)}
           keepMounted={tab.value === DETAIL_TAB || visited.includes(tab.value)}
         />
       ))}
