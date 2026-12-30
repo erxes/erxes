@@ -2,8 +2,9 @@ import type { ChatChannel, ChatMessage } from '@erxes/core-contract';
 import { messageOf } from '@erxes/core-contract/client';
 import { Button, Spinner, useFormat } from 'erxes-ui';
 import { isSameDay, isToday, isYesterday } from 'date-fns';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { ChannelIntro } from './ChannelIntro';
 import { MessageItem } from './MessageItem';
 import { useJumpTarget } from './messageJump';
@@ -26,28 +27,66 @@ const followsOn = (previous: ChatMessage | undefined, message: ChatMessage) =>
     previous &&
     previous.kind === 'message' &&
     message.kind === 'message' &&
+    !previous.automationName &&
+    !message.automationName &&
     writerKey(previous) === writerKey(message) &&
     isSameDay(new Date(previous.createdAt), new Date(message.createdAt)) &&
     new Date(message.createdAt).getTime() - new Date(previous.createdAt).getTime() < GROUP_MS,
   );
 
-const DayDivider = ({ at }: { at: string }) => {
+const isNewDay = (previous: ChatMessage | undefined, message: ChatMessage) =>
+  !previous || !isSameDay(new Date(previous.createdAt), new Date(message.createdAt));
+
+const PillDivider = ({ children }: { children: ReactNode }) => (
+  <div className="relative flex items-center justify-center px-8 py-3">
+    <span className="absolute inset-x-5 top-1/2 h-px bg-border" />
+    <span className="relative flex max-w-full items-center gap-1.5 rounded-full border bg-background px-3 py-0.5 text-xs font-medium text-foreground shadow-xs">
+      {children}
+    </span>
+  </div>
+);
+
+const useDayLabel = () => {
   const { t } = useTranslation('chat');
   const format = useFormat();
-  const date = new Date(at);
-  let label = format.date(date, 'EEEE, MMMM d');
 
-  if (isToday(date)) label = t('today', 'Today');
-  else if (isYesterday(date)) label = t('yesterday', 'Yesterday');
+  return (at: string) => {
+    const date = new Date(at);
 
-  return (
-    <div className="relative flex items-center justify-center py-3">
-      <span className="absolute inset-x-5 top-1/2 h-px bg-border" />
-      <span className="relative rounded-full border bg-background px-3 py-0.5 text-xs font-medium text-foreground shadow-xs">
-        {label}
-      </span>
-    </div>
-  );
+    if (isToday(date)) return t('today', 'Today');
+
+    if (isYesterday(date)) return t('yesterday', 'Yesterday');
+
+    return format.date(date, 'EEEE, MMMM d');
+  };
+};
+
+const AutomationDivider = lazyNamed(() => import('./AutomationDivider'), 'AutomationDivider');
+
+const DayDivider = ({ at }: { at: string }) => {
+  const dayLabel = useDayLabel();
+
+  return <PillDivider>{dayLabel(at)}</PillDivider>;
+};
+
+const MessageDivider = ({ message, newDay }: { message: ChatMessage; newDay: boolean }) => {
+  const dayLabel = useDayLabel();
+
+  if (message.automationName) {
+    const day = newDay ? dayLabel(message.createdAt) : undefined;
+
+    return (
+      <Suspense fallback={<PillDivider>{message.automationName}</PillDivider>}>
+        <AutomationDivider
+          name={message.automationName}
+          schedule={message.automationSchedule}
+          dayLabel={day}
+        />
+      </Suspense>
+    );
+  }
+
+  return newDay ? <DayDivider at={message.createdAt} /> : null;
 };
 
 const NewDivider = () => {
@@ -152,19 +191,20 @@ export const MessageList = ({
         {!query.isPending && !query.hasNextPage && <ChannelIntro channel={channel} />}
         {messages.map((message, index) => {
           const previous = messages[index - 1];
-
-          const newDay =
-            !previous || !isSameDay(new Date(previous.createdAt), new Date(message.createdAt));
+          const newDay = isNewDay(previous, message);
+          const canReply = Boolean(channel.membership && !channel.archivedAt && channel.canPost);
 
           return (
             <Fragment key={message.id}>
-              {newDay && <DayDivider at={message.createdAt} />}
+              <MessageDivider message={message} newDay={newDay} />
               {message.id === firstUnread && <NewDivider />}
               <MessageItem
                 message={message}
                 grouped={!newDay && message.id !== firstUnread && followsOn(previous, message)}
                 members={members}
                 canManage={channel.canManage}
+                channelKind={channel.kind}
+                live={canReply && index === messages.length - 1}
                 highlighted={message.id === highlightId || message.id === target}
                 readBy={readBy(message)}
                 onOpenThread={onOpenThread}

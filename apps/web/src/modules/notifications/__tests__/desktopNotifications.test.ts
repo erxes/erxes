@@ -171,6 +171,8 @@ describe('desktop notifications', () => {
       chat('m1', 'core.chat.mentioned', '/chat/general', 'in the open conversation'),
       chat('m2', 'core.chat.mentioned', '/chat/sales?thread=t1', 'in another channel'),
       chat('m3', 'core.chat.direct', '/chat/dm1', 'a direct message'),
+      chat('m5', 'core.chat.agent_reply', '/chat/general', 'agent in open conversation'),
+      chat('m6', 'core.chat.agent_reply', '/chat/dm-agent', 'an AI employee reply'),
       chat('a1', 'core.assistant.work', '/contacts/c2', 'updated'),
       chat('a2', 'core.assistant.escalation', '/contacts/c2', 'needs help'),
       chat('a3', 'core.assistant.limit', '/settings/agents/a', 'limit'),
@@ -191,6 +193,7 @@ describe('desktop notifications', () => {
       expect(popups.map((popup) => popup.body)).toEqual([
         'in another channel',
         'a direct message',
+        'an AI employee reply',
         'updated',
         'needs help',
         'limit',

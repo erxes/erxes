@@ -9,7 +9,6 @@ import { useSidePanel, useSidePanelDraftOf } from '~/modules/side-panel/useSideP
 import type { Integration } from '../integrations/catalog';
 import { CredentialsHelp } from '../integrations/ConnectionFields';
 import { IntegrationMark, useIntegrationText } from '../integrations/IntegrationStatusBadge';
-import { ConnectionScopePicker } from './ConnectionScope';
 import { connectsThroughApp, GithubAppPicker } from './GithubAppPicker';
 import { KeysFields, useKeysForm } from './KeysForm';
 import { isOAuthIntegration, SignInForm } from './SignInForm';
@@ -56,14 +55,13 @@ const ConnectForm = ({
   const brand = useIntegrationText()(integration).name;
   const form = useKeysForm(integration, useConnected());
 
-  if (form.scope === 'org' && connectsThroughApp(integration.key))
+  if (connectsThroughApp(integration.key))
     return (
       <div className="space-y-3 p-4">
         <div className="flex items-center gap-3">
           <IntegrationMark integration={integration} />
           <span className="font-medium">{brand}</span>
         </div>
-        <ConnectionScopePicker open={form.open} scope={form.scope} onChange={form.setScope} />
         <GithubAppPicker />
       </div>
     );

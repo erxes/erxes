@@ -1,12 +1,11 @@
-import type { IntegrationScope } from '@erxes/core-contract';
 import { type CatalogApp, matchingApps } from '@erxes/core-contract/mcpApps';
 import { IconSearch, IconX } from '@tabler/icons-react';
 import { Button, Dialog, InputGroup, Kbd, ScrollArea } from 'erxes-ui';
 import { type KeyboardEvent, type ReactNode, type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
-import { AppTile } from './AppTile';
-import { ALL, AppViews, AppViewSelect, POPULAR } from './AppViews';
+import { type AppPicking, AppTile } from './AppTile';
+import { appsOf, AppViews, AppViewSelect, POPULAR } from './AppViews';
 import { useAppCatalog } from './useConnectors';
 
 /** Arrow keys walk the grid, up from its first row returns to the search, and typing searches on. */
@@ -112,19 +111,13 @@ const KeyHints = () => {
   );
 };
 
-interface Picking {
-  connected: string[];
-  connecting: string | null;
-  onConnect: (slug: string) => void;
-}
-
 const AppGrid = ({
   ref,
   apps,
   query,
   connected,
   ...picking
-}: Picking & { ref: RefObject<HTMLDivElement | null>; apps: CatalogApp[]; query: string }) => {
+}: AppPicking & { ref: RefObject<HTMLDivElement | null>; apps: CatalogApp[]; query: string }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
 
   if (!apps.length) {
@@ -151,13 +144,12 @@ const AppGrid = ({
   );
 };
 
-/** Every app erxes can connect, by popularity, category or name. Picking one starts its sign-in. */
+/** Every app the member can connect for themselves. Picking one starts its sign-in. */
 export const AppDirectory = ({
-  scope,
   popular,
   onClose,
   ...picking
-}: Picking & { scope: IntegrationScope; popular: CatalogApp[]; onClose: () => void }) => {
+}: AppPicking & { popular: CatalogApp[]; onClose: () => void }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const catalog = useAppCatalog();
   const [view, setView] = useState(POPULAR);
@@ -165,11 +157,7 @@ export const AppDirectory = ({
   const { search, grid, onKeyDown } = useGridKeys();
   const query = typed.trim();
 
-  const appsIn = (all: CatalogApp[]) => {
-    if (query) return matchingApps(all, query);
-
-    return view === ALL ? all : all.filter(({ category }) => category === view);
-  };
+  const appsIn = (all: CatalogApp[]) => (query ? matchingApps(all, query) : appsOf(all, view));
 
   const shown = { ref: grid, query, ...picking };
 
@@ -197,12 +185,7 @@ export const AppDirectory = ({
             <AppViewSelect {...views} />
             <div className="px-5 pt-3">
               <Dialog.Description>
-                {scope === 'org'
-                  ? t(
-                      'org-account',
-                      'They act through the account you sign in with, so use a company account.',
-                    )
-                  : t('add-help', 'Only your assistant can use it.')}
+                {t('add-help', 'Only your assistant can use it.')}
               </Dialog.Description>
             </div>
             <ScrollArea key={query || view} className="min-h-0 flex-1" fitWidth>

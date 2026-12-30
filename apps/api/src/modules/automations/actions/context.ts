@@ -53,6 +53,8 @@ export type ActionSpec = Pick<ActionInfo, 'label' | 'description' | 'subject' | 
     check?: (input: Record<string, unknown>) => string[];
     /** Options of its `select` inputs, by key, read from the organisation (its programmes). */
     choices?: (client: Db) => Promise<Record<string, ActionChoices>>;
+    /** Escapes formatted money text in display fields when the step's syntax mode requires it. */
+    escapeMoney?: (input: Record<string, unknown>) => ((formatted: string) => string) | undefined;
   };
 
 export const idempotencyKey = (ctx: CallContext) => `${ctx.run.id}:${ctx.step.id}`;

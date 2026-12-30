@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { CountrySelect, CurrencySelect } from '~/components/RegionSelect';
 import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
+import { detectedTimeZone } from '~/lib/timeZones';
 import { useSignedIn } from '~/modules/auth/session';
 import { AuthForm, AuthShell } from './components/AuthParts';
 
@@ -204,6 +205,7 @@ export const SetupPage = () => {
         lastName: lastName || undefined,
         country: country || undefined,
         currency: currency || undefined,
+        timezone: detectedTimeZone(),
       }),
   );
 

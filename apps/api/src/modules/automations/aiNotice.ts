@@ -1,6 +1,7 @@
 import { REFERENCE_PATTERN } from '@erxes/core-contract';
 import { runAs, system, withOrg } from '@erxes/core-db';
 import { logger } from '~/logger';
+import { stripUiBlocks } from '~/modules/assistant/ui';
 import { notify } from '~/modules/notifications/notifications.service';
 
 const log = logger.child({ component: 'automations' });
@@ -9,8 +10,7 @@ const EXCERPT_MAX = 180;
 
 /** The start of an answer as plain text: no interface block, reference or Markdown mark. */
 const excerptOf = (answer: string) => {
-  const plain = answer
-    .replaceAll(/<a2ui>[\s\S]*?(?:<\/a2ui>|$)/g, ' ')
+  const plain = stripUiBlocks(answer, ' ')
     .replaceAll(REFERENCE_PATTERN, '')
     // Code fences and the line under a table's head.
     .replaceAll(/^\s*(?:```.*|\|?[\s:|-]*-{3}[\s:|-]*)$/gm, ' ')
@@ -36,9 +36,11 @@ export const tellFinished = async (
     threadId: string;
     link: string;
     answer: string;
+    channelId?: string | undefined;
+    messageId?: string | undefined;
   },
 ) => {
-  const { workflow, agentId, threadId, link, answer } = run;
+  const { workflow, agentId, threadId, link, answer, channelId, messageId } = run;
 
   try {
     await runAs(system('AI workflow finished'), () =>
@@ -53,7 +55,11 @@ export const tellFinished = async (
           entityType: 'automation',
           entityId: workflow.id,
           dedupeKey: `automation-finished:${threadId}`,
-          data: { threadId },
+          data: {
+            threadId,
+            ...(channelId ? { channelId } : {}),
+            ...(messageId ? { messageId } : {}),
+          },
         }),
       ),
     );

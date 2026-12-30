@@ -12,6 +12,7 @@ import {
   delivery,
   DELIVERY_FIELDS,
   done,
+  escapeTelegramMoney,
   formattingField,
   keyboard,
   ParseMode,
@@ -37,6 +38,7 @@ const captionField: ActionField = {
   label: 'Caption',
   type: 'longtext',
   required: false,
+  displayText: true,
 };
 
 const captionFields = [captionField, formattingField];
@@ -55,13 +57,14 @@ const sendMessage = appAction<TelegramKeys, z.output<typeof MessageInput>>({
   description: 'The bot sends a message to a chat',
   fields: [
     chatField(),
-    { key: 'text', label: 'Message', type: 'longtext', required: true },
+    { key: 'text', label: 'Message', type: 'longtext', required: true, displayText: true },
     formattingField,
     buttonsField,
     { key: 'noPreview', label: 'Hide link previews', type: 'boolean', required: false },
     ...DELIVERY_FIELDS,
   ],
   outputs: SENT_OUTPUTS,
+  escapeMoney: escapeTelegramMoney,
   input: MessageInput,
   run: ({ client: bot, input }) =>
     call(bot, 'sendMessage', Sent, {
@@ -97,6 +100,7 @@ const media = ({ kind, method, file, what }: (typeof MEDIA)[number]) =>
     description: `The bot sends ${what} to a chat, from a link`,
     fields: [chatField(), fileField(file), ...captionFields, buttonsField, ...DELIVERY_FIELDS],
     outputs: SENT_OUTPUTS,
+    escapeMoney: escapeTelegramMoney,
     input: MediaInput,
     run: ({ client: bot, input }) =>
       call(bot, method, Sent, {
@@ -219,6 +223,7 @@ const sendAlbum = appAction<TelegramKeys, z.output<typeof AlbumInput>>({
     { key: 'messageId', label: 'First message id', type: 'number', recordType: 'message' },
     { key: 'messageIds', label: 'Message ids', type: 'list' },
   ],
+  escapeMoney: escapeTelegramMoney,
   input: AlbumInput,
   run: ({ client: bot, input }) =>
     call(bot, 'sendMediaGroup', Album, {

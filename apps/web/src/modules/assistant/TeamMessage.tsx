@@ -47,7 +47,7 @@ export const TeamMessage = ({
         {text && (
           <p
             className={cn(
-              'w-fit max-w-full rounded-lg rounded-tl-sm border px-3 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap',
+              'w-fit max-w-full rounded-2xl rounded-tl-sm border px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap @xl/chat:text-lg @xl/chat:leading-6',
               mine ? 'border-primary/20 bg-primary/5' : 'border-border/40 bg-muted/75',
             )}
           >

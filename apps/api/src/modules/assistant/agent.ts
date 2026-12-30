@@ -1,10 +1,4 @@
-import {
-  defineExtension,
-  type GenerationHooks,
-  GenerationTask,
-  hook,
-  section,
-} from '@earendil-works/pi-durable';
+import { defineExtension, section } from '@earendil-works/pi-durable';
 import {
   assistantThreads,
   assistantWorks,
@@ -17,6 +11,7 @@ import {
 import { eq } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/auth';
+import { orgTimezone } from '~/lib/orgTime';
 import type { Agent, AgentScope, UsedBy } from '~/modules/agents/agent';
 import { subagentTool } from '~/modules/agents/subagent';
 import { workspaceTools } from '~/modules/agents/workspace/workspaceTools';
@@ -25,7 +20,7 @@ import type { Denial, ToolScope } from '~/modules/apiTools/calls';
 import { installedPlugins, installedPluginsLine } from '~/modules/apiTools/plugins';
 import { connectedMcpLine } from '~/modules/mcpClient/mcpTools';
 import { webTools } from '~/modules/web/webTools';
-import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
+import { ASSISTANT_AGENT } from './names';
 import { connectedProviders, erxesAiKeyFor, type ProviderKey } from './connectedProviders';
 import { instructionsFor } from './instructions';
 import { agentCaller, teamAgentOf } from './teamAgent';
@@ -40,12 +35,15 @@ import { getSettings } from './settings.service';
 import { trackSubagents } from './subagents.service';
 import { isShared, speakerOf } from './threadMembers.service';
 import { createArtifactTool } from './tools/createArtifact';
+import { renderVideoTool } from './tools/renderVideo';
 import { checkMcpServer } from './tools/checkMcpServer';
+import { ClearPlanTask, planCleanupHook, planSection, updatePlanTool } from './tools/planTool';
 import { showOnPage } from './tools/showOnPage';
 import { listConnectable } from './tools/listConnectable';
+import { panelExtension } from './panel';
+import { setThinkingTool, thinkingSection } from './thinkingEffort';
 import { talksWithEmployee, teamTools } from './tools/teamTools';
 import { workTools } from './works/workTools';
-import { uiProblem } from './ui';
 
 /**
  * The thread and the member it acts for now (`speaker`): its own, the one who answered its work's
@@ -96,11 +94,16 @@ const OWN_WORKFLOWS =
 const agentInstructions = (
   { name, instructions }: { name: string; instructions: string },
   thread: Thread,
-) =>
-  [
-    `You are ${name}, an agent on the team. Your own instructions:\n\n${instructions}`,
+) => {
+  const brief = instructions.trim();
+
+  return [
+    brief
+      ? `You are ${name}, an agent on the team. Your own instructions:\n\n${brief}`
+      : `You are ${name}, an agent on the team. Teammates will tell you what to do in chat—follow their direction and use remember to save durable instructions, preferences, and responsibilities for next time.`,
     ...(talksWithEmployee(thread) ? [SHARED_CHAT, OWN_WORKFLOWS] : []),
   ].join('\n\n');
+};
 
 /** In a shared chat whose last sender has left, the member who opens it: they may write next. */
 const opener = (thread: Thread) => {
@@ -150,36 +153,6 @@ const keysOfRun = async (tx: Db, scope: AgentScope, usedBy: UsedBy) =>
     key ? [keyOfSpeaker(scope, usedBy, key)] : [],
   );
 
-const UI_CHECK = '[UI check]';
-
-type OnYield = GenerationHooks['onYield'];
-
-const askedForFix = async (api: Parameters<OnYield>[1], context: Parameters<OnYield>[2]) => {
-  const { items } = await api.entries({}, 20, undefined, context);
-  const asked = items.findIndex(({ kind }) => kind === MEMBER_ENTRY);
-  const turn = asked < 0 ? items : items.slice(0, asked);
-
-  return turn.some(({ model }) =>
-    model?.some(
-      (message) => message.role === 'user' && JSON.stringify(message.content).includes(UI_CHECK),
-    ),
-  );
-};
-
-const fixInterface: OnYield = async (answer, api, context) => {
-  const reply = answer.content
-    .flatMap((part) => (part.type === 'text' ? [part.text] : []))
-    .join('');
-
-  const problem = uiProblem(reply);
-
-  if (!problem || (await askedForFix(api, context))) return undefined;
-
-  return {
-    continue: `${UI_CHECK} The panel could not draw an interface block in your last reply: ${problem} Reply with only the corrected interface, whole, in one <a2ui> block and no other text: it takes the place of every block in that reply, and the member already has the rest of it.`,
-  };
-};
-
 interface Kit {
   scope: AgentScope;
   thread: Thread;
@@ -213,8 +186,10 @@ const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial 
           lastDenial,
           permissions: async () => (await tools.caller())?.permissions ?? [],
         })
-      : []),
+      : [updatePlanTool]),
+    setThinkingTool,
     createArtifactTool(tools),
+    renderVideoTool(tools),
     ...(thread.actsAs
       ? []
       : [
@@ -242,6 +217,46 @@ const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial 
   return [...baseTools, delegate];
 };
 
+const buildAssistantExtension = (
+  kit: Kit,
+  context: {
+    timeZone: string;
+    own: { name: string; instructions: string } | undefined;
+    mcpLine: string | null;
+    pluginsLine: string | null;
+    mindSections: Awaited<ReturnType<typeof assistantMind>>['sections'];
+  },
+) => {
+  const own = context.own;
+
+  return defineExtension({
+    name: 'assistant',
+    tools: assistantTools(kit),
+    tasks: !kit.thread.workId ? [ClearPlanTask] : [],
+    hooks: !kit.thread.workId ? [planCleanupHook] : [],
+    sections: [
+      section(
+        'erxes',
+        () =>
+          instructionsFor({
+            now: new Date(),
+            timeZone: context.timeZone,
+            master: !kit.thread.actsAs,
+            codeMode: kit.codeMode,
+            hasPlan: !kit.thread.workId,
+            mcpLine: context.mcpLine,
+            pluginsLine: context.pluginsLine,
+          }),
+        { tag: false },
+      ),
+      thinkingSection,
+      ...(!kit.thread.workId ? [planSection] : []),
+      ...(own ? [section('agent', () => agentInstructions(own, kit.thread), { tag: false })] : []),
+      ...context.mindSections,
+    ],
+  });
+};
+
 /** The in-product assistant: one conversation per thread, acting as the thread's member. */
 export const assistantAgent: Agent = {
   name: ASSISTANT_AGENT,
@@ -251,6 +266,7 @@ export const assistantAgent: Agent = {
     return enterScope(member, scope.orgId, () =>
       withOrg(scope.orgId, async (tx) => {
         const codeMode = (await getSettings(tx)).codeMode;
+        const timeZone = await orgTimezone(tx);
         const plugins = await installedPlugins(tx);
         const pluginsLine = installedPluginsLine(plugins);
         const own = thread.actsAs ? await teamAgentOf(tx, thread.actsAs) : undefined;
@@ -299,35 +315,19 @@ export const assistantAgent: Agent = {
           lastDenial: () => lastDenial,
         };
 
-        const extension = defineExtension({
-          name: 'assistant',
-          tools: assistantTools(kit),
-          sections: [
-            section(
-              'erxes',
-              () =>
-                instructionsFor({
-                  now: new Date(),
-                  master: !thread.actsAs,
-                  codeMode,
-                  mcpLine,
-                  pluginsLine,
-                }),
-              { tag: false },
-            ),
-            ...(own
-              ? [section('agent', () => agentInstructions(own.agent, thread), { tag: false })]
-              : []),
-            ...mind.sections,
-          ],
-          hooks: [hook(GenerationTask, { onYield: fixInterface })],
+        const extension = buildAssistantExtension(kit, {
+          timeZone,
+          own: own?.agent,
+          mcpLine,
+          pluginsLine,
+          mindSections: mind.sections,
         });
 
         return {
           models: modelsFor(keys),
-          extensions: [extension],
+          extensions: [extension, panelExtension],
           usedBy: usedBySpeaker(scope, usedBy),
-          agent: { extensions: [extension] },
+          agent: { extensions: [extension, panelExtension] },
           shouldReopen: mind.shouldReopen,
         };
       }),

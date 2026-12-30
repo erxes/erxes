@@ -39,12 +39,14 @@ export const runSetup = async (
     subdomain?: string;
     country?: string;
     currency?: string;
+    timezone?: string;
     firstName: string;
     lastName?: string;
     email: string;
     password: string;
   },
   host?: string,
+  defaultTimezone?: string,
 ) => {
   if (!config.setup.enabled) {
     throw fail('SETUP_DISABLED', 'Organisations are created by the erxes SaaS service here');
@@ -66,6 +68,8 @@ export const runSetup = async (
         input.subdomain || subdomainFromHost(host) || subdomainFromName(input.organizationName),
       country: input.country,
       currency: input.currency,
+      timezone: input.timezone,
+      defaultTimezone,
       owner: {
         email: input.email,
         fullName: [input.firstName, input.lastName].filter(Boolean).join(' '),

@@ -1,10 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
+import { SESSION_COOKIE } from '~/http/cookies';
 import { hmacSha256 } from '~/lib/crypto';
 import { useAutomations } from './automations.fixture';
 import { useTestDatabase } from './db';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { settle } from './settle';
+
+const GITHUB = 'https://api.github.com';
+
+const INSTALLATION = 4403;
+
+const APP_TOKEN = 'ghs_test_shop';
 
 const HOOKS = '/repos/acme/shop/hooks';
 
@@ -36,7 +43,15 @@ describe('GitHub triggers', { timeout: 300_000 }, () => {
   const t = useAutomations();
 
   const github = fakeGateway([
-    ['GET /user', { login: 'acme-bot' }],
+    ['POST https://github.com/login/oauth/access_token', { access_token: 'ghu_owner' }],
+    [
+      `GET ${GITHUB}/user/installations`,
+      { installations: [{ id: INSTALLATION, account: { login: 'acme', avatar_url: null } }] },
+    ],
+    [
+      `POST ${GITHUB}/app/installations/${INSTALLATION}/access_tokens`,
+      { token: APP_TOKEN, expires_at: '2099-01-01T00:00:00Z' },
+    ],
     [`DELETE ${HOOKS}/42`, {}],
     [`POST ${HOOKS}`, { id: 42, active: true }],
   ]);
@@ -64,20 +79,26 @@ describe('GitHub triggers', { timeout: 300_000 }, () => {
   beforeAll(async () => {
     const realFetch = globalThis.fetch;
 
-    vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) =>
-      urlOf(input).startsWith('https://api.github.com/')
+    vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
+      const url = urlOf(input);
+
+      return url.startsWith(`${GITHUB}/`) || url.startsWith('https://github.com/')
         ? github.fetch(input, init)
-        : realFetch(input, init),
+        : realFetch(input, init);
+    });
+
+    const { url } = await t.owner().githubApp.signIn();
+    const state = new URL(url).searchParams.get('state') ?? '';
+
+    const back = await fetch(
+      t.url(`/core/v1/integrations/github/app/callback?code=gh-code&state=${state}`),
+      { redirect: 'manual', headers: { cookie: `${SESSION_COOKIE}=${await t.token()}` } },
     );
 
-    connectionId = (
-      await t.owner().integrations.connect({
-        key: 'github',
-        name: 'Shop repo',
-        scope: 'personal',
-        keys: { accessToken: 'ghp_test_shop' },
-      })
-    ).id;
+    const ticket =
+      new URL(back.headers.get('location') ?? '', 'http://x').searchParams.get('github') ?? '';
+
+    connectionId = (await t.owner().githubApp.connect({ ticket, installationId: INSTALLATION })).id;
   });
 
   afterAll(() => {
@@ -85,8 +106,6 @@ describe('GitHub triggers', { timeout: 300_000 }, () => {
   });
 
   it('a signed new issue starts one run with its title; forged, ping and closed-issue deliveries start none; pausing removes the hook', async () => {
-    expect(githubCalls('GET', '/user')[0]?.auth).toBe('Bearer ghp_test_shop');
-
     const id = await t.active('Triage new issues', {
       trigger: {
         kind: 'app',
@@ -113,7 +132,7 @@ describe('GitHub triggers', { timeout: 300_000 }, () => {
 
     const hook = createdHook();
 
-    expect(githubCalls('POST', HOOKS)[0]?.auth).toBe('Bearer ghp_test_shop');
+    expect(githubCalls('POST', HOOKS)[0]?.auth).toBe(`Bearer ${APP_TOKEN}`);
     expect(hook.name).toBe('web');
     expect(hook.active).toBe(true);
     expect(hook.events).toEqual(['issues']);

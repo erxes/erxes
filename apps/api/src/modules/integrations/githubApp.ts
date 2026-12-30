@@ -17,9 +17,9 @@ const RENEW_MARGIN_SECONDS = 300;
 
 const HEADERS = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
 
-/** Refuses keys for an organisation's GitHub connection: it only comes from the App. */
-export const ensureNotAppOnly = (key: string, ownerId: string | null) => {
-  if (key === 'github' && ownerId === null)
+/** Refuses keys for GitHub: it only connects through the GitHub App. */
+export const ensureNotAppOnly = (key: string) => {
+  if (key === 'github')
     throw fail('NOT_ALLOWED', 'Connect GitHub for the organisation through the GitHub App');
 };
 

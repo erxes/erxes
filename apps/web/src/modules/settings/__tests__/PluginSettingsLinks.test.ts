@@ -51,7 +51,7 @@ describe('plugins in core’s settings', () => {
   });
 
   it('lists a plugin’s integrations beside core’s, a section per category with the connected first', async () => {
-    const container = await renderSettings('/settings/integrations?tab=browse', 'Messenger');
+    const container = await renderSettings('/settings/integrations', 'Messenger');
 
     const sections = [...container.querySelectorAll('section')];
 
@@ -59,6 +59,7 @@ describe('plugins in core’s settings', () => {
       sections.find((element) => element.querySelector('h2')?.textContent === title);
 
     expect(sections.map((element) => element.querySelector('h2')?.textContent)).toEqual([
+      'Connected',
       'Social media',
       'Messaging',
       'Government',
@@ -81,11 +82,6 @@ describe('plugins in core’s settings', () => {
     // Made for the organisation's country, or for any: nothing to say where it works.
     expect(section('Government')?.textContent).not.toContain('Made for');
     expect(section('Social media')?.textContent).not.toContain('Made for');
-    expect(
-      [...container.querySelectorAll('[aria-label="Categories"] button')].map(
-        (item) => item.textContent,
-      ),
-    ).toEqual(['All4', 'Social media1', 'Messaging2', 'Government1']);
     expect(container.textContent).not.toContain('Archive');
   });
 

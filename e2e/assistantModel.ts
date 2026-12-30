@@ -5,6 +5,7 @@ import {
   type Reply,
   type Titles,
 } from '../apps/api/src/__tests__/fakeModel';
+import { planReply } from './assistantPlanModel';
 import { CONTACTS_TOUR } from './assistantTourSteps';
 import { addCustomer, type Turn, turnOf } from './assistantTurn';
 import { workspaceReply } from './assistantWorkspaceModel';
@@ -236,6 +237,10 @@ export const script = (request: ChatRequest): Reply => {
   const workspace = workspaceReply(turn);
 
   if (workspace) return workspace;
+
+  const plan = planReply(turn);
+
+  if (plan) return plan;
 
   if (turn.asked.startsWith('Who are our top')) return topCustomers(turn);
 

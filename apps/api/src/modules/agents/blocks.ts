@@ -2,7 +2,7 @@ import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import type { Conversation, EntryId, EntryRecord } from '@earendil-works/pi-durable';
 import { AGENT_BLOCKS_MAX, AgentBlock } from '@erxes/core-contract';
 import { z } from 'zod';
-import { toolCallsOf } from './agent';
+import { answerText, toolCallsOf } from './agent';
 import { agentTool } from './tool';
 
 const SHOW = 'show';
@@ -49,4 +49,53 @@ export const shownBlocks = (entries: readonly EntryRecord[]) => {
     0,
     AGENT_BLOCKS_MAX,
   );
+};
+
+const UI_CHECK = '[UI check]';
+const WORD_LIMIT = '[Word limit]';
+const UI_BLOCK = /<a2ui>[\s\S]*?(?:(?<!`)<\/a2ui>|$)/g;
+
+type UserContent = Extract<NonNullable<EntryRecord['model']>[number], { role: 'user' }>['content'];
+
+const startsWithMarker = (content: UserContent, marker: string) =>
+  typeof content === 'string'
+    ? content.startsWith(marker)
+    : content.some((part) => part.type === 'text' && part.text.startsWith(marker));
+
+const hasMarker = (entry: EntryRecord, marker: string) =>
+  entry.model?.some(
+    (message) => message.role === 'user' && startsWithMarker(message.content, marker),
+  ) ?? false;
+
+/**
+ * When a reply's interface failed and core asked for the corrected block alone (`[UI check]`),
+ * combine the kept prose from the entry before the check with the repaired block.
+ */
+export const replyWithUiFix = (entries: readonly EntryRecord[], answer: EntryId) => {
+  const index = entries.findIndex((entry) => entry.id === answer);
+  const text = answerText(index < 0 ? undefined : entries[index]);
+
+  if (index < 0 || !text.includes('<a2ui>')) return text;
+
+  const before = entries.slice(0, index);
+  const shortened = before.findLastIndex((entry) => hasMarker(entry, WORD_LIMIT));
+  const scope = shortened < 0 ? before : before.slice(shortened + 1);
+  const checked = scope.findLastIndex((entry) => hasMarker(entry, UI_CHECK));
+
+  if (checked < 0) return text;
+
+  const prior = scope
+    .slice(0, checked)
+    .findLast((entry) => entry.model?.some((message) => message.role === 'assistant'));
+
+  const prose = answerText(prior)
+    .replaceAll(UI_BLOCK, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  if (!prose) return text;
+
+  const repaired = text.match(UI_BLOCK)?.join('\n\n').trim();
+
+  return repaired ? `${prose}\n\n${repaired}` : prose;
 };

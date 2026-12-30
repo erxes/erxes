@@ -170,4 +170,25 @@ describe('a notification in the member’s language', () => {
       expect(await read(assigned)).toBe('Танд харилцагч оноолоо | ');
     });
   });
+
+  it('names an AI employee chat reply in English and Mongolian', async () => {
+    const reply: Notification = {
+      ...confirmed,
+      source: 'core',
+      kind: 'core.chat.agent_reply',
+      title: 'PMS ажилтан sent you a message',
+      body: 'Today: 14 check-ins confirmed.',
+      data: { writer: 'PMS ажилтан' },
+    };
+
+    expect(await read(reply)).toBe(
+      'PMS ажилтан sent you a message | Today: 14 check-ins confirmed.',
+    );
+
+    await inMongolian(async () => {
+      expect(await read(reply)).toBe(
+        'PMS ажилтан танд мессеж бичлээ | Today: 14 check-ins confirmed.',
+      );
+    });
+  });
 });

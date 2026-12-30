@@ -232,3 +232,39 @@ test('a part the panel cannot draw says so once, after one try to fix it', async
   await expect(panel.getByText('This part of the reply could not be shown.')).toHaveCount(1);
   await expect(panel.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
 });
+
+test('the model picker has no user thinking control and replies render completed and failed plan cards accessibly', async ({
+  page,
+}) => {
+  const panel = await openAssistant(page);
+
+  await panel.getByRole('button', { name: /^Model:/ }).click();
+  await expect(page.getByRole('slider')).toHaveCount(0);
+  await expect(page.getByText('Thinking', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await ask(panel, 'Audit overdue invoices');
+  await expect(panel.getByText('Audit finished cleanly.')).toBeVisible();
+
+  const completed = panel.getByRole('button', { name: /Invoice audit/ });
+
+  await expect(completed).toHaveAttribute('aria-expanded', 'false');
+  await expect(completed).toContainText('2/2');
+  await expectAccessible(page);
+
+  await completed.click();
+  await expect(completed).toHaveAttribute('aria-expanded', 'true');
+  await expect(panel.getByText('List overdue invoices')).toBeVisible();
+  await expect(panel.getByText('Summarize totals')).toBeVisible();
+  await expectAccessible(page);
+
+  await ask(panel, 'Run partial sync');
+  await expect(panel.getByText('Stopped after permission error.')).toBeVisible();
+
+  const failed = panel.getByRole('button', { name: /CRM sync/ });
+
+  await expect(failed).toHaveAttribute('aria-expanded', 'true');
+  await expect(failed).toContainText('1 failed');
+  await expect(panel.getByText('Missing deals.write')).toBeVisible();
+  await expectAccessible(page);
+});

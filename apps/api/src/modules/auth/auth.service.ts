@@ -17,6 +17,7 @@ import { effectivePermissions } from '~/modules/roles/roles.service';
 import { assertNotLockedOut, twoFactorChallenge } from './twoFactor.service';
 import { and, eq, sql } from 'drizzle-orm';
 import { atSubdomain, notDeleted } from '~/modules/organizations/live';
+import { adoptDefaultTimezone } from '~/modules/organizations/organizations.service';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { hashPassword, isCurrentPasswordHash, verifyPassword } from '~/lib/crypto';
@@ -34,6 +35,10 @@ export const subdomainFromHost = (host?: string): string | undefined => {
 
   return name.split('.')[0] || undefined;
 };
+
+/** The organisation signed-out visitors mean: the request's, then the address's, then DEFAULT_SUBDOMAIN. */
+export const namedSubdomain = (subdomain: string | undefined, host: string | undefined) =>
+  subdomain?.trim().toLowerCase() || subdomainFromHost(host) || config.auth.defaultSubdomain;
 
 /**
  * The member with this email, in the named organisation or, with none named,
@@ -150,10 +155,7 @@ export const signIn = async (
 ) => {
   const email = input.email.trim().toLowerCase();
 
-  const subdomain =
-    input.subdomain?.trim().toLowerCase() ||
-    subdomainFromHost(host) ||
-    config.auth.defaultSubdomain;
+  const subdomain = namedSubdomain(input.subdomain, host);
 
   const match = await findAccount(email, subdomain);
 
@@ -232,8 +234,8 @@ export const getSession = async (orgId: string, userId: string) =>
   });
 
 /** The member finished the welcome steps: remembered for every browser (first time only). */
-export const markOnboarded = async () => {
-  const { userId } = caller('user');
+export const markOnboarded = async (timezone?: string) => {
+  const { userId, role } = caller('user');
   const orgId = requestOrgId();
   const tx = db();
 
@@ -241,6 +243,8 @@ export const markOnboarded = async () => {
     .update(users)
     .set({ onboardedAt: sql`coalesce(${users.onboardedAt}, now())` })
     .where(eq(users.id, userId));
+
+  if (role === 'owner' && timezone) await adoptDefaultTimezone(tx, timezone);
 
   return getSession(orgId, userId);
 };

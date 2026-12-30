@@ -17,6 +17,7 @@
     "../db/src/automationEnums.ts",
     "../db/src/integrationEnums.ts",
     "../db/src/loyaltyEnums.ts",
+    "../db/src/videoEnums.ts",
     "../db/src/automationDefinition.ts"
   ]
 }

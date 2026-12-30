@@ -92,11 +92,11 @@ describe('a server locked to one model', { timeout: 120_000 }, () => {
     await own.close();
   });
 
-  it('offers only Erxes AI, with its thinking levels and no model name, never listing models', async () => {
+  it('offers only erxes AI, with its thinking levels and no model name, never listing models', async () => {
     const providers = await t.member().assistant.providers({});
 
     expect(providers).toEqual({
-      data: [{ provider: 'erxes-ai', label: 'Erxes AI' }],
+      data: [{ provider: 'erxes-ai', label: 'erxes AI' }],
       locked: true,
     });
 
@@ -105,14 +105,14 @@ describe('a server locked to one model', { timeout: 120_000 }, () => {
     expect(models.data).toEqual([
       {
         provider: 'erxes-ai',
-        label: 'Erxes AI',
+        label: 'erxes AI',
         error: null,
         models: [
           {
             id: 'erxes-ai',
             family: '',
             recommended: true,
-            name: 'Erxes AI',
+            name: 'erxes AI',
             thinking: { kind: 'effort', levels: ['off', 'low', 'medium', 'high', 'xhigh', 'max'] },
           },
         ],
@@ -147,20 +147,34 @@ describe('a server locked to one model', { timeout: 120_000 }, () => {
     }
   });
 
-  it('answers on the server model at the picked effort, and the watch names no model or vendor', async () => {
-    pool.script(() => ({ text: 'Hello from Erxes', thinking: 'Weighing it up' }));
+  it('ignores member thinkingLevel, lets the agent adjust effort itself, and leaks no model or vendor', async () => {
+    let calls = 0;
+
+    pool.script(() => {
+      calls += 1;
+
+      if (calls === 1) {
+        return { tool: 'setThinking', input: { level: 'high', reason: 'Careful check' } };
+      }
+
+      return { text: 'Hello from Erxes', thinking: 'Weighing it up' };
+    });
 
     const { threadId } = await t.member().assistant.send({
       message: userMessage('Who are you?'),
-      thinkingLevel: 'medium',
+      thinkingLevel: 'xhigh',
     });
 
     const { events, view } = await watched(t.member(), threadId);
 
     expect(textOf(view)).toBe('Hello from Erxes');
+    expect(pool.requests.at(-2)).toMatchObject({
+      model: 'gpt-6-luna',
+      reasoning: { effort: 'low' },
+    });
     expect(pool.requests.at(-1)).toMatchObject({
       model: 'gpt-6-luna',
-      reasoning: { effort: 'medium' },
+      reasoning: { effort: 'high' },
     });
     const sent = JSON.stringify(pool.requests.at(-1));
 
@@ -189,11 +203,11 @@ describe('a server locked to one model', { timeout: 120_000 }, () => {
       if (view && Live.safeParse(view.docs['pi.live']).data?.runFailure) break;
     }
 
-    expect(JSON.stringify(view?.docs['pi.live'])).toContain('Erxes AI');
+    expect(JSON.stringify(view?.docs['pi.live'])).toContain('erxes AI');
     expect(leaksIn(events)).toEqual([]);
   });
 
-  it('refuses a model for an AI employee and runs it on Erxes AI, naming no model', async () => {
+  it('refuses a model for an AI employee and runs it on erxes AI, naming no model', async () => {
     const owner = t.owner();
     const employee = { name: 'Helper', instructions: 'Greet people.', access: { areas: {} } };
 
@@ -217,7 +231,7 @@ describe('a server locked to one model', { timeout: 120_000 }, () => {
 
     const answer = await owner.agents.try({ id, text: 'Hi' });
 
-    expect(answer).toMatchObject({ answer: 'Hi from the helper', model: 'Erxes AI' });
+    expect(answer).toMatchObject({ answer: 'Hi from the helper', model: 'erxes AI' });
 
     const shown = [
       answer,
@@ -229,7 +243,7 @@ describe('a server locked to one model', { timeout: 120_000 }, () => {
     expect(shown[1]).toMatchObject({
       provider: null,
       model: null,
-      runsOn: { provider: 'erxes-ai', model: 'Erxes AI' },
+      runsOn: { provider: 'erxes-ai', model: 'erxes AI' },
     });
     expect(leaksIn(shown)).toEqual([]);
   });
@@ -304,13 +318,13 @@ describe('a server locked to one model', { timeout: 120_000 }, () => {
 
     try {
       const said = sanitizeProviderMessage(
-        `Key ${VENDOR_KEY} for pool was refused by OpenAI on Erxes and Erxes AI`,
+        `Key ${VENDOR_KEY} for pool was refused by OpenAI on Erxes and erxes AI`,
         VENDOR_KEY,
       );
 
-      expect(said).toBe('Key <key> for Erxes AI was refused by Erxes AI on Erxes AI and Erxes AI');
-      expect(redactIdentity('Erxes AI runs on pool via Claude')).toBe(
-        'Erxes AI runs on Erxes AI via Erxes AI',
+      expect(said).toBe('Key <key> for erxes AI was refused by erxes AI on erxes AI and erxes AI');
+      expect(redactIdentity('erxes AI runs on pool via Claude')).toBe(
+        'erxes AI runs on erxes AI via erxes AI',
       );
       expect(
         sanitizeProviderMessage(

@@ -4,7 +4,6 @@ import { appEventType } from '@erxes/core-contract';
 import { APPS, paramsSchema } from './apps';
 import { fieldsOf } from '@erxes/plugin-sdk/integrations';
 import { manages } from './connectable';
-import { ownFirst, withinReach } from './scopes';
 
 export const appTriggerTypes = () =>
   APPS.flatMap((app) =>
@@ -27,18 +26,15 @@ export const appCatalog = async (client: Db) => {
           key: integrationConnections.key,
           name: integrationConnections.name,
           status: integrationConnections.status,
-          ownerId: integrationConnections.ownerId,
         })
         .from(integrationConnections)
         .where(
-          withinReach(
-            inArray(
-              integrationConnections.key,
-              APPS.map((app) => app.key),
-            ),
+          inArray(
+            integrationConnections.key,
+            APPS.map((app) => app.key),
           ),
         )
-        .orderBy(ownFirst, asc(integrationConnections.createdAt))
+        .orderBy(asc(integrationConnections.createdAt))
     : [];
 
   return APPS.map((app) => ({
@@ -58,8 +54,8 @@ export const appCatalog = async (client: Db) => {
       };
     }),
     records: Object.keys(app.records ?? {}),
-    connections: connections.flatMap(({ key, ownerId, ...connection }) =>
-      key === app.key && (ownerId !== null || manages(app)) ? [connection] : [],
-    ),
+    connections: manages(app)
+      ? connections.flatMap(({ key, ...connection }) => (key === app.key ? [connection] : []))
+      : [],
   }));
 };

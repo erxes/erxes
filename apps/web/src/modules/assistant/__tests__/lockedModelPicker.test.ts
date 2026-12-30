@@ -11,11 +11,16 @@ import { useModelRun } from '../useModelRun';
 
 vi.mock('~/modules/auth/session', () => ({ useCan: () => () => true }));
 
+let thinking: { kind: string; levels: string[] } = {
+  kind: 'effort',
+  levels: ['off', 'low', 'medium', 'high'],
+};
+
 const handleFetch = (request: Request) => {
   const { pathname } = new URL(request.url);
 
   if (pathname === '/core/v1/assistant/providers') {
-    return Response.json({ data: [{ provider: 'erxes-ai', label: 'Erxes AI' }], locked: true });
+    return Response.json({ data: [{ provider: 'erxes-ai', label: 'erxes AI' }], locked: true });
   }
 
   if (pathname === '/core/v1/assistant/settings') {
@@ -27,15 +32,15 @@ const handleFetch = (request: Request) => {
       data: [
         {
           provider: 'erxes-ai',
-          label: 'Erxes AI',
+          label: 'erxes AI',
           error: null,
           models: [
             {
               id: 'erxes-ai',
               family: '',
               recommended: true,
-              name: 'Erxes AI',
-              thinking: { kind: 'effort', levels: ['off', 'low', 'medium', 'high'] },
+              name: 'erxes AI',
+              thinking,
             },
           ],
         },
@@ -67,7 +72,7 @@ afterEach(() => {
 });
 
 describe('the model picker on a server locked to one model', () => {
-  it('shows Erxes AI without an off thinking level and opens on the thinking slider alone', async () => {
+  it('shows erxes AI disabled with no thinking slider or model popover', async () => {
     const container = document.createElement('div');
 
     document.body.append(container);
@@ -90,21 +95,50 @@ describe('the model picker on a server locked to one model', () => {
     const trigger = () => container.querySelector('button');
 
     await vi.waitFor(() => {
-      expect(trigger()?.textContent).toBe('Erxes AI');
-      expect(trigger()?.disabled).toBe(false);
+      expect(trigger()?.textContent).toBe('erxes AI');
+      expect(trigger()?.disabled).toBe(true);
     });
-    expect(trigger()?.getAttribute('aria-label')).toBe('Model: Erxes AI');
+    expect(trigger()?.getAttribute('aria-label')).toBe('Model: erxes AI');
 
     await act(async () => {
       trigger()?.click();
     });
 
-    await vi.waitFor(() =>
-      expect(document.querySelector('[aria-label="Thinking: Off"]')).not.toBeNull(),
-    );
-    expect(document.body.textContent).toContain('Thinking');
+    expect(document.querySelector('[role="slider"]')).toBeNull();
+    expect(document.body.textContent).not.toContain('Thinking');
     expect(document.body.textContent).not.toContain('Find a model');
     expect(document.body.textContent).not.toContain('Manage AI providers');
     expect(document.querySelector('[cmdk-input], [role="combobox"]')).toBeNull();
+  });
+
+  it('disables the trigger and hides the chevron when the locked model has no thinking levels', async () => {
+    thinking = { kind: 'none', levels: [] };
+
+    const container = document.createElement('div');
+
+    document.body.append(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+          createElement(
+            I18nextProvider,
+            { i18n },
+            createElement(BrowserRouter, null, createElement(Picker)),
+          ),
+        ),
+      );
+    });
+
+    const trigger = () => container.querySelector('button');
+
+    await vi.waitFor(() => {
+      expect(trigger()?.textContent).toBe('erxes AI');
+      expect(trigger()?.disabled).toBe(true);
+    });
+    expect(trigger()?.querySelector('svg')).toBeNull();
   });
 });

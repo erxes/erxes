@@ -20,7 +20,7 @@ export const useAskAssistant = () => {
       setOpen(true);
     }
 
-    setAsk(text);
+    setAsk({ text });
   };
 
   return allowed ? ask : null;

@@ -7,6 +7,7 @@ import {
   ChatId,
   chatField,
   done,
+  escapeTelegramMoney,
   formattingField,
   keyboard,
   MessageId,
@@ -34,12 +35,13 @@ const editMessage = appAction<TelegramKeys, z.output<typeof EditInput>>({
   fields: [
     chatField(),
     messageField(true),
-    { key: 'text', label: 'New text', type: 'longtext', required: true },
+    { key: 'text', label: 'New text', type: 'longtext', required: true, displayText: true },
     formattingField,
     buttonsField,
     { key: 'noPreview', label: 'Hide link previews', type: 'boolean', required: false },
   ],
   outputs: SENT_OUTPUTS,
+  escapeMoney: escapeTelegramMoney,
   input: EditInput,
   run: ({ client: bot, input }) =>
     call(bot, 'editMessageText', Sent, {
@@ -164,6 +166,7 @@ const answerButton = appAction<TelegramKeys, z.output<typeof AnswerInput>>({
       label: 'Notice',
       type: 'text',
       required: false,
+      displayText: true,
       description: 'Up to 200 characters. Blank: no notice.',
     },
     {

@@ -78,10 +78,10 @@ describe('one integration’s page', () => {
 });
 
 describe('a plugin’s integration that connects through core’s', () => {
-  it('has no tile: core’s tile shows its state, and Browse leads to core’s page', async () => {
+  it('has no tile: core’s tile shows its state and leads to core’s page', async () => {
     listing.joined = true;
 
-    const container = await renderSettings('/settings/integrations?tab=browse', 'Facebook Pages');
+    const container = await renderSettings('/settings/integrations', 'Facebook Pages');
 
     expect(container.textContent).not.toContain('Messenger');
     expect(pageLinks(container)).toEqual(
@@ -136,33 +136,69 @@ const click = async (element: Element | null | undefined) => {
 const pageLinks = (container: Element) =>
   links(container).filter(([, href]) => href?.startsWith('/settings/integrations/'));
 
-describe('the integrations page', () => {
-  it('opens on Connected when something is set up, and Browse lists the whole catalog', async () => {
-    const container = await renderSettings('/settings/integrations', 'LINE');
+/** The views in the rail beside the page, each with its count. */
+const views = (container: Element) => [
+  ...container.querySelectorAll('nav[aria-label="Integration lists"] button'),
+];
 
-    expect(tab(container, 'Connected')?.getAttribute('aria-selected')).toBe('true');
-    expect(tab(container, 'Connected')?.textContent).toBe('Connected1');
-    expect(tab(container, 'Browse')?.textContent).toBe('Browse4');
+const view = (container: Element, name: string) =>
+  views(container).find((button) => button.textContent?.startsWith(name));
+
+const sections = (container: Element) =>
+  [...container.querySelectorAll('section h2')].map((title) => title.textContent);
+
+describe('the integrations page', () => {
+  it('lists the connected above every service, and each view shows its own alone', async () => {
+    const container = await renderSettings('/settings/integrations', 'Messenger');
+
+    expect(views(container).map(({ textContent }) => textContent)).toEqual([
+      'All',
+      'Connected1',
+      'Social media1',
+      'Messaging2',
+      'Government1',
+    ]);
+    expect(view(container, 'All')?.getAttribute('aria-pressed')).toBe('true');
+    expect(sections(container)).toEqual(['Connected', 'Social media', 'Messaging', 'Government']);
+
+    await click(view(container, 'Connected'));
+    await vi.waitFor(() => expect(sections(container)).toEqual(['Connected']));
+    await vi.waitFor(() => expect(window.location.search).toBe('?view=connected'));
     expect(pageLinks(container)).toEqual([
       [expect.stringContaining('LINE'), '/settings/integrations/chat.line'],
     ]);
-    expect(container.textContent).not.toContain('Messenger');
 
-    await click(tab(container, 'Browse'));
-    await vi.waitFor(() => expect(container.textContent).toContain('Messenger'));
-    await vi.waitFor(() => expect(window.location.search).toBe('?tab=browse'));
-    expect(pageLinks(container)).toHaveLength(4);
+    await click(view(container, 'Government'));
+    await vi.waitFor(() => expect(sections(container)).toEqual(['Government']));
+    await vi.waitFor(() => expect(window.location.search).toBe('?category=government'));
   });
 
-  it('opens a new organisation on Browse, and its empty Connected tab leads back there', async () => {
+  it('searches the connected and every service at once', async () => {
+    const container = await renderSettings('/settings/integrations?q=line', 'LINE');
+
+    expect(sections(container)).toEqual(['Connected', 'Messaging']);
+    expect(views(container).map(({ textContent }) => textContent)).toEqual([
+      'All',
+      'Connected1',
+      'Messaging1',
+    ]);
+
+    unmount();
+
+    const nothing = await renderSettings('/settings/integrations?q=zzz', 'No integrations match');
+
+    expect(sections(nothing)).toEqual([]);
+  });
+
+  it('leads a new organisation from its empty Connected view back to every service', async () => {
     listing.nothingSetUp = true;
 
     const container = await renderSettings('/settings/integrations', 'Messenger');
 
-    expect(tab(container, 'Browse')?.getAttribute('aria-selected')).toBe('true');
-    expect(tab(container, 'Connected')?.textContent).toBe('Connected0');
+    expect(sections(container)).not.toContain('Connected');
+    expect(view(container, 'Connected')?.textContent).toBe('Connected0');
 
-    await click(tab(container, 'Connected'));
+    await click(view(container, 'Connected'));
     await vi.waitFor(() => expect(container.textContent).toContain('Nothing is connected yet.'));
     expect(pageLinks(container)).toEqual([]);
 
@@ -172,7 +208,7 @@ describe('the integrations page', () => {
       ),
     );
     await vi.waitFor(() => expect(container.textContent).toContain('Messenger'));
-    await vi.waitFor(() => expect(window.location.search).toBe('?tab=browse'));
+    await vi.waitFor(() => expect(window.location.search).toBe(''));
   });
 });
 
@@ -202,16 +238,14 @@ describe('a connection’s own page', () => {
 
     await click(labelled(container, 'Open in side panel'));
     await vi.waitFor(() => expect(window.location.pathname).toBe('/settings/integrations'));
-    await vi.waitFor(() =>
-      expect(tab(container, 'Connected')?.getAttribute('aria-selected')).toBe('true'),
-    );
+    await vi.waitFor(() => expect(sections(container)).toContain('Connected'));
     await vi.waitFor(() =>
       expect(sidePanel(container)?.textContent).toContain('Stored encrypted. Never shown.'),
     );
     expect(sidePanel(container)?.textContent).toContain('Main shop');
   });
 
-  it('opens from the Connected tab beside the list, and its full view is its own address', async () => {
+  it('opens from Connected beside the list, and its full view is its own address', async () => {
     listing.qpay = true;
 
     const container = await renderSettingsRoutes('/settings/integrations', 'Main shop');

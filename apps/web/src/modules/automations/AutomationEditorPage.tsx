@@ -123,7 +123,7 @@ const BuildTab = ({
   const panel = ai && selected !== 'test' ? null : selected;
 
   return (
-    <Tabs.Content value="build" className="mt-0 flex min-h-0 flex-1">
+    <Tabs.Content value="build" className="relative mt-0 flex min-h-0 flex-1">
       {ai ? (
         <AiWorkflowBuild
           automation={automation}
@@ -169,8 +169,16 @@ const AutomationEditor = ({
   catalog: Catalog;
 }) => {
   const editable = useCan()('automations.manage');
+  const [tab, setTab] = useState('build');
   const editor = useEditorState(automation, editable, catalog);
   const { draft, setSelected, mutations } = editor;
+
+  const openSelection = (next: Selection | null) => {
+    if (next !== null) setTab('build');
+
+    setSelected(next);
+  };
+
   const { definition } = draft;
   const { timezone } = useSession().organization;
   const built = useBuilder(catalog, definition, automation.id);
@@ -192,17 +200,17 @@ const AutomationEditor = ({
         mutations={mutations}
         problemCount={problemCount}
         editable={editable}
-        onTest={() => setSelected('test')}
+        onTest={() => openSelection('test')}
         onSettings={() => editor.settings.setOpen(true)}
       />
       <BuilderContext.Provider value={built.builder}>
-        <Tabs defaultValue="build" className="flex min-h-0 flex-1 flex-col">
+        <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
           <EditorTabBar automationId={automation.id} statsError={built.stats.error}>
             <ProblemsPopover
               steps={definition.steps}
               problems={built.problems}
               serverProblems={editor.serverProblems}
-              onSelect={setSelected}
+              onSelect={openSelection}
             />
           </EditorTabBar>
           <BuildTab

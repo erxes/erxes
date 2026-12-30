@@ -3,6 +3,7 @@ import { type Db, mcpServers, withOrg } from '@erxes/core-db';
 import { type Client, OAuthError, OAuthErrorCode } from '@modelcontextprotocol/client';
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
+import { workerGate } from '~/lib/workers';
 import { logger } from '~/logger';
 import {
   authHeaders,
@@ -206,25 +207,57 @@ export const openServer = <T>({ row, sealed }: Loaded, run: (client: Client) => 
 
 const CALLS_PER_ORG = 5;
 
-const inFlight = new Map<string, number>();
+const QUEUE_PER_ORG = 25;
 
-/** Runs a call to an outside server while its organisation has few enough of them open. */
-export const held = async <T>(orgId: string, run: () => Promise<T>) => {
-  const calls = inFlight.get(orgId) ?? 0;
+const QUEUE_WAIT_MS = 30_000;
 
-  if (calls >= CALLS_PER_ORG) {
-    throw new McpReachError('Too many MCP tool calls at once; try again shortly');
+interface OrgGate {
+  gate: ReturnType<typeof workerGate>;
+  pending: number;
+}
+
+const gates = new Map<string, OrgGate>();
+
+const gateFor = (orgId: string) => {
+  const existing = gates.get(orgId);
+
+  if (existing) {
+    existing.pending += 1;
+
+    return existing;
   }
 
-  inFlight.set(orgId, calls + 1);
+  const created: OrgGate = { gate: workerGate(CALLS_PER_ORG, QUEUE_PER_ORG), pending: 1 };
+
+  gates.set(orgId, created);
+
+  return created;
+};
+
+const releaseGate = (orgId: string, entry: OrgGate) => {
+  entry.pending -= 1;
+
+  if (entry.pending <= 0) gates.delete(orgId);
+};
+
+/** Runs a call to an outside server while its organisation has few enough of them open, queuing bursts. */
+export const held = async <T>(orgId: string, run: () => Promise<T>) => {
+  const entry = gateFor(orgId);
 
   try {
-    return await run();
-  } finally {
-    const left = (inFlight.get(orgId) ?? 1) - 1;
+    const slot = await entry.gate.acquire(AbortSignal.timeout(QUEUE_WAIT_MS));
 
-    if (left > 0) inFlight.set(orgId, left);
-    else inFlight.delete(orgId);
+    if (slot !== 'granted') {
+      throw new McpReachError('Too many MCP tool calls at once; try again shortly');
+    }
+
+    try {
+      return await run();
+    } finally {
+      entry.gate.release();
+    }
+  } finally {
+    releaseGate(orgId, entry);
   }
 };
 

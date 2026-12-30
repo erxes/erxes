@@ -7,8 +7,11 @@ import {
   ColumnApi,
   DateTimeInputApi,
   DividerApi,
+  IconApi as BasicIconApi,
   ListApi,
+  ModalApi,
   RowApi,
+  SliderApi,
   TabsApi,
   TextApi,
   TextFieldApi as BasicTextFieldApi,
@@ -36,7 +39,78 @@ import {
   StatApi,
   SuggestionsApi,
   TableApi,
+  VIDEO_ASPECTS,
+  VideoApi,
 } from './components';
+
+export const BASIC_ICONS = [
+  'accountCircle',
+  'add',
+  'arrowBack',
+  'arrowForward',
+  'attachFile',
+  'calendarToday',
+  'call',
+  'camera',
+  'check',
+  'close',
+  'delete',
+  'download',
+  'edit',
+  'event',
+  'error',
+  'fastForward',
+  'favorite',
+  'favoriteOff',
+  'folder',
+  'help',
+  'home',
+  'info',
+  'locationOn',
+  'lock',
+  'lockOpen',
+  'mail',
+  'menu',
+  'moreVert',
+  'moreHoriz',
+  'notificationsOff',
+  'notifications',
+  'pause',
+  'payment',
+  'person',
+  'phone',
+  'photo',
+  'play',
+  'print',
+  'refresh',
+  'rewind',
+  'search',
+  'send',
+  'settings',
+  'share',
+  'shoppingCart',
+  'skipNext',
+  'skipPrevious',
+  'star',
+  'starHalf',
+  'starOff',
+  'stop',
+  'upload',
+  'visibility',
+  'visibilityOff',
+  'volumeDown',
+  'volumeMute',
+  'volumeOff',
+  'volumeUp',
+  'warning',
+] as const;
+
+const IconApi = {
+  name: BasicIconApi.name,
+  schema: BasicIconApi.schema.extend({
+    name: z.enum(BASIC_ICONS).describe('The named icon to display.'),
+  }),
+};
 
 const TextFieldApi = {
   name: BasicTextFieldApi.name,
@@ -64,12 +138,15 @@ const ChoicePickerApi = {
               ),
               value: z.string().describe('The stable value associated with this option.'),
               icon: z
-                .enum(OPTION_ICONS)
-                .optional()
-                .describe('For displayStyle "cards": the icon that fits the option.'),
-              hint: z
                 .string()
                 .max(40)
+                .optional()
+                .describe(
+                  `For displayStyle "cards": the icon that fits the option (prefer: ${OPTION_ICONS.join(', ')}).`,
+                ),
+              hint: z
+                .string()
+                .max(80)
                 .optional()
                 .describe(
                   'For displayStyle "cards": what the option covers, in two to five words.',
@@ -115,6 +192,8 @@ export {
   StatApi,
   SuggestionsApi,
   TableApi,
+  VIDEO_ASPECTS,
+  VideoApi,
   ButtonApi,
   CardApi,
   CheckBoxApi,
@@ -122,8 +201,11 @@ export {
   ColumnApi,
   DateTimeInputApi,
   DividerApi,
+  IconApi,
   ListApi,
+  ModalApi,
   RowApi,
+  SliderApi,
   TabsApi,
   TextApi,
   TextFieldApi,
@@ -141,11 +223,14 @@ export const ASSISTANT_COMPONENT_APIS: ComponentApi[] = [
   CardApi,
   TabsApi,
   DividerApi,
+  IconApi,
+  ModalApi,
   ButtonApi,
   TextFieldApi,
   CheckBoxApi,
   ChoicePickerApi,
   DateTimeInputApi,
+  SliderApi,
   StatApi,
   BadgeApi,
   TableApi,
@@ -160,13 +245,16 @@ export const ASSISTANT_COMPONENT_APIS: ComponentApi[] = [
   PlanApi,
   FileDropApi,
   AgentCardApi,
+  VideoApi,
 ];
 
 const INSTRUCTIONS = `Lay a surface out with Column and Row; put related content in a Card.
 
+Chat word budget: aim for 1–10 simple words by default and never exceed 100 visible words total (prose outside <a2ui> plus visible words rendered inside A2UI components; A2UI component syntax does not count). Let Stats, Charts, short Tables, Badges, Flows, Videos and controls carry structure with 1–3 word labels and compact values. Never write prose paragraphs, bullet essays, source disclaimers, or instructions telling the member how to tap buttons or chips. If the member genuinely needs a report or document over 100 words, deliver it with createArtifact and still reply in 1–10 simple words (max 100).
+
 Text renders Markdown. A record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] inside a Text or a Table cell shows as a live link with the record's current name, so write the reference in place of the name.
 
-Use Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, and Badge for a status. Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), RecordPicker or MemberPicker when the answer is a record or a team member, and an AgentCard for each AI employee you hire, schedule or hand work to.
+Use Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, Badge for a status, Icon for compact visual anchors, Slider for bounded numeric ranges, Modal for optional detail views behind a trigger button, and Video to play a video created by renderVideo (pass its viewPath). Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), RecordPicker or MemberPicker when the answer is a record or a team member, and an AgentCard for each AI employee you hire, schedule or hand work to.
 
 Put a question to the member in an Ask, never a Card: its inputs go in its child and its Buttons in action and skip, so the Buttons are not part of the child. A ChoicePicker with displayStyle "cards" gives each option an icon and a short hint, and other=true lets the member write their own answer. Show the steps of a longer task you take with the member in a Plan.
 

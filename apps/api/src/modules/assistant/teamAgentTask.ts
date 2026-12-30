@@ -10,6 +10,7 @@ import { refuseOverLimit } from '~/modules/agents/usage';
 import { modelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
 import { agentCaller, teamAgentOf } from './teamAgent';
+import { initialThinkingLevel } from './thinkingEffort';
 import { noteMessage } from './threadMembers.service';
 import { madeArtifacts } from './tools/createArtifact';
 
@@ -85,13 +86,17 @@ export const askTeamAgent = async (
     agentNamed(ASSISTANT_AGENT),
     { orgId, key: threadId },
     { type: 'input', content: task.content, entry: task.entry },
-    { model: { provider: key.provider, modelId: key.model }, thinkingLevel: 'off' },
+    {
+      model: { provider: key.provider, modelId: key.model },
+      thinkingLevel: initialThinkingLevel(key.provider, key.model, 'autonomous'),
+    },
   ).finally(() => task.signal?.removeEventListener('abort', stop));
 
   return {
     answer: reply.answer,
     artifacts: madeArtifacts(run),
     threadId,
+    employeeId: agent?.id ?? null,
     permissions: assistant.permissions,
     link: agent
       ? employeeLink(agent.id, { thread: threadId })

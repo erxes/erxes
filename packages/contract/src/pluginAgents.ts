@@ -71,8 +71,9 @@ export type PluginAgentAudience = z.infer<typeof PluginAgentAudience>;
  * agent takes neither. `knowledge` gives it `searchKnowledge`, which the plugin answers at
  * `<api.url>/agents/<key>/knowledge` (`PluginAgentKnowledgeRequest`).
  */
-export const PluginAgentSetup = AgentSettings.pick({ instructions: true })
-  .extend({
+export const PluginAgentSetup = z
+  .object({
+    instructions: z.string().trim().min(1).max(12_000),
     provider: AgentSettings.shape.provider.default(null),
     model: AgentSettings.shape.model.default(null),
     web: AgentSettings.shape.web.default(false),

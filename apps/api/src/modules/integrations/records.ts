@@ -4,7 +4,7 @@ import type { InferContractRouterInputs } from '@orpc/contract';
 import { GatewayError } from '@erxes/plugin-sdk/integrations';
 import { fail } from '~/http/errors';
 import { connectionFor } from './actions';
-import { listable } from './scopes';
+import { listable } from './connectable';
 import { clientOf } from './connections';
 
 const MOST = 200;

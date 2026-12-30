@@ -19,7 +19,7 @@ import {
   BuiltinAssistantProvider,
 } from './assistantProvider';
 import { AssistantModelId, AssistantSendRequest } from './assistantSend';
-import { AssistantThinkingLevel, IntegrationScope } from './values';
+import { AssistantThinkingLevel } from './values';
 
 export * from './assistantProvider';
 
@@ -152,9 +152,8 @@ export const assistantContract = {
       path: '/assistant/models',
       summary: 'List chat models',
       description:
-        'Chat models of each AI provider, best first: one connected in Integrations (its oldest active connection) or configured on this server (ASSISTANT_CUSTOM_PROVIDERS); `error` says why a list is empty without revealing the key. `scope` org leaves out your personal connections: the models an AI employee can run on',
+        'Chat models of each AI provider, best first: one connected in Integrations (its oldest active connection) or configured on this server (ASSISTANT_CUSTOM_PROVIDERS); `error` says why a list is empty without revealing the key',
     })
-    .input(z.object({ scope: IntegrationScope.extract(['org']).optional() }).optional())
     .output(
       z.object({
         data: z

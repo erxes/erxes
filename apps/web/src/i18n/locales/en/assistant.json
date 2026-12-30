@@ -121,7 +121,7 @@
   "no-provider": "Connect an AI provider in Integrations to start. Everyone in the organization uses it.",
   "no-provider-ask": "Ask an admin to connect an AI provider in Integrations.",
   "connect-provider": "Connect an AI provider",
-  "erxes-ai-unavailable": "Erxes AI is not available right now",
+  "erxes-ai-unavailable": "erxes AI is not available right now",
   "empty": {
     "title": "How can I help?",
     "description": "Ask about your workspace, or ask for a change.",
@@ -169,16 +169,24 @@
     "no-key": "No provider"
   },
   "thinking": {
-    "label": "Thinking: {{level}}",
     "now": "Thinking…",
-    "done": "Thought",
-    "off": "Off",
-    "minimal": "Minimal",
-    "low": "Low",
-    "medium": "Medium",
-    "high": "High",
-    "xhigh": "Extra high",
-    "max": "Max"
+    "done": "Thought"
+  },
+  "plan": {
+    "title": "Plan",
+    "completed": "Plan completed",
+    "stopped": "Stopped",
+    "interrupted": "Interrupted",
+    "paused": "Paused",
+    "incomplete": "Incomplete",
+    "skipped": "Skipped",
+    "failed_one": "{{count}} failed",
+    "failed_other": "{{count}} failed",
+    "progress": "Plan progress: {{done}} of {{total}} steps done",
+    "step-stopped": "Stopped",
+    "step-interrupted": "Interrupted",
+    "step-incomplete": "Not finished",
+    "step-skipped": "Skipped"
   },
   "new-chat": "New chat",
   "close-tab": "Close tab (the conversation stays in history)",
@@ -260,6 +268,9 @@
     "plan-running": "Updating the plan",
     "plan-done": "Updated the plan",
     "plan-failed": "Could not update the plan",
+    "thinking-running": "Adjusting reasoning effort",
+    "thinking-done": "Adjusted reasoning effort",
+    "thinking-failed": "Could not adjust reasoning effort",
     "ask-running": "Asking the team",
     "ask-done": "Asked the team",
     "ask-failed": "Could not ask the team",
@@ -425,14 +436,12 @@
     "dismiss": "Dismiss",
     "yours": "Yours",
     "yours-help": "Only your assistant uses these.",
-    "shared": "Organization",
-    "shared-help": "Every member’s assistant uses these, and AI employees you choose.",
-    "nothing-shared": "Nothing shared yet",
+    "organization-integrations": "Organization integrations",
+    "org-apps-help": "Shared with every member’s assistant and AI employees. Use a company account.",
     "share": "Share a custom MCP",
     "share-help": "Everyone’s assistant acts through the account you sign in with, so use a company account.",
     "add-help": "Only your assistant can use it.",
     "manage-access": "Manage access",
-    "org-account": "They act through the account you sign in with, so use a company account.",
     "app-expired": "Connect it again to keep using it",
     "app-paused": "Paused: the assistant can’t use it",
     "app-connected": "{{name}} is connected",
@@ -451,6 +460,7 @@
     "disconnect-confirm": "Disconnect {{name}}? The assistant stops using it.",
     "disconnected": "{{name}} disconnected",
     "browse": "Browse all apps",
+    "show-matching": "Show all {{count}} matching apps",
     "apps": "Apps",
     "views": "App lists",
     "popular": "Popular",
@@ -587,5 +597,65 @@
     "automate-tag": "Tag new customers as New when they are added",
     "automate-notify": "Notify me when a company is added",
     "automate-explain": "Explain what our automations do"
+  },
+  "studio": {
+    "role-pill": "Personal AI",
+    "subtitle": "Pick a ready-made task below or ask in plain language — runs with your permissions.",
+    "connected": "Reads your workspace",
+    "categories": "Task categories",
+    "mention-tip": "Type @ below to link any customer, company, or product",
+    "tabs": {
+      "start": "Start here",
+      "data": "Explore data",
+      "automate": "Automate & team"
+    },
+    "badges": {
+      "read-only": "Read-only",
+      "routine": "Routine",
+      "instant": "Instant",
+      "guide": "AI team",
+      "ai-team": "AI team"
+    },
+    "playbooks": {
+      "weekly-customers": {
+        "title": "Weekly customer pulse",
+        "desc": "See which customers joined this week — instant, no edits."
+      },
+      "monday-routine": {
+        "title": "Monday 9:00 lead brief",
+        "desc": "Every Monday at 9:00, summarize new leads automatically."
+      },
+      "company-report": {
+        "title": "Recent company snapshot",
+        "desc": "Pull your five newest companies into a clear summary."
+      },
+      "delegate-team": {
+        "title": "What can my AI team do?",
+        "desc": "Suggest real tasks and routines for your workspace.",
+        "prompt": "What can you and my AI team automate in this workspace?"
+      },
+      "tags": {
+        "title": "Customer tags audit",
+        "desc": "List every tag your team currently uses on customers."
+      },
+      "team": {
+        "title": "Team & AI roster",
+        "desc": "See everyone in this organization and who owns what."
+      },
+      "daily-digest": {
+        "title": "Daily morning summary",
+        "desc": "Set up an AI employee to send a short recap each morning.",
+        "prompt": "Every morning at 9:00, send me a short summary of new customers and activity"
+      },
+      "hire-helper": {
+        "title": "Design a custom AI employee",
+        "desc": "Describe a repetitive task and let the assistant set up an agent.",
+        "prompt": "Help me design and hire an AI employee for my daily workflow"
+      },
+      "capabilities": {
+        "title": "Show me what is possible",
+        "desc": "Get tailored ideas based on the apps installed here."
+      }
+    }
   }
 }

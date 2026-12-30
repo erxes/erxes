@@ -262,7 +262,7 @@ describe("an AI employee's workflows", () => {
   it('makes and turns on a quick start in one click', async () => {
     const page = await open(`${PAGE}?tab=workflows`, 'Weekly Monday check');
 
-    await press('Weekly Monday checkEvery Mon · 09:00');
+    await press('Weekly Monday checkEvery Mon · 09:00 · Ulaanbaatar, UTC+8');
     await vi.waitFor(() =>
       expect(document.body.textContent).toContain('Weekly Monday check is on'),
     );

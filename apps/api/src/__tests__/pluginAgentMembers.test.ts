@@ -19,7 +19,6 @@ const HELPER = { key: 'helper', name: 'Leave helper', summary: 'Answers question
 const GITHUB = 'https://api.github.com';
 const INSTALLATION = 5501;
 const ORG_TOKEN = 'ghs_installation_org';
-const OWN_TOKEN = 'ghp_owner_own';
 
 const conversation = (name: string) => ({ key: 'helper', instance: 'bot-1', conversation: name });
 
@@ -48,7 +47,6 @@ describe('a plugin agent acting for a member', () => {
       `POST ${GITHUB}/app/installations/${INSTALLATION}/access_tokens`,
       { token: ORG_TOKEN, expires_at: '2099-01-01T00:00:00Z' },
     ],
-    [`GET ${GITHUB}/user`, { login: 'dana' }],
     [
       `POST ${GITHUB}/repos/acme/shop/issues`,
       {
@@ -234,13 +232,7 @@ describe('a plugin agent acting for a member', () => {
     hr.answers.agentSetup = () => ({ instructions: INSTRUCTIONS, keyId, audience: 'team' });
   });
 
-  it("opens GitHub on the organisation's connection its key opens, never its maker's own", async () => {
-    await t.owner().integrations.connect({
-      key: 'github',
-      name: 'Dana own',
-      scope: 'personal',
-      keys: { accessToken: OWN_TOKEN },
-    });
+  it("opens GitHub on the organisation's connection its key opens", async () => {
     await connectOrgGithub();
 
     model.script(

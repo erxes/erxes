@@ -68,7 +68,6 @@ const connect = (member: Caller, state: State, code: string) =>
       saveSignIn(tx, app.integration, {
         orgId: state.orgId,
         name: state.name,
-        scope: state.scope,
         keys,
       }),
     );

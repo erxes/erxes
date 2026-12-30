@@ -1,4 +1,4 @@
-import { expect, expectAccessible, test, unique } from './fixtures';
+import { expect, expectAccessible, expectAccessibleInBothThemes, test, unique } from './fixtures';
 
 test('a member writes an email broadcast, sends it to a filter and reads its numbers', async ({
   page,
@@ -168,4 +168,75 @@ test('a member stops broadcasts to an address by hand and allows it again', asyn
   await page.getByRole('button', { name: 'Allow again' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Allow again' }).click();
   await expect(page.getByText(address)).toBeHidden();
+});
+
+test('dark inline email text stays readable in dark mode while painted headers keep dark ink', async ({
+  page,
+  api,
+}) => {
+  const { id } = await api.broadcasts.create({
+    name: `Dark ink ${unique()}`,
+    channel: 'email',
+    content: {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          attrs: { style: 'color: #111827;' },
+          content: [{ type: 'text', text: 'Order total: 33,000' }],
+        },
+        {
+          type: 'table',
+          attrs: { style: 'width: 100%; border-collapse: collapse;' },
+          content: [
+            {
+              type: 'tableRow',
+              content: [
+                {
+                  type: 'tableHeader',
+                  attrs: {
+                    style: 'border: 1px solid #e5e7eb; background-color: #f9fafb; color: #111827;',
+                  },
+                  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Item' }] }],
+                },
+              ],
+            },
+            {
+              type: 'tableRow',
+              content: [
+                {
+                  type: 'tableCell',
+                  attrs: { style: 'border: 1px solid #e5e7eb; color: #1f2937;' },
+                  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Tea' }] }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  await page.goto(`/broadcasts/${id}`);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/u);
+
+  const message = page.getByRole('group', { name: 'Message', exact: true });
+  const preview = page.getByRole('document', { name: 'Preview' });
+
+  await expect(message.getByText('Order total: 33,000')).not.toHaveCSS('color', 'rgb(17, 24, 39)');
+  await expect(message.getByRole('cell', { name: 'Tea' })).not.toHaveCSS(
+    'color',
+    'rgb(31, 41, 55)',
+  );
+  await expect(message.getByRole('columnheader', { name: 'Item' })).toHaveCSS(
+    'color',
+    'rgb(17, 24, 39)',
+  );
+  await expect(preview.getByText('Order total: 33,000')).not.toHaveCSS('color', 'rgb(17, 24, 39)');
+  await expect(preview.getByRole('columnheader', { name: 'Item' })).toHaveCSS(
+    'color',
+    'rgb(17, 24, 39)',
+  );
+  await expectAccessibleInBothThemes(page);
 });

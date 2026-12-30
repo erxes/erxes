@@ -1,9 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { SESSION_COOKIE } from '~/http/cookies';
 import { useAutomations } from './automations.fixture';
 import { useTestDatabase } from './db';
 import { fakeGateway, urlOf } from './fakeGateway';
 
 const GITHUB = 'https://api.github.com';
+
+const INSTALLATION = 4402;
+
+const APP_TOKEN = 'ghs_test_acme';
 
 /** What the builder's pickers list from the apps' own accounts, with the step's connection. */
 describe('app records for the builder’s pickers', { timeout: 300_000 }, () => {
@@ -12,15 +17,25 @@ describe('app records for the builder’s pickers', { timeout: 300_000 }, () => 
   const t = useAutomations();
 
   const github = fakeGateway([
+    ['POST https://github.com/login/oauth/access_token', { access_token: 'ghu_owner' }],
     [
-      `GET ${GITHUB}/user/repos`,
-      [
-        { name: 'shop', private: true, owner: { login: 'acme' } },
-        { name: 'notes', owner: { login: 'dana' } },
-        { name: 'site', owner: { login: 'acme' } },
-      ],
+      `GET ${GITHUB}/user/installations`,
+      { installations: [{ id: INSTALLATION, account: { login: 'acme', avatar_url: null } }] },
     ],
-    [`GET ${GITHUB}/user`, { login: 'dana' }],
+    [
+      `POST ${GITHUB}/app/installations/${INSTALLATION}/access_tokens`,
+      { token: APP_TOKEN, expires_at: '2099-01-01T00:00:00Z' },
+    ],
+    [
+      `GET ${GITHUB}/installation/repositories`,
+      {
+        repositories: [
+          { name: 'shop', private: true, owner: { login: 'acme' } },
+          { name: 'notes', owner: { login: 'dana' } },
+          { name: 'site', owner: { login: 'acme' } },
+        ],
+      },
+    ],
     [
       `GET ${GITHUB}/repos/acme/shop/actions/workflows`,
       {
@@ -52,21 +67,26 @@ describe('app records for the builder’s pickers', { timeout: 300_000 }, () => 
     vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
       const url = urlOf(input);
 
-      if (url.startsWith(`${GITHUB}/`)) return github.fetch(input, init);
+      if (url.startsWith(`${GITHUB}/`) || url.startsWith('https://github.com/'))
+        return github.fetch(input, init);
 
       if (url.startsWith('https://api.stripe.com/')) return stripe.fetch(input, init);
 
       return realFetch(input, init);
     });
 
-    githubId = (
-      await t.owner().integrations.connect({
-        key: 'github',
-        name: 'Acme code',
-        scope: 'personal',
-        keys: { accessToken: 'ghp_test_acme' },
-      })
-    ).id;
+    const { url } = await t.owner().githubApp.signIn();
+    const state = new URL(url).searchParams.get('state') ?? '';
+
+    const back = await fetch(
+      t.url(`/core/v1/integrations/github/app/callback?code=gh-code&state=${state}`),
+      { redirect: 'manual', headers: { cookie: `${SESSION_COOKIE}=${await t.token()}` } },
+    );
+
+    const ticket =
+      new URL(back.headers.get('location') ?? '', 'http://x').searchParams.get('github') ?? '';
+
+    githubId = (await t.owner().githubApp.connect({ ticket, installationId: INSTALLATION })).id;
 
     await t.owner().integrations.connect({
       key: 'stripe',
@@ -93,8 +113,8 @@ describe('app records for the builder’s pickers', { timeout: 300_000 }, () => 
 
   it('lists GitHub owners, an owner’s repositories, and a repository’s workflows by file', async () => {
     expect(await githubRecords('owner')).toEqual([
-      { value: 'dana', label: 'dana' },
       { value: 'acme', label: 'acme' },
+      { value: 'dana', label: 'dana' },
     ]);
     expect(await githubRecords('repository', ['acme'])).toEqual([
       { value: 'shop', label: 'shop (private)' },
@@ -104,7 +124,7 @@ describe('app records for the builder’s pickers', { timeout: 300_000 }, () => 
       { value: 'deploy.yml', label: 'Deploy (deploy.yml)' },
       { value: 'test.yml', label: 'Tests (test.yml)' },
     ]);
-    expect(callsTo(github, `${GITHUB}/repos/acme/shop`).at(-1)?.auth).toBe('Bearer ghp_test_acme');
+    expect(callsTo(github, `${GITHUB}/repos/acme/shop`).at(-1)?.auth).toBe(`Bearer ${APP_TOKEN}`);
   });
 
   it('finds a record by its name, whatever the case typed', async () => {
@@ -211,9 +231,7 @@ describe('app records for the builder’s pickers', { timeout: 300_000 }, () => 
     expect(types).not.toContain('app.github.push');
     expect(found.actions[0]?.type).toBe('github.create_issue');
     expect(found.apps.map((app) => app.key)).toEqual(['github']);
-    expect(found.apps[0]?.connections).toEqual([
-      { id: githubId, name: 'Acme code', status: 'active' },
-    ]);
+    expect(found.apps[0]?.connections).toEqual([{ id: githubId, name: 'acme', status: 'active' }]);
     expect(found.apps[0]?.triggers.map((trigger) => trigger.type).toSorted()).toEqual(
       types.filter((type) => type.startsWith('app.github.')).toSorted(),
     );

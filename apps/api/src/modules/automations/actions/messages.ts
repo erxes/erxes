@@ -55,8 +55,8 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
     fields: [
       { key: 'userIds', label: 'Members', type: 'members', required: false },
       { key: 'owner', label: "Also the record's owner", type: 'boolean', required: false },
-      { key: 'title', label: 'Title', type: 'text', required: true },
-      { key: 'body', label: 'Message', type: 'longtext', required: false },
+      { key: 'title', label: 'Title', type: 'text', required: true, displayText: true },
+      { key: 'body', label: 'Message', type: 'longtext', required: false, displayText: true },
       {
         key: 'link',
         label: 'Link',
@@ -103,6 +103,7 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
         label: 'Subject',
         type: 'text',
         required: true,
+        displayText: true,
         placeholder: 'Welcome, {{subject.firstName}}',
       },
       { key: 'body', label: 'Message', type: 'email_body', required: true },

@@ -22,6 +22,14 @@ export const ASSISTANT_THINKING_LEVELS = [
 
 export const ASSISTANT_THINKING_KINDS = ['effort', 'toggle', 'budget', 'fixed', 'none'] as const;
 
+export const ASSISTANT_PLAN_STATUSES = [
+  'pending',
+  'in_progress',
+  'done',
+  'failed',
+  'skipped',
+] as const;
+
 export const ASSISTANT_THREAD_PURPOSES = ['member-welcome'] as const;
 
 export const ASSISTANT_RECORD_TYPES = [

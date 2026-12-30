@@ -187,7 +187,7 @@ export const AUTOMATION_TEMPLATES: {
           action: 'core.notification.send',
           input: {
             userIds: [],
-            title: 'Paid: {{event.payload.amount | number}} for {{event.payload.referenceId}}',
+            title: 'Paid: {{event.payload.amount | money}} for {{event.payload.referenceId}}',
           },
         },
         {

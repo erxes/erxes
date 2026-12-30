@@ -56,8 +56,8 @@ const Details = z.object({
 });
 
 const DETAIL_FIELDS = [
-  { key: 'name', label: 'Title', type: 'text', required: false },
-  { key: 'body', label: 'Notes', type: 'longtext', required: false },
+  { key: 'name', label: 'Title', type: 'text', required: false, displayText: true },
+  { key: 'body', label: 'Notes', type: 'longtext', required: false, displayText: true },
   { key: 'draft', label: 'Draft', type: 'boolean', required: false },
   { key: 'prerelease', label: 'Pre-release', type: 'boolean', required: false },
   {

@@ -1,13 +1,13 @@
 import { withOrg } from '@erxes/core-db';
-import { z } from 'zod';
-import { type AgentToolCall, agentTool } from '~/modules/agents/tool';
+import { agentTool } from '~/modules/agents/tool';
 import { refusal } from '~/modules/apiTools/results';
 import { asMember, employeeOrThrow, type TeamScope } from './aiTeam';
 import { runTask, TaskInput } from './employeeWorkflows';
 import { hires, WorkerInput, workerOf } from './hireEmployee';
+import { startedByWorkflow } from './workflowRun';
 
 const SCHEDULES =
-  'A schedule repeats: every "minute" takes an interval of 5 to 59 and every "hour" one of 1 to 23; every "day", "week" and "month" take no interval. Days of the week go in weekdays with every "week", 1 = Monday … 7 = Sunday. Times are on the organisation’s clock. There is no one-time schedule. The result has the next run in UTC and the time zone to tell it in.';
+  'A schedule repeats: every "minute" takes an interval of 5 to 59 and every "hour" one of 1 to 23; every "day", "week" and "month" take no interval. Days of the week go in weekdays with every "week", 1 = Monday … 7 = Sunday. Times are on the organisation’s clock. There is no one-time schedule. The result has nextRunLocal already formatted in timeZone — always report times in that time zone, never UTC.';
 
 /** The assistant gives an AI employee, hired for it when nobody fits, work that repeats. */
 export const scheduleTask = (team: TeamScope) =>
@@ -32,16 +32,6 @@ export const scheduleTask = (team: TeamScope) =>
       ),
   });
 
-const StartedByWorkflow = z.object({
-  data: z.array(z.looseObject({ type: z.string() })),
-});
-
-/** Did a workflow start this run, with nobody there? */
-const unattended = async (call: AgentToolCall) =>
-  (await call.runInputs()).some((entry) =>
-    StartedByWorkflow.safeParse(entry).data?.data.some((part) => part.type === 'data-automation'),
-  );
-
 /** An AI employee keeps its own workflows, as the member it talks with. */
 export const manageMyWorkflows = (team: TeamScope, employeeUserId: string) =>
   agentTool({
@@ -49,7 +39,7 @@ export const manageMyWorkflows = (team: TeamScope, employeeUserId: string) =>
     description: `Your own AI workflows: work you do on a schedule or when something happens. Create, change, pause, resume, remove or run one when the member asks you to, at once, without asking them to confirm. A new one is on when the call succeeds, and you do its goal at each run. An action without workflowId answers with the list of yours. ${SCHEDULES} A refusal says what to fix, and then nothing was made.`,
     input: TaskInput,
     execute: async (task, call) => {
-      if (await unattended(call))
+      if (await startedByWorkflow(call))
         return refusal('FORBIDDEN', 'A workflow run cannot change workflows: a member asks for it');
 
       return asMember(team, ['automations.manage'], () =>

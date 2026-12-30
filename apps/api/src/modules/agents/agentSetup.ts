@@ -11,6 +11,7 @@ import {
 } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { memberOf } from '~/http/auth';
+import { localDay, localTime, orgTimezone } from '~/lib/orgTime';
 import { actingFor } from '~/modules/apiKeys/actingFor';
 import { keyCaller } from '~/modules/apiKeys/keyCaller';
 import { opensSomething } from '~/modules/apiKeys/keyRulesInput';
@@ -19,6 +20,11 @@ import { installedPlugins } from '~/modules/apiTools/plugins';
 import { agentCaller } from '~/modules/assistant/teamAgent';
 import { modelKey, withServedModel } from '~/modules/assistant/connections.service';
 import { modelsFor } from '~/modules/assistant/providers';
+import {
+  initialThinkingLevel,
+  setThinkingTool,
+  thinkingSection,
+} from '~/modules/assistant/thinkingEffort';
 import { WEB_RESEARCH_GUIDE } from './skills/webResearch';
 import { webTools } from '~/modules/web/webTools';
 import { agentCustomerToken } from '~/modules/customerAuth/customerSessions';
@@ -64,8 +70,8 @@ const GUIDES = {
 };
 
 /** Read each turn, so a booking agent turns "next Friday" into a date. */
-const todayLine = (now: Date) =>
-  `Today is ${now.toISOString().slice(0, 10)} (UTC). Work out dates such as "next Friday" from it, and read them back with the year.`;
+const todayLine = (now: Date, timeZone: string) =>
+  `Today is ${localDay(timeZone, now)}, current time ${localTime(timeZone, now)} (${timeZone}). Work out dates such as "next Friday" from this clock, and read them back with the year.`;
 
 const GUEST_GUIDE = `You talk with a visitor of the portal. Its routes (names with ":portal:") work for anyone: products, carts and checkout. A visitor who hasn't signed in has no orders of their own to see.`;
 
@@ -232,7 +238,6 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
     model: definition.model ?? undefined,
     actorUserId: definition.actorUserId,
     usedBy: definition.usedBy,
-    scope: 'org',
   });
 
   const portal = await portalOf(tx, definition.portalId);
@@ -258,12 +263,14 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
   const guides = GUIDES[definition.audience];
   const { finished, searchKnowledge } = definition;
 
+  const brief = definition.instructions.trim();
+
   const instructions = [
-    definition.instructions,
+    ...(brief ? [brief] : []),
     guides[callsApi ? 'api' : searchKnowledge ? 'knowledgeOnly' : 'instructionsOnly'],
     ...(searchKnowledge ? [KNOWLEDGE_GUIDE] : []),
     guides.guide,
-    todayLine(new Date()),
+    todayLine(new Date(), await orgTimezone(tx)),
     ...(portal && !customerId ? [GUEST_GUIDE] : []),
     ...(customerId ? [CUSTOMER_GUIDE, customer ?? ''] : []),
     ...(definition.web ? [WEB_RESEARCH_GUIDE] : []),
@@ -285,10 +292,15 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
       ...(searchKnowledge ? [knowledgeTool(searchKnowledge)] : []),
       ...(definition.web ? webTools : []),
       ...mind.tools,
+      setThinkingTool,
       showTool,
       handOffTool,
     ],
-    sections: [section('agent', () => instructions.join('\n\n'), { tag: false }), ...mind.sections],
+    sections: [
+      section('agent', () => instructions.join('\n\n'), { tag: false }),
+      thinkingSection,
+      ...mind.sections,
+    ],
     hooks: [
       failureGuard,
       hook(GenerationTask, {
@@ -323,7 +335,11 @@ export const servedSetup = async (
     models: modelsFor([key]),
     extensions: [extension],
     usedBy: setup.usedBy,
-    agent: { extensions: [extension], model: { provider: key.provider, modelId: key.model } },
+    agent: {
+      extensions: [extension],
+      model: { provider: key.provider, modelId: key.model },
+      thinkingLevel: initialThinkingLevel(key.provider, key.model, 'autonomous'),
+    },
     shouldReopen: setup.shouldReopen,
   };
 };

@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react';
 import { AgentByline, BESIDE_FACE } from './AgentByline';
 import { CopyButton } from './CopyButton';
 import { PageActionCard } from './PageActionCard';
+import { PlanCard } from './PlanCard';
 import { Reply, type ReplyActions } from './Reply';
 import { RunTrace } from './RunTrace';
 import { useSharedChat } from './sharedChat';
@@ -66,7 +67,7 @@ export const WorkingRow = ({ label }: { label: string }) => (
 );
 
 export const AssistantTurn = ({
-  message: { rows, startedAt, endedAt },
+  message: { rows, plan, outcome, startedAt, endedAt },
   last,
   actions,
 }: {
@@ -87,6 +88,7 @@ export const AssistantTurn = ({
       className={cn('group/turn flex min-w-0 flex-col gap-3', shared && BESIDE_FACE)}
     >
       <AgentByline />
+      {plan && <PlanCard plan={plan} outcome={outcome} />}
       <RunTrace rows={activity} live={working} startedAt={startedAt} endedAt={endedAt} />
       {shown.map((row) => (
         <div key={row.key} data-row={row.key}>

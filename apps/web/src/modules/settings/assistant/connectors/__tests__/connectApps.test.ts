@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import type { AppFormField } from '@erxes/core-contract/mcpApps';
-import type { McpServer } from '@erxes/core-contract/mcpServers';
 import { act, createElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
@@ -16,53 +15,11 @@ import {
   shows,
   typeText,
 } from '~/modules/loyalty/__tests__/loyaltyHarness';
+import { connector, GMAIL, list, shared, SLACK, starts } from './connectorsHarness';
 
 vi.mock('~/modules/auth/session', () => ({
   useCan: () => (action: string) => action === 'assistant.chat',
 }));
-
-const NOW = '2026-12-01T08:00:00.000Z';
-
-const appOf = (slug: string, name: string) => ({
-  slug,
-  name,
-  iconUrl: `https://logos.test/${slug}.svg`,
-  category: 'Communication',
-});
-
-const GMAIL = appOf('gmail', 'Gmail');
-
-const SLACK = appOf('slack', 'Slack');
-
-const connector = (id: string, { category: _, ...app }: typeof GMAIL): McpServer => ({
-  id,
-  name: app.name,
-  slug: app.slug,
-  url: `https://apps.test/#${app.slug}`,
-  transport: 'vault',
-  auth: 'vault',
-  status: 'active',
-  ownerId: 'member-owner-00001',
-  tools: [],
-  apps: [app],
-  toolsSyncedAt: NOW,
-  lastError: null,
-  iconUrl: app.iconUrl,
-  createdAt: NOW,
-  updatedAt: NOW,
-  scope: 'personal',
-  clientId: null,
-  dynamicClient: false,
-  serverApp: false,
-  editable: true,
-});
-
-const list = (data: McpServer[]) =>
-  answers.set('GET /mcp-servers', () => ({
-    data,
-    appsEnabled: true,
-    popularApps: [GMAIL, SLACK],
-  }));
 
 const open = async (text: string) => {
   const { ConnectorsPage } = await import('../ConnectorsPage');
@@ -73,8 +30,6 @@ const open = async (text: string) => {
 /** The windows the page opened for apps' sign-ins. */
 const popups: { closed: boolean; focus: () => void; close: () => void }[] = [];
 
-const starts = () => callsTo('POST', '/mcp-apps/connect').map(({ body }) => body);
-
 beforeAll(async () => {
   const { i18n } = await import('~/i18n');
 
@@ -83,7 +38,6 @@ beforeAll(async () => {
 
 beforeEach(() => {
   serve();
-  answers.set('GET /mcp-apps', () => ({ data: [GMAIL, SLACK] }));
   vi.stubGlobal('open', () => {
     const popup = {
       closed: false,
@@ -129,6 +83,17 @@ describe('reconnecting an app', () => {
       { slug: 'gmail', scope: 'personal', name: 'Gmail', reconnectId: 'gmail-second' },
     ]);
   });
+});
+
+it('lists the member’s own connectors, and leaves the organisation’s to Integrations', async () => {
+  list([shared('slack-org', SLACK), connector('gmail-own', GMAIL)]);
+  await open('Yours');
+
+  expect(control('Disconnect Gmail')).toBeDefined();
+  expect(control('Disconnect Slack')).toBeUndefined();
+  // Slack is still one to connect for oneself, and Integrations is not this member's to open.
+  expect(control('Slack')).toBeDefined();
+  expect(control('Organization integrations', 'a')).toBeUndefined();
 });
 
 const question = (name: string, type: AppFormField['type']): AppFormField => ({

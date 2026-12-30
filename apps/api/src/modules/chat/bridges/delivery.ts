@@ -13,6 +13,7 @@ import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { readFileBytes } from '~/modules/files/files.service';
+import { stripUiBlocks } from '~/modules/assistant/ui';
 import { defineJob } from '~/modules/jobs/jobs';
 import { inOrder } from '~/lib/sequence';
 import { CHAT_BRIDGE_QUEUE } from '../names';
@@ -70,17 +71,25 @@ const outgoingOf = (
     ...row.sections.map((section) => section.title),
   ];
 
-  const namesOnly = names.length > 0 && row.body === names.join(', ');
+  const body = row.body.includes('<a2ui>')
+    ? stripUiBlocks(row.body) || 'Shared an interactive view in erxes'
+    : row.body;
+
+  const replyTo = row.replyTo?.includes('<a2ui>')
+    ? stripUiBlocks(row.replyTo) || null
+    : row.replyTo;
+
+  const namesOnly = names.length > 0 && body === names.join(', ');
 
   const links = row.sections.map(
     (section) => `📍 ${section.title}: ${sectionLink(row.subdomain, row.id, section.id)}`,
   );
 
   return {
-    text: [namesOnly ? '' : row.body, ...links].filter(Boolean).join('\n'),
+    text: [namesOnly ? '' : body, ...links].filter(Boolean).join('\n'),
     name: `${row.author?.name ?? row.name ?? row.email ?? 'erxes'}${via}`,
     avatarUrl: publicPicture(row.author?.avatarUrl ?? row.avatarUrl),
-    replyTo: row.replyTo,
+    replyTo,
   };
 };
 

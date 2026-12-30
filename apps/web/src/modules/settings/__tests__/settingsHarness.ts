@@ -118,7 +118,6 @@ export const QPAY_SHOP: VaultConnection = {
   key: 'qpay',
   name: 'Main shop',
   status: 'active',
-  ownerId: null,
   createdAt: '2026-11-01T00:00:00.000Z',
   settings: {},
   usedBy: [],
@@ -133,7 +132,6 @@ const listed = (
   connection: null,
   countries: [],
   permission: 'integrations.manage',
-  scopes: ['org'],
   dashboard: null,
   keyed: false,
   fields: [],
@@ -233,6 +231,10 @@ export const setUpSettings = async () => {
     }
 
     if (pathname === '/core/v1/secrets/holdings') return Response.json({ data: [] });
+
+    if (pathname === '/core/v1/mcp-servers') {
+      return Response.json({ data: [], appsEnabled: false, popularApps: [] });
+    }
 
     if (pathname !== '/core/v1/integrations') throw new Error('offline');
 

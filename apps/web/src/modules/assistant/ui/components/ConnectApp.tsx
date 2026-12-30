@@ -1,7 +1,6 @@
 import type { IntegrationScope } from '@erxes/core-contract';
 import type { McpServer } from '@erxes/core-contract/mcpServers';
 import { IconPlugConnected, IconSparkles } from '@tabler/icons-react';
-import { Button } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
@@ -13,7 +12,7 @@ import {
   useAppCatalog,
   useConnectors,
 } from '~/modules/settings/assistant/connectors/useConnectors';
-import { ConnectionScopePicker } from '~/modules/settings/vault/ConnectionScope';
+import { ConnectorScopePicker } from './ConnectorScopePicker';
 import { ConnectCard, ConnectedRow, type ConnectProps, Problem } from './connectCard';
 
 const AppSignIn = ({ app, title, own, scope: wanted, onDone, onAsk }: ConnectProps & AppTarget) => {
@@ -50,7 +49,7 @@ const AppSignIn = ({ app, title, own, scope: wanted, onDone, onAsk }: ConnectPro
 
   return (
     <>
-      <ConnectionScopePicker
+      <ConnectorScopePicker
         open={open}
         scope={scope}
         onChange={(next) => {
@@ -59,15 +58,24 @@ const AppSignIn = ({ app, title, own, scope: wanted, onDone, onAsk }: ConnectPro
         }}
       />
       <Problem text={problem}>
-        <Button size="sm" variant="ghost" onClick={() => problem && onAsk(title, problem)}>
-          <IconSparkles />
+        <button
+          type="button"
+          className="a2-btn a2-btn-borderless a2-btn-sm"
+          onClick={() => problem && onAsk(title, problem)}
+        >
+          <IconSparkles aria-hidden className="size-3.5" />
           {t('ask', 'Ask assistant')}
-        </Button>
+        </button>
       </Problem>
-      <Button size="sm" className="self-end" disabled={flow.connecting !== null} onClick={connect}>
-        <IconPlugConnected />
+      <button
+        type="button"
+        className="a2-btn a2-btn-primary a2-btn-sm self-end"
+        disabled={flow.connecting !== null}
+        onClick={connect}
+      >
+        <IconPlugConnected aria-hidden className="size-3.5" />
         {t('connect', 'Connect')}
-      </Button>
+      </button>
       <AppConnect flow={flow} />
     </>
   );

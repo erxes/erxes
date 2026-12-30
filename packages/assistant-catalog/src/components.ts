@@ -1,7 +1,7 @@
 import { CommonSchemas } from '@a2ui/web_core/v1_0';
 import { z } from 'zod';
 
-const STAT_TONES = ['neutral', 'good', 'bad'] as const;
+const STAT_TONES = ['neutral', 'info', 'good', 'warning', 'bad'] as const;
 
 const BADGE_TONES = ['neutral', 'info', 'good', 'warning', 'bad'] as const;
 
@@ -215,7 +215,7 @@ export const SuggestionsApi = {
   schema: z
     .object({
       items: z
-        .array(z.string().max(48))
+        .array(z.string().max(100))
         .min(1)
         .max(4)
         .describe(
@@ -246,7 +246,7 @@ export const AgentCardApi = {
         'Short schedule or trigger label, e.g. "Every Mon · 09:00".',
       ),
       nextRun: CommonSchemas.DynamicString.optional().describe(
-        'When it runs next, the time alone with no "Next:" before it, e.g. "Mon 09:00 UTC".',
+        'When it runs next on the organisation’s clock, the time alone with no "Next:" before it, e.g. "Mon 09:00".',
       ),
       threadId: z.string().optional().describe('Optional chat thread id to open directly.'),
       avatarBody: z.string().optional().describe('avatarBody as the tool returned it.'),
@@ -259,6 +259,30 @@ export const AgentCardApi = {
 };
 
 export const CONNECT_KINDS = ['integration', 'app', 'mcp'] as const;
+
+export const VIDEO_ASPECTS = ['16:9', '9:16', '1:1'] as const;
+
+export const VideoApi = {
+  name: 'Video',
+  schema: z
+    .object({
+      url: CommonSchemas.DynamicString.describe(
+        'Playable video path returned by renderVideo (its viewPath, e.g. "/core/v1/files/<id>/download") or an https URL.',
+      ),
+      title: CommonSchemas.DynamicString.optional().describe('Short video title (2–6 words).'),
+      caption: CommonSchemas.DynamicString.optional().describe(
+        'Compact metadata such as "15s · 16:9".',
+      ),
+      poster: CommonSchemas.DynamicString.optional().describe('Optional poster image URL.'),
+      aspect: z
+        .enum(VIDEO_ASPECTS)
+        .optional()
+        .describe('Frame aspect ratio: 16:9 (default), 9:16 portrait, or 1:1 square.'),
+    })
+    .describe(
+      'An embedded video player with controls and download. Use it for renderVideo outputs.',
+    ),
+};
 
 export const ConnectApi = {
   name: 'Connect',

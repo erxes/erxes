@@ -74,7 +74,7 @@ export const AgentSetup = ({ agent }: { agent: SavedAgent }) => {
       >
         <div className="flex justify-end">
           <Button
-            disabled={pending || !changed || !name.trim() || !instructions.trim()}
+            disabled={pending || !changed || !name.trim()}
             onClick={() => change({ name, instructions })}
           >
             {pending && <Spinner size="sm" />}

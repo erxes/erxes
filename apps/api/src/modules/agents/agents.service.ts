@@ -122,9 +122,7 @@ const checkSettings = async (
 ) => {
   if (
     provider &&
-    !(await connectedProviders(client, { scope: 'org' })).some(
-      (entry) => entry.provider === provider,
-    )
+    !(await connectedProviders(client)).some((entry) => entry.provider === provider)
   ) {
     throw notFound('Connection');
   }
@@ -324,7 +322,6 @@ export const agentDetails = async (id: string) => {
       chosen: await chosenModel(client, {
         provider: row.provider ?? undefined,
         model: row.model ?? undefined,
-        scope: 'org',
       }),
       senders: await client
         .selectDistinct({ plugin: agentChats.plugin })

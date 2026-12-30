@@ -34,7 +34,7 @@ const upsertOrganization = async (tx: Transaction, orgId: string, input: SaasWor
     .for('update')
     .limit(1);
 
-  const { subdomain, name, country, currency } = input.organization;
+  const { subdomain, name, country, currency, timezone } = input.organization;
 
   // Enabling it again would let people into a workspace waiting to be removed.
   if (org?.deletedAt)
@@ -49,6 +49,7 @@ const upsertOrganization = async (tx: Transaction, orgId: string, input: SaasWor
       name,
       country,
       currency,
+      timezone,
       owner: input.owner,
     });
   } else if (org.subdomain !== subdomain || org.name !== name) {

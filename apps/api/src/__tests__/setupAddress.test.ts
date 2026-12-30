@@ -1,6 +1,10 @@
 import { request } from 'node:http';
 import { describe, expect, it } from 'vite-plus/test';
+import { hashPassword } from '~/lib/crypto';
+import { loggedEmails } from '~/modules/email/email';
+import { createOrganization } from '~/modules/organizations/organizations.service';
 import { useTestDatabase } from './db';
+import { settle } from './settle';
 import { useTestServer } from './support';
 
 const owner = {
@@ -48,5 +52,21 @@ describe('first-run setup at an address', () => {
     expect(
       await post('/auth/sign-in', { email: owner.email, password: owner.password }),
     ).toMatchObject({ user: { email: owner.email }, organization: { subdomain: 'office' } });
+  });
+
+  it('emails a reset link for the organisation at that address only, not the others with the email', async () => {
+    await createOrganization({
+      subdomain: 'beta',
+      name: 'Beta',
+      owner: { email: owner.email, passwordHash: await hashPassword(owner.password) },
+    });
+
+    expect(await post('/auth/password-reset', { email: owner.email })).toEqual({ ok: true });
+    await settle();
+
+    const resets = loggedEmails.filter(({ text }) => text.includes('/reset-password?token='));
+
+    expect(resets).toHaveLength(1);
+    expect(resets[0]?.text).toContain('Acme LLC');
   });
 });

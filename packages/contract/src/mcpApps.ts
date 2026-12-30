@@ -53,6 +53,9 @@ export const matchingApps = <App extends Pick<CatalogApp, 'slug' | 'name'>>(
   query: string,
 ) => {
   const wanted = plain(query);
+
+  if (!wanted) return [];
+
   const starts = apps.filter(({ name }) => plain(name).startsWith(wanted));
 
   const has = apps.filter(

@@ -1,5 +1,6 @@
 import type { AutomationDefinition, ConditionGroup, ConditionRule } from '@erxes/core-contract';
 import { z } from 'zod';
+import { zonedDate } from '~/lib/orgTime';
 
 /** A value at a dotted path (`subject.data.plan`), or undefined. */
 export const valueAt = (context: Record<string, unknown>, path: string): unknown =>
@@ -54,13 +55,14 @@ const span = (value: unknown) => {
 const asTime = (value: unknown) =>
   typeof value === 'string' || value instanceof Date ? new Date(value).getTime() : Number.NaN;
 
-/** Days until the next time this date's day and month come round (0 = today). */
-export const daysToAnniversary = (value: unknown, now = new Date()): number => {
+/** Days until the next time this date's day and month come round (0 = today on `timeZone`'s clock). */
+export const daysToAnniversary = (value: unknown, now = new Date(), timeZone = 'UTC'): number => {
   const date = new Date(asTime(value));
 
   if (Number.isNaN(date.getTime())) return Number.NaN;
 
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const localNow = zonedDate(now, timeZone);
+  const today = Date.UTC(localNow.year, localNow.month - 1, localNow.day);
 
   const next = (year: number) => {
     // 29 February falls on 28 February in other years.
@@ -72,15 +74,17 @@ export const daysToAnniversary = (value: unknown, now = new Date()): number => {
     return Date.UTC(year, date.getUTCMonth(), day);
   };
 
-  const thisYear = next(now.getUTCFullYear());
+  const thisYear = next(localNow.year);
 
-  return Math.round(
-    ((thisYear >= today ? thisYear : next(now.getUTCFullYear() + 1)) - today) / DAY,
-  );
+  return Math.round(((thisYear >= today ? thisYear : next(localNow.year + 1)) - today) / DAY);
 };
 
 /** One rule. Text comparisons ignore case; numbers and dates compare by value. Never runs code. */
-export const evaluateRule = (rule: ConditionRule, context: Record<string, unknown>): boolean => {
+export const evaluateRule = (
+  rule: ConditionRule,
+  context: Record<string, unknown>,
+  timeZone = 'UTC',
+): boolean => {
   const actual = valueAt(context, rule.path);
   const expected = rule.value;
 
@@ -134,7 +138,7 @@ export const evaluateRule = (rule: ConditionRule, context: Record<string, unknow
     }
 
     case 'anniversary_within':
-      return daysToAnniversary(actual) <= span(expected) / DAY;
+      return daysToAnniversary(actual, new Date(), timeZone) <= span(expected) / DAY;
     default:
       return false;
   }
@@ -180,11 +184,14 @@ export const triggerConditions = (trigger: AutomationDefinition['trigger']) => {
 export const evaluateGroup = (
   group: ConditionGroup | undefined,
   context: Record<string, unknown>,
+  timeZone = 'UTC',
 ): boolean => {
   if (!group || !group.rules.length) return true;
 
   const results = group.rules.map((rule) =>
-    'match' in rule ? evaluateGroup(rule, context) : evaluateRule(rule, context),
+    'match' in rule
+      ? evaluateGroup(rule, context, timeZone)
+      : evaluateRule(rule, context, timeZone),
   );
 
   return group.match === 'all' ? results.every(Boolean) : results.some(Boolean);
