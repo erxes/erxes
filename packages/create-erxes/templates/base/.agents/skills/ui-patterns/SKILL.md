@@ -147,7 +147,10 @@ gives it its fields, and `FILTER_FIELDS` in `api/src/modules/items/items.ts` app
   erxes-ui's own size: no `size`, `text` or height classes. A placeholder shows an
   example (`name@company.mn`) or nothing, never the label again. `htmlFor` (the
   control's id) makes the label focus it and toggle a switch, and `hint` is a line
-  under the control.
+  under the control. A switch stands at the end of its label's line by itself.
+- Rows of a long form group under `PanelSection nested`, whose `end` takes an "Add" button.
+- A saved record edited as a whole form passes `focusFirst={false}`, so it opens to be read, and
+  `readOnly` for a member who may only look.
 - What must be filled in comes first. Two short fields that belong together (a
   start and an end, a price and its currency) share a row in `PanelFormColumns`.
   More than about eight fields: the optional ones go in `PanelFormMore`, folded

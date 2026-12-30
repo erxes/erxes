@@ -100,7 +100,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<PanelField label icon placeholder htmlFor cell>` A side panel row: icon and label, then the value as a table cell.
 - `<PanelFieldTrigger>` A table cell trigger with the side panel's rounded hover.
 - `<PanelFormColumns>` Two short `PanelFormRow`s side by side, such as a start and an end date.
-- `<PanelFormLayout onCancel saving saveLabel>` A new record's form in the side panel: its rows, then Cancel and Save.
+- `<PanelFormLayout onCancel saving saveLabel focusFirst readOnly>` A new record's form in the side panel: its rows, then Cancel and Save.
 - `<PanelFormMore label>` The optional rest of a long form, folded behind "More details".
 - `<PanelFormRow label required error hint htmlFor>` One field of a form, its label above the control.
 - `<PanelLabel tooltip>` A side panel label cut at two lines, with the full text on hover.

@@ -20,6 +20,7 @@ import {
 import {
   getSidePanelRecordPath,
   NEW_RECORD_ID,
+  openingWidth,
   parseSidePanelRecord,
   SIDE_PANEL_ROOT_PATH,
   SIDE_PANEL_WIDTH,
@@ -30,7 +31,7 @@ import {
 export const sidePanelWidthState = stored({
   key: 'erxes:side-panel:width',
   schema: z.number().min(SIDE_PANEL_WIDTH.min).max(SIDE_PANEL_WIDTH.max),
-  initial: SIDE_PANEL_WIDTH.default,
+  initial: openingWidth(window.innerWidth),
 });
 
 /** Where a record opens from a list or board: beside the page, or on its own page. */

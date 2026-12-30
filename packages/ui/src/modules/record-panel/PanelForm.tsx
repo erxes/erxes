@@ -221,6 +221,7 @@ export const PanelFormLayout = ({
   saving,
   saveLabel,
   focusFirst = true,
+  readOnly = false,
 }: {
   children: React.ReactNode;
   onCancel: () => void;
@@ -228,12 +229,15 @@ export const PanelFormLayout = ({
   saveLabel?: string;
   /** Off for a saved record's own form, which opens to be read first. */
   focusFirst?: boolean;
+  /** For a member who may only look: the rows are disabled, without Cancel and Save. */
+  readOnly?: boolean;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   const bodyRef = useRef<HTMLDivElement>(null);
   const rootRef = useEscapeToCancel(bodyRef, onCancel, saving);
+  const Rows = readOnly ? 'fieldset' : 'div';
 
-  useFocusFirstField(bodyRef, focusFirst);
+  useFocusFirstField(bodyRef, focusFirst && !readOnly);
 
   return (
     <div
@@ -242,22 +246,28 @@ export const PanelFormLayout = ({
       aria-busy={saving ? true : undefined}
     >
       <div ref={bodyRef} className="flex-1 min-h-0 overflow-y-auto">
-        <div data-panel-form className="@container flex flex-col gap-4 px-4 py-5">
+        <Rows
+          disabled={readOnly || undefined}
+          data-panel-form
+          className="@container flex min-w-0 flex-col gap-4 px-4 py-5"
+        >
           {children}
+        </Rows>
+      </div>
+      {!readOnly && (
+        <div
+          data-save-bar
+          className="sticky bottom-0 flex shrink-0 justify-end gap-2 border-t bg-background px-4 py-3"
+        >
+          <Button type="button" variant="ghost" size="lg" disabled={saving} onClick={onCancel}>
+            {t('cancel', 'Cancel')}
+          </Button>
+          <Button type="submit" size="lg" disabled={saving}>
+            {saving && <Spinner size="sm" />}
+            {saveLabel || t('save', 'Save')}
+          </Button>
         </div>
-      </div>
-      <div
-        data-save-bar
-        className="sticky bottom-0 flex shrink-0 justify-end gap-2 border-t bg-background px-4 py-3"
-      >
-        <Button type="button" variant="ghost" size="lg" disabled={saving} onClick={onCancel}>
-          {t('cancel', 'Cancel')}
-        </Button>
-        <Button type="submit" size="lg" disabled={saving}>
-          {saving && <Spinner size="sm" />}
-          {saveLabel || t('save', 'Save')}
-        </Button>
-      </div>
+      )}
     </div>
   );
 };

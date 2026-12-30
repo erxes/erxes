@@ -6,34 +6,36 @@ const TAB_GAP = 4;
 const MORE_BUTTON_WIDTH = 96;
 const TAB_FALLBACK_WIDTH = 104;
 
-/** A tab's icon and the gap after it: dropped when that lets every tab fit. */
-const TAB_ICON_SPACE = 22;
+/** What a compact tab saves: its icon with the gap after it, and 4 px of padding at each end. */
+const COMPACT_SAVING = 30;
 
 /**
  * How many of the tabs (their widths with icons, in order) fit `available` px, leaving room
  * for the More button when some tabs don't fit or `moreTabs` are hidden anyway. `compact`:
- * all fit once their icons are dropped.
+ * they don't all fit with their icons, so the tabs go without to show as many as they can.
  */
 export const fitTabs = (widths: number[], available: number, moreTabs: boolean) => {
   const total = widths.reduce((sum, width) => sum + width, 0) + TAB_GAP * (widths.length - 1);
 
-  if (!moreTabs && total > available && total - TAB_ICON_SPACE * widths.length <= available) {
+  if (!moreTabs && total <= available) return { count: widths.length, compact: false };
+
+  if (!moreTabs && total - COMPACT_SAVING * widths.length <= available) {
     return { count: widths.length, compact: true };
   }
 
-  const budget = moreTabs || total > available ? available - MORE_BUTTON_WIDTH : available;
+  const budget = available - MORE_BUTTON_WIDTH;
   let used = 0;
   let count = 0;
 
   for (const width of widths) {
-    const next = used + (count ? TAB_GAP : 0) + width;
+    const next = used + (count ? TAB_GAP : 0) + width - COMPACT_SAVING;
 
     if (next > budget) break;
     used = next;
     count += 1;
   }
 
-  return { count: Math.max(1, count), compact: false };
+  return { count: Math.max(1, count), compact: true };
 };
 
 const innerWidth = (element: HTMLElement) => {
@@ -46,16 +48,16 @@ const innerWidth = (element: HTMLElement) => {
   );
 };
 
-/** A trigger drawn without its icon (compact) still counts it, so compact never looks roomier. */
-const widthWithIcon = (trigger: HTMLElement) => {
+/** A compact trigger counts what it saves, so compact never looks roomier. */
+const fullWidth = (trigger: HTMLElement) => {
   const icon = trigger.querySelector('svg');
 
-  return trigger.offsetWidth + (icon && icon.getClientRects().length === 0 ? TAB_ICON_SPACE : 0);
+  return trigger.offsetWidth + (icon && icon.getClientRects().length === 0 ? COMPACT_SAVING : 0);
 };
 
 /**
  * Measures the tab bar and its triggers: how many of the first `visibleCount` tabs fit
- * beside the More button, and whether dropping icons lets them all fit. Re-measures when
+ * beside the More button, and whether they go without their icons to do so. Re-measures when
  * the bar resizes or triggers come and go; each tab's width is kept once seen.
  */
 export const useTabFit = ({
@@ -80,7 +82,7 @@ export const useTabFit = ({
 
     bar.querySelectorAll<HTMLElement>('[data-panel-tab]').forEach((trigger) => {
       if (trigger.offsetWidth > 0) {
-        tabWidths.current.set(trigger.dataset.panelTab ?? '', widthWithIcon(trigger));
+        tabWidths.current.set(trigger.dataset.panelTab ?? '', fullWidth(trigger));
       }
     });
 

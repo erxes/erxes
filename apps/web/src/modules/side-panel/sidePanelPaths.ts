@@ -8,7 +8,16 @@ export interface TRelationEntity {
 
 // A record shown beside its list, the list staying usable: a header and tabs.
 // Wide enough for a label column beside its values, and for two short fields in a line.
-export const SIDE_PANEL_WIDTH = { min: 360, max: 860, default: 520 };
+export const SIDE_PANEL_WIDTH = { min: 360, max: 860, laptop: 400, default: 520 };
+
+/** The width a panel has until it is dragged: a laptop's list keeps its columns beside it. */
+export const openingWidth = (screenWidth: number) =>
+  Math.round(
+    Math.min(
+      SIDE_PANEL_WIDTH.default,
+      Math.max(SIDE_PANEL_WIDTH.laptop, SIDE_PANEL_WIDTH.laptop + (screenWidth - 1280) / 2),
+    ),
+  );
 
 // The side panel keeps its own route in the URL, beside the page's:
 // `/contacts/customers?panel=/detail/customer/<id>`, so it can be linked,

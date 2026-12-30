@@ -206,6 +206,19 @@ describe('PanelFormLayout', () => {
     expect(document.activeElement).not.toBe(container.querySelector('input'));
   });
 
+  it('shows its rows without the buttons, and disabled, to a member who may only look', () => {
+    const container = render(
+      <PanelFormLayout readOnly onCancel={() => undefined}>
+        <PanelFormRow label="Name" htmlFor="name">
+          <Input id="name" defaultValue="News" />
+        </PanelFormRow>
+      </PanelFormLayout>,
+    );
+
+    expect(container.querySelector('input')?.closest('fieldset')?.disabled).toBe(true);
+    expect(container.querySelector('button')).toBeNull();
+  });
+
   it('leaves on Escape while nothing was typed', () => {
     let cancelled = 0;
     const container = render(layout(() => (cancelled += 1)));

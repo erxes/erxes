@@ -22,7 +22,7 @@ export const RecordHeading = ({
   useKeepRecordName(nameRef);
 
   return (
-    <div className={cn('flex flex-none items-start gap-3', className)}>
+    <header className={cn('flex flex-none items-start gap-3', className)}>
       {avatar && <div className="flex min-h-9 flex-none items-center">{avatar}</div>}
       <div className="min-w-0 flex-1">
         {/* An editable name's button, alone or in a fieldset, has padding of its own: the text still
@@ -40,6 +40,6 @@ export const RecordHeading = ({
           </div>
         )}
       </div>
-    </div>
+    </header>
   );
 };

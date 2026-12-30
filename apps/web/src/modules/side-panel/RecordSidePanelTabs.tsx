@@ -80,6 +80,8 @@ const TabContent = ({
     // Detail's column shows beside the selected tab, so it is never hidden.
     hidden={ownColumn ? false : undefined}
     inert={ownColumn ? false : undefined}
+    // No tab names it: the row beside it leaves Detail out.
+    aria-label={ownColumn ? tab.label : undefined}
     // A quick fade when switching tabs or opening another record in the panel; a record's page
     // opens without one.
     fade={!columns}

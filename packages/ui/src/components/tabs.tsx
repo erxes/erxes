@@ -40,6 +40,8 @@ const tabsTriggerVariants = cva(
       size: {
         default: 'text-sm',
         sm: 'text-xs',
+        // Less padding, for a narrow row that must show as many tabs as it can.
+        compact: 'px-2 text-sm',
       },
     },
     defaultVariants: {

@@ -26,7 +26,11 @@ const PanelTabTrigger = ({ tab, compact }: { tab: IRecordSidePanelTab; compact: 
         '--sortable-transition': transition,
       }}
     >
-      <Tabs.Trigger value={tab.value} data-panel-tab={tab.value}>
+      <Tabs.Trigger
+        value={tab.value}
+        data-panel-tab={tab.value}
+        size={compact ? 'compact' : 'default'}
+      >
         <tab.icon className={cn('size-4 shrink-0', compact && 'hidden')} aria-hidden="true" />
         <span>{tab.label}</span>
       </Tabs.Trigger>
