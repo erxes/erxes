@@ -167,8 +167,8 @@ export const RecordSidePanelTabs = ({
       )}
     >
       {split ? (
-        // A tall next step scrolls on its own, so the tab under it keeps its room.
-        <div className="col-start-2 row-start-1 flex max-h-96 min-w-0 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-3">
+        // Past 60% of the page a tall next step scrolls on its own, so the tab under it keeps its room.
+        <div className="col-start-2 row-start-1 flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-3">
           {heading}
         </div>
       ) : (

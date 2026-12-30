@@ -14,7 +14,7 @@
   --grid-template-columns-welcome-header: 1fr auto 1fr;
   /* A record's page: Detail, and the heading over the other tabs. */
   --grid-template-columns-record: minmax(20rem, 26rem) minmax(0, 1fr);
-  --grid-template-rows-record: auto auto minmax(0, 1fr);
+  --grid-template-rows-record: fit-content(60%) auto minmax(0, 1fr);
   --width-welcome-steps: clamp(20rem, 37cqw, 24rem);
   --width-tile-half: calc(50% - 0.375rem);
 }
