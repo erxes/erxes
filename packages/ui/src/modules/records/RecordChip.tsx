@@ -67,7 +67,8 @@ export const RecordLink = ({
   className,
   children,
 }: {
-  record: RecordRef;
+  /** `tab` opens it on one of its tabs, as `useOpenRecord().open` does. */
+  record: RecordRef & { tab?: string };
   /** The whole name on hover, where it may be cut. */
   title?: string;
   look?: keyof typeof LOOKS;

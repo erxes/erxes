@@ -6,6 +6,9 @@ const TAB_GAP = 4;
 const MORE_BUTTON_WIDTH = 96;
 const TAB_FALLBACK_WIDTH = 104;
 
+/** A tab around its label: 12 px of padding at each end, and its icon with the gap after it. */
+const TAB_CHROME = 46;
+
 /** What a compact tab saves: its icon with the gap after it, and 4 px of padding at each end. */
 const COMPACT_SAVING = 30;
 
@@ -48,12 +51,12 @@ const innerWidth = (element: HTMLElement) => {
   );
 };
 
-/** A compact trigger counts what it saves, so compact never looks roomier. */
-const fullWidth = (trigger: HTMLElement) => {
-  const icon = trigger.querySelector('svg');
-
-  return trigger.offsetWidth + (icon && icon.getClientRects().length === 0 ? COMPACT_SAVING : 0);
-};
+/**
+ * A trigger's width with its icon, whichever way it is drawn now. Read off its label, as the
+ * trigger's own padding animates between the two.
+ */
+const fullWidth = (trigger: HTMLElement) =>
+  (trigger.querySelector<HTMLElement>(':scope > span')?.offsetWidth ?? 0) + TAB_CHROME;
 
 /**
  * Measures the tab bar and its triggers: how many of the first `visibleCount` tabs fit
