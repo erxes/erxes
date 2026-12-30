@@ -19,8 +19,8 @@ const cellTriggerVariants = cva(
         // The record's name at the top of a side panel.
         title:
           'h-auto min-h-9 rounded-sm px-1 py-1 text-lg leading-6 font-semibold whitespace-normal',
-        // A standalone field: the drop shadow of an input.
-        input: 'rounded-sm shadow-xs',
+        // A standalone field: the drop shadow of an input, and a form's edge and height in one.
+        input: 'min-h-(--control-height) rounded-sm shadow-xs',
       },
       // Shows a placeholder, not a value.
       empty: { true: 'text-muted-foreground' },

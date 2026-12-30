@@ -377,6 +377,7 @@
 @utility form-edges {
   --border-shadow: var(--input);
   --shadow: transparent;
+  --control-height: calc(var(--spacing) * 9);
 }
 
 /* A dnd-kit sortable item. useSortable's transform and transition reach it as

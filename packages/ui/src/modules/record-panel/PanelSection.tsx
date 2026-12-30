@@ -71,7 +71,7 @@ export const PanelSection = ({
       </div>
       <div
         className={cn(
-          'flex min-w-0 flex-col',
+          'flex min-w-0 flex-col text-sm',
           nested ? 'pb-2 in-data-panel-form:gap-4' : 'px-4 pb-4',
         )}
       >

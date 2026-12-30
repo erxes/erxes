@@ -62,9 +62,9 @@ export const PanelField = ({
         own height. */}
       <div
         className={cn(
-          'relative min-w-0',
+          'relative min-w-0 text-sm',
           cell &&
-            'text-sm [&_button:not([role=switch],[data-panel-inline])]:h-8 [&_button:not([role=switch])]:text-sm [&_input]:text-sm',
+            '[&_button:not([role=switch],[data-panel-inline])]:h-8 [&_button:not([role=switch])]:text-sm [&_input]:text-sm',
         )}
       >
         {/* The value's trigger is named by the label, then its value ("Position Analyst"). */}
