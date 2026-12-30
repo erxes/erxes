@@ -61,6 +61,7 @@ export const PanelField = ({
       {/* Switches and smaller inline controls (`data-panel-inline`, e.g. record links) keep their
         own height. */}
       <div
+        data-record-links
         className={cn(
           'relative min-w-0 text-sm',
           cell &&

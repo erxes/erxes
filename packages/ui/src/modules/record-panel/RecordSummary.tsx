@@ -49,7 +49,7 @@ export const RecordFacts = ({ facts }: { facts: TRecordFact[] }) => (
           <dt className="text-xs text-muted-foreground">{fact.label}</dt>
           <dd
             className={cn(
-              'truncate text-sm font-semibold tabular-nums',
+              'text-sm font-semibold wrap-anywhere tabular-nums @md:truncate',
               FACT_TONE[fact.tone ?? 'default'],
             )}
           >

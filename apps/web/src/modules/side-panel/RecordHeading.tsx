@@ -35,7 +35,10 @@ export const RecordHeading = ({
           {title}
         </h2>
         {subtitle && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 pt-0.5 text-sm empty:hidden">
+          <div
+            data-record-links
+            className="flex min-w-0 flex-wrap items-center gap-2 pt-0.5 text-sm empty:hidden"
+          >
             {subtitle}
           </div>
         )}

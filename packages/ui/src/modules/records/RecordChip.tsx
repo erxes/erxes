@@ -14,7 +14,9 @@ const LOOKS = {
   // A record table's rows have no line height, where a cut name would show nothing.
   text: {
     base: 'max-w-full min-w-0 rounded-sm in-[td]:leading-5',
-    link: 'underline-offset-2 hover:underline',
+    // A list's names all open. In a record, beside plain text (`data-record-links`: a field's
+    // value, the line under the title), the underline tells which words do.
+    link: 'decoration-muted-foreground/60 underline-offset-2 hover:underline in-data-record-links:underline',
   },
   chip: { base: RECORD_CHIP, link: 'hover:bg-accent' },
   row: {

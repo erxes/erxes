@@ -3,10 +3,16 @@ import { type Keys, useHotkeys } from 'react-hotkeys-hook';
 // While one of these is shown, it owns the keyboard.
 const OVERLAY = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
 
-/** Whether a dialog, menu or list is shown, other than one that holds `inside`. */
+/**
+ * Whether a dialog, menu or list is shown, other than one that holds `inside`. A toast has the
+ * dialog role too, but it leaves the keyboard to the page.
+ */
 export const isOverlayShown = (inside?: Element | null) =>
   Array.from(document.querySelectorAll(OVERLAY)).some(
-    (overlay) => !(inside && overlay.contains(inside)) && overlay.getClientRects().length > 0,
+    (overlay) =>
+      !(inside && overlay.contains(inside)) &&
+      !overlay.closest('[data-toasts]') &&
+      overlay.getClientRects().length > 0,
   );
 
 /**
