@@ -85,7 +85,7 @@ gives it its fields, and `FILTER_FIELDS` in `api/src/modules/items/items.ts` app
 
 - The plugin's records open in core's own side panel, exactly as a customer
   does. Core draws the panel (Back and the records it was opened from, expand,
-  close, heading, tabs, Related, columns on a page, resizing, drafts, the
+  close, heading, tabs, two columns on a page, resizing, drafts, the
   address `?panel=/detail/<type>/<id>`); the plugin fills slots.
   Register each type in `CONFIG.recordTypes` (`ui/src/config.tsx`):
   `contentType: '<plugin>:<thing>'`, `title`, `icon`, `detailPath(id)`, and the
@@ -206,7 +206,7 @@ page looks like core's Settings › Profile (`apps/web/src/modules/settings/prof
 - A rich-text description is `PanelDescriptionField`, first in `Detail`: it
   folds itself to about four lines. An order's lines come before the fields too.
 - The expand button opens the record's own page, `detailPath(id)`: the same
-  record in columns, Detail beside the other tabs and Related beside those.
+  record in two columns, Detail beside the other tabs.
   Draw a slot once for both; `usePanelExpanded` is for the rare difference.
 
 ## Related records

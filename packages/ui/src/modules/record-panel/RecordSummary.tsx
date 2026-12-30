@@ -5,6 +5,7 @@ import {
   type SubmitEvent,
   useEffect,
   useId,
+  useMemo,
   useRef,
 } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
@@ -14,7 +15,7 @@ import { DropdownMenu } from '../../components/dropdown-menu';
 import { Spinner } from '../../components/spinner';
 import { useFocusFirstField } from '../../hooks/use-focus-first-field';
 import { isOverlayShown } from '../../hooks/use-page-hotkey';
-import { cn } from '../../lib/utils';
+import { cn, mergeRefs } from '../../lib/utils';
 
 /** How urgent a fact or a next step reads. */
 export type TRecordTone = 'default' | 'info' | 'success' | 'warning' | 'destructive';
@@ -127,7 +128,8 @@ export const RecordNextStep = ({
  * An action's few questions, asked at the top of the record.
  * It takes the `RecordNextStep`'s place while the record stays in view: check in, take payment,
  * reschedule, return. Rows are `PanelFormRow`s. Enter or its button submits and Escape or Cancel
- * leaves; never a Dialog.
+ * leaves; never a Dialog. It takes a form's other props: `noValidate={false}` lets the browser
+ * check `required` and `min`.
  */
 export const RecordActionForm = ({
   title,
@@ -137,7 +139,9 @@ export const RecordActionForm = ({
   onSubmit,
   onCancel,
   children,
-}: {
+  ref,
+  ...props
+}: Omit<ComponentProps<'form'>, 'className' | 'title' | 'aria-labelledby' | 'aria-busy'> & {
   title: string;
   /** What the button does, e.g. "Take ₮240,000"; the title when left out. */
   submitLabel?: string;
@@ -146,7 +150,6 @@ export const RecordActionForm = ({
   saving?: boolean;
   onSubmit: ComponentProps<'form'>['onSubmit'];
   onCancel: () => void;
-  children: ReactNode;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   const titleId = useId();
@@ -175,10 +178,14 @@ export const RecordActionForm = ({
     },
   );
 
+  // One callback, so the caller's ref is not let go and set again on every render.
+  const attach = useMemo(() => mergeRefs(formRef, ref), [formRef, ref]);
+
   return (
     <form
-      ref={formRef}
       noValidate
+      {...props}
+      ref={attach}
       aria-labelledby={titleId}
       aria-busy={saving || undefined}
       className="@container flex flex-col gap-4 rounded-lg border bg-background p-4 shadow-sm"

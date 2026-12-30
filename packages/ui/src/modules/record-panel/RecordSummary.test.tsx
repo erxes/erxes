@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, type ReactNode } from 'react';
+import { act, type ComponentProps, type ReactNode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { describe, expect, it, vi } from 'vite-plus/test';
@@ -10,7 +10,9 @@ import { RecordActionForm, RecordFacts } from './RecordSummary';
 
 const render = setupDomRender();
 
-const payment = (props: { onSubmit: () => void; onCancel: () => void; saving?: boolean }) => (
+const payment = (
+  props: Pick<ComponentProps<typeof RecordActionForm>, 'onSubmit' | 'onCancel' | 'saving' | 'ref'>,
+) => (
   <RecordActionForm title="Take payment" submitLabel="Take ₮240,000" {...props}>
     <PanelFormRow label="Amount">
       <Input defaultValue="240000" />
@@ -19,6 +21,13 @@ const payment = (props: { onSubmit: () => void; onCancel: () => void; saving?: b
 );
 
 const nothing = () => {};
+
+/** Saves on submit, so the form renders again. */
+const SavingPayment = ({ formRef }: { formRef: (form: HTMLFormElement | null) => void }) => {
+  const [saving, setSaving] = useState(false);
+
+  return payment({ ref: formRef, saving, onSubmit: () => setSaving(true), onCancel: nothing });
+};
 
 /** The record's panel around the form, with an Escape of its own. */
 const PanelBehind = ({ onEscape, children }: { onEscape: () => void; children: ReactNode }) => {
@@ -65,6 +74,16 @@ describe('RecordActionForm', () => {
     expect(onError).not.toHaveBeenCalled();
     vi.restoreAllMocks();
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  });
+
+  it('sets the caller’s ref once, through a render of its own', () => {
+    const ref = vi.fn<(form: HTMLFormElement | null) => void>();
+    const container = render(<SavingPayment formRef={ref} />);
+
+    submit(container);
+
+    expect(container.querySelector('form')?.getAttribute('aria-busy')).toBe('true');
+    expect(ref.mock.calls).toEqual([[container.querySelector('form')]]);
   });
 
   it('submits once, and not again while it saves', () => {
