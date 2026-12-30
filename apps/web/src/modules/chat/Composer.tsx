@@ -1,12 +1,12 @@
 import {
   CHAT_SECTIONS_MAX,
   CHAT_SECTION_TEXT_MAX,
+  type ChatPerson,
   type ChatSection,
   type FileInfo,
-  type User,
 } from '@erxes/core-contract';
 import { IconArrowUp, IconAt } from '@tabler/icons-react';
-import { Button, IconTip, isAiMember, memberName } from 'erxes-ui';
+import { Button, IconTip } from 'erxes-ui';
 import { atom, useAtom } from 'jotai';
 import { type KeyboardEvent, use, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,26 +14,30 @@ import { UserAvatar } from '~/components/UserAvatar';
 import { AttachButton, AttachedFiles, useAttachments } from '~/modules/activity/NoteAttachments';
 import { MentionSuggestions } from '~/modules/activity/MentionSuggestions';
 import { useMentions } from '~/modules/activity/useMentions';
-import { PickButton, PickedTile } from '~/modules/assistant/ComposerAttachments';
+import { PickButton } from '~/modules/assistant/ComposerAttachments';
 import { usePickingFor } from '~/modules/assistant/pickerSession';
 import { type Picked, usePagePicker } from '~/modules/assistant/usePagePicker';
+import { useDroppedFiles } from './ChatDropZone';
 import { ChatNavContext } from './chatState';
 import { EmojiPicker } from './EmojiPicker';
+import { PickedParts } from './PickedParts';
 import { ReplyingBar, useReplying } from './Quote';
 import { useTypingSignal } from './typing';
-import { useSendMessage } from './useChat';
+import { useMentionPeople, useSendMessage } from './useChat';
 import { RecordButton, RecordingBar, useVoiceRecorder } from './VoiceRecorder';
 
-const personOption = (member: User) => (
+const personName = (person: ChatPerson) => person.name ?? person.email ?? '';
+
+const personOption = (person: ChatPerson) => (
   <>
     <UserAvatar
-      name={memberName(member)}
-      src={member.avatarUrl}
-      ai={isAiMember(member)}
+      name={personName(person)}
+      src={person.avatarUrl}
+      ai={person.kind === 'agent'}
       className="size-5"
     />
-    <span className="min-w-0 flex-1 truncate">{memberName(member)}</span>
-    {isAiMember(member) && <span className="text-2xs text-muted-foreground">AI</span>}
+    <span className="min-w-0 flex-1 truncate">{personName(person)}</span>
+    {person.kind === 'agent' && <span className="text-2xs text-muted-foreground">AI</span>}
   </>
 );
 
@@ -73,7 +77,17 @@ const useDraftParts = (channelId: string, threadId: string | undefined) => {
   const pickingFor = usePickingFor();
   const [kept] = useState(() => (away?.owner === owner && pickingFor(owner) ? away : null));
   const [body, setBody] = useState(kept?.body ?? '');
-  const mentions = useMentions({ body, setBody, initial: kept?.mentions ?? [], textarea });
+  const people = useMentionPeople(channelId);
+
+  const mentions = useMentions({
+    people,
+    nameOf: personName,
+    body,
+    setBody,
+    initial: kept?.mentions ?? [],
+    textarea,
+  });
+
   const attachments = useAttachments(kept?.files);
 
   const picker = usePagePicker({
@@ -237,8 +251,8 @@ const Toolbar = ({ draft }: { draft: Draft }) => {
 };
 
 /**
- * Writes a message: Markdown, @mentions of teammates and AI employees, emoji and files. Enter
- * sends, Shift+Enter breaks the line.
+ * Writes a message: Markdown, @mentions of the conversation's people and AI employees, emoji and
+ * files. Enter sends, Shift+Enter breaks the line.
  */
 export const Composer = ({
   channelId,
@@ -256,6 +270,12 @@ export const Composer = ({
   const { textarea, mentions, attachments, picker } = draft;
 
   const replyingId = draft.replying?.id;
+
+  // Recording hides the draft, so nothing is dropped into it then.
+  useDroppedFiles((files) => {
+    void attachments.attach(files);
+    textarea.current?.focus();
+  }, !draft.recorder.active);
 
   // The conversation (or thread) just opened is where the member came to write; it remounts
   // for each one (keyed by its id). Answering a message goes on in the composer too.
@@ -302,16 +322,7 @@ export const Composer = ({
             {personOption}
           </MentionSuggestions>
         )}
-        {picker.items.length > 0 && (
-          <ul
-            aria-label={t('sections-to-send', 'Parts of the page to send')}
-            className="flex flex-wrap gap-1.5 px-3 pb-1"
-          >
-            {picker.items.map((item) => (
-              <PickedTile key={item.key} item={item} onRemove={() => picker.remove(item.key)} />
-            ))}
-          </ul>
-        )}
+        <PickedParts picker={picker} />
         {(attachments.files.length > 0 || attachments.uploading > 0) && (
           <AttachedFiles
             files={attachments.files}

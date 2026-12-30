@@ -2,6 +2,7 @@ import type { ChatChannel, ChatMessage, User } from '@erxes/core-contract';
 import { messageOf } from '@erxes/core-contract/client';
 import { Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { ChatDropZone } from './ChatDropZone';
 import { Composer } from './Composer';
 import { MessageItem } from './MessageItem';
 import { PanelTitle } from './PanelTitle';
@@ -93,7 +94,7 @@ export const ThreadPanel = ({
         </p>
       )}
       {thread.data && (
-        <>
+        <ChatDropZone>
           <ThreadMessages
             channel={channel}
             root={thread.data.root}
@@ -108,7 +109,7 @@ export const ThreadPanel = ({
               focusOnOpen
             />
           )}
-        </>
+        </ChatDropZone>
       )}
     </aside>
   );

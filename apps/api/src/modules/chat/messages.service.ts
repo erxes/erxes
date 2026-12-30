@@ -85,7 +85,7 @@ export const sendMessage = async (client: Db, input: Inputs['send']) => {
     channelId: channel.id,
     threadId: input.threadId,
     body: input.body,
-    mentions: await mentionable(client, input.mentions),
+    mentions: await mentionable(client, channel.id, input.mentions),
     fileIds: input.fileIds,
     sections: input.sections,
     replyToId: input.replyToId,
@@ -113,7 +113,9 @@ export const editMessage = async (client: Db, input: Inputs['edit']) => {
   if (message.userId !== caller('user').userId)
     throw fail('NOT_ALLOWED', 'Only its writer edits a message');
 
-  const mentions = input.mentions ? await mentionable(client, input.mentions) : message.mentions;
+  const mentions = input.mentions
+    ? await mentionable(client, channel.id, input.mentions)
+    : message.mentions;
 
   await client
     .update(chatMessages)

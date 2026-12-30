@@ -124,6 +124,9 @@ describe("a plugin's app chatting as a member", () => {
 
     if (!general) throw new Error('no default channel');
 
+    // Opening chat puts them in the default channel, where they can be mentioned.
+    await t.client(await tokenFor(appOnly)).chat.channels({});
+
     const mention = await member.chatMessages.send({
       channelId: general.id,
       body: 'Ачаа ирлээ',

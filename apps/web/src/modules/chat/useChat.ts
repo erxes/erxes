@@ -10,6 +10,7 @@ import {
 import { useToast } from 'erxes-ui';
 import { forwardPaging } from '~/lib/cursorList';
 import { liveOptions } from '~/lib/live';
+import { useSession } from '~/modules/auth/session';
 
 /** The page and the sidebar refetch when anything in the conversation changes. */
 const channelTopics = (id: string) => [`chat:${id}` as const, 'chat' as const];
@@ -56,6 +57,16 @@ export const useThread = (id: string | null, channelId: string) =>
 
 export const useMembers = (id: string) =>
   useQuery(orpc.chat.members.queryOptions({ input: { id }, ...liveOptions(channelTopics(id)) }));
+
+/** Whom a message in the conversation may mention: its other people who are still active. */
+export const useMentionPeople = (channelId: string) => {
+  const { user } = useSession();
+  const members = useMembers(channelId);
+
+  return (members.data?.data ?? []).flatMap(({ person, status }) =>
+    status === 'active' && person.id !== user.id ? [person] : [],
+  );
+};
 
 /** How often a direct chat or a group asks who has read it: reading sends no live change. */
 const READERS_EVERY_MS = 15_000;

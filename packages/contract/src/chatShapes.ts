@@ -8,6 +8,7 @@ import {
   CHAT_POSTING,
   CHAT_VISIBILITIES,
   USER_KINDS,
+  USER_STATUSES,
 } from '@erxes/core-db/enums';
 import { INTEGRATION_SUBSCRIPTION_STATUSES } from '@erxes/core-db/integrationEnums';
 import { chatBridges, chatChannels, chatMembers, chatMessages } from '@erxes/core-db/schema';
@@ -185,7 +186,11 @@ export const ChatMember = createSelectSchema(chatMembers, {
   joinedAt: true,
 });
 
-export const ChatChannelMember = ChatMember.extend({ person: ChatPerson });
+export const ChatChannelMember = ChatMember.extend({
+  person: ChatPerson,
+  /** Only active people can be mentioned. */
+  status: z.enum(USER_STATUSES),
+});
 
 export type ChatChannelMember = z.infer<typeof ChatChannelMember>;
 

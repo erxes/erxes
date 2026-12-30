@@ -4,7 +4,7 @@ import { IconPaperclip, IconUpload } from '@tabler/icons-react';
 import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ATTACH_ACCEPT } from '../../attachments';
-import { useFileDrop } from '../../Composer';
+import { useFileDrop } from '../../useFileDrop';
 import { AttachmentTray } from '../../ComposerAttachments';
 import type { Attachments } from '../../useAttachments';
 import { useUiHost } from '../host';

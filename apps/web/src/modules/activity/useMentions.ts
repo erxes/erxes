@@ -1,8 +1,4 @@
-import type { User } from '@erxes/core-contract';
-import { useQuery } from '@tanstack/react-query';
 import { type KeyboardEvent, type RefObject, useState } from 'react';
-import { memberQueries } from '@erxes/core-contract/client';
-import { memberName } from 'erxes-ui';
 
 interface MentionAt {
   query: string;
@@ -87,36 +83,40 @@ export const useMentionInput = <T>({
 };
 
 /**
- * `@` mentions in a note: suggests active teammates for the word at the
- * caret, inserts the picked name and remembers whom the note mentions.
+ * `@` mentions of `people` in a text: suggests them for the word at the
+ * caret, inserts the picked name and remembers whom the text mentions.
  */
-export const useMentions = ({
+export const useMentions = <T extends { id: string; email: string | null }>({
+  people,
+  nameOf,
   body,
   setBody,
   initial,
   textarea,
 }: {
+  people: T[];
+  nameOf: (person: T) => string;
   body: string;
   setBody: (body: string) => void;
   initial: string[];
   textarea: RefObject<HTMLTextAreaElement | null>;
 }) => {
-  const team = useQuery(memberQueries.team);
-  const members = team.data?.data ?? [];
   const [mentions, setMentions] = useState(initial);
-  const input = useMentionInput<User>({ body, setBody, textarea });
+  const input = useMentionInput<T>({ body, setBody, textarea });
   const query = input.query?.toLowerCase();
 
   const suggestions =
     query === undefined
       ? []
-      : members
-          .filter((member) => `${memberName(member)} ${member.email}`.toLowerCase().includes(query))
+      : people
+          .filter((person) =>
+            `${nameOf(person)} ${person.email ?? ''}`.toLowerCase().includes(query),
+          )
           .slice(0, 6);
 
-  const pick = (member: User) => {
-    input.pick(memberName(member));
-    setMentions((current) => (current.includes(member.id) ? current : [...current, member.id]));
+  const pick = (person: T) => {
+    input.pick(nameOf(person));
+    setMentions((current) => (current.includes(person.id) ? current : [...current, person.id]));
   };
 
   return {
@@ -131,9 +131,9 @@ export const useMentions = ({
     /** Only the people still named in the text. */
     mentionsIn: (text: string) =>
       mentions.filter((id) => {
-        const member = members.find((item) => item.id === id);
+        const person = people.find((item) => item.id === id);
 
-        return member ? text.includes(`@${memberName(member)}`) : false;
+        return person ? text.includes(`@${nameOf(person)}`) : false;
       }),
     reset: () => setMentions([]),
   };

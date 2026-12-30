@@ -102,6 +102,32 @@ describe('team chat', () => {
     expect(mentions[0]).toMatchObject({ link: `/chat/${channel.id}` });
   });
 
+  it('mentions only the people in the conversation, even in a public channel', async () => {
+    const channel = await t.owner().chat.create({ name: 'mentions', visibility: 'public' });
+    const mentions = [t.ids.member];
+    const said = { channelId: channel.id, body: 'Who has the keys?', mentions };
+
+    const about = async () => {
+      const { data } = await t.member().notifications.list({ kind: 'core.chat.mentioned' });
+
+      return data.filter((item) => item.link?.startsWith(`/chat/${channel.id}`)).length;
+    };
+
+    const outside = await t.owner().chatMessages.send(said);
+
+    expect(outside.mentions).toEqual([]);
+
+    const edited = await t.owner().chatMessages.edit({ id: outside.id, body: said.body, mentions });
+
+    expect(edited.mentions).toEqual([]);
+    expect(await about()).toBe(0);
+
+    await t.owner().chat.addMembers({ id: channel.id, userIds: mentions });
+
+    expect((await t.owner().chatMessages.send(said)).mentions).toEqual(mentions);
+    expect(await about()).toBe(1);
+  });
+
   it('lets only the writer edit and the writer or admins delete', async () => {
     const channel = await t.owner().chat.create({ name: 'edits', memberIds: [t.ids.member] });
     const said = await t.member().chatMessages.send({ channelId: channel.id, body: 'tpyo' });
