@@ -7,7 +7,7 @@ import {
 } from '@erxes/core-contract';
 import type { EmailNode } from '@erxes/core-db';
 import { hasEmailContent } from '~/modules/email/document';
-import { replaceExpressions, replaceTextExpressions } from './templates';
+import { advanceUrlState, replaceExpressions, replaceTextExpressions } from './templates';
 
 type Fill = (expression: string, fallback: string, kind: 'text' | 'attr') => string;
 
@@ -70,14 +70,15 @@ const fillChildren = (children: EmailNode[], fill: Fill): EmailNode[] => {
     if (child.type === 'variable') {
       const { id, fallback } = child.attrs ?? {};
 
-      return textNodes(
-        fill(
-          typeof id === 'string' ? id : '',
-          typeof fallback === 'string' ? fallback : '',
-          inUrl ? 'attr' : 'text',
-        ),
-        marks,
+      const filled = fill(
+        typeof id === 'string' ? id : '',
+        typeof fallback === 'string' ? fallback : '',
+        inUrl ? 'attr' : 'text',
       );
+
+      inUrl = advanceUrlState(inUrl, filled);
+
+      return textNodes(filled, marks);
     }
 
     if (child.type === 'text') {

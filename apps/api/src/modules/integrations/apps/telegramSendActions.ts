@@ -12,6 +12,7 @@ import {
   delivery,
   DELIVERY_FIELDS,
   done,
+  escapeTelegramMoney,
   formattingField,
   keyboard,
   ParseMode,
@@ -63,6 +64,7 @@ const sendMessage = appAction<TelegramKeys, z.output<typeof MessageInput>>({
     ...DELIVERY_FIELDS,
   ],
   outputs: SENT_OUTPUTS,
+  escapeMoney: escapeTelegramMoney,
   input: MessageInput,
   run: ({ client: bot, input }) =>
     call(bot, 'sendMessage', Sent, {
@@ -98,6 +100,7 @@ const media = ({ kind, method, file, what }: (typeof MEDIA)[number]) =>
     description: `The bot sends ${what} to a chat, from a link`,
     fields: [chatField(), fileField(file), ...captionFields, buttonsField, ...DELIVERY_FIELDS],
     outputs: SENT_OUTPUTS,
+    escapeMoney: escapeTelegramMoney,
     input: MediaInput,
     run: ({ client: bot, input }) =>
       call(bot, method, Sent, {
@@ -220,6 +223,7 @@ const sendAlbum = appAction<TelegramKeys, z.output<typeof AlbumInput>>({
     { key: 'messageId', label: 'First message id', type: 'number', recordType: 'message' },
     { key: 'messageIds', label: 'Message ids', type: 'list' },
   ],
+  escapeMoney: escapeTelegramMoney,
   input: AlbumInput,
   run: ({ client: bot, input }) =>
     call(bot, 'sendMediaGroup', Album, {

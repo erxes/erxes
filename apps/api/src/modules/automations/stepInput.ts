@@ -47,15 +47,25 @@ const fillPlain = (
   context: RunContext,
   timeZone: string,
   textKeys: ReadonlySet<string> = new Set(),
-) =>
-  Object.fromEntries(
+  escapeFor?: (input: Record<string, unknown>) => ((formatted: string) => string) | undefined,
+) => {
+  const renderedNonText = Object.fromEntries(
+    Object.entries(plain)
+      .filter(([key, value]) => !(typeof value === 'string' && textKeys.has(key)))
+      .map(([key, value]) => [key, render(value, context, timeZone)]),
+  );
+
+  const escapeMoney = escapeFor?.(renderedNonText);
+
+  return Object.fromEntries(
     Object.entries(plain).map(([key, value]) => [
       key,
       typeof value === 'string' && textKeys.has(key)
-        ? renderText(value, context, timeZone)
-        : render(value, context, timeZone),
+        ? renderText(value, context, timeZone, { escapeMoney })
+        : renderedNonText[key],
     ]),
   );
+};
 
 /** An action step's input with its placeholders filled from the run's context. */
 export const renderInput = async (
@@ -69,6 +79,7 @@ export const renderInput = async (
     { ...context, refs: await loadReferences(tx, input, context) },
     await orgTimezone(tx),
     await displayFieldKeys(tx, action),
+    action ? coreAction(action)?.escapeMoney : undefined,
   );
 
 export const renderActionInput = async (
@@ -102,5 +113,11 @@ export const renderActionInput = async (
     ({ fallback }) => fallback ?? '',
   );
 
-  return { input: { ...fillPlain(plain, filled, timeZone, textKeys), [key]: body }, html };
+  return {
+    input: {
+      ...fillPlain(plain, filled, timeZone, textKeys, coreAction(step.action)?.escapeMoney),
+      [key]: body,
+    },
+    html,
+  };
 };

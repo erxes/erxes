@@ -105,6 +105,14 @@ const payloadCurrency = (context: Record<string, unknown>, field = 'currency') =
   return typeof currency === 'string' && currency.trim() ? currency.trim() : null;
 };
 
+type MoneyEscape = (formatted: string) => string;
+
+const formatMoneyText = (amount: number, currency: string | null, escapeMoney?: MoneyEscape) => {
+  const formatted = formatMinorAmount(amount, currency);
+
+  return escapeMoney ? escapeMoney(formatted) : formatted;
+};
+
 /**
  * Filters a placeholder can apply, left to right. Only these: nothing is
  * ever evaluated as code.
@@ -116,6 +124,7 @@ const FILTERS: Record<
     arg: string | number | undefined,
     timeZone: string,
     context: Record<string, unknown>,
+    escapeMoney?: MoneyEscape,
   ) => unknown
 > = {
   default: (value, arg) =>
@@ -137,7 +146,7 @@ const FILTERS: Record<
 
     return Number.isFinite(number) ? Number(number.toFixed(digits)) : value;
   },
-  money: (value, arg, _timeZone, context) => {
+  money: (value, arg, _timeZone, context, escapeMoney) => {
     if (value === null || value === undefined || value === '') return value;
 
     const amount = typeof value === 'number' ? value : Number(value);
@@ -146,7 +155,7 @@ const FILTERS: Record<
 
     const currency = typeof arg === 'string' && arg.trim() ? arg : payloadCurrency(context);
 
-    return formatMinorAmount(amount, currency);
+    return formatMoneyText(amount, currency, escapeMoney);
   },
   add_days: (value, arg) => {
     const date = asDate(value);
@@ -198,6 +207,7 @@ const evaluateDetailed = (
   expression: string,
   context: Record<string, unknown>,
   timeZone: string,
+  escapeMoney?: MoneyEscape,
 ) => {
   const [path = '', ...filters] = expression.split('|');
   const name = path.trim();
@@ -212,13 +222,18 @@ const evaluateDetailed = (
     if (!filter || !apply) throw new Error(`Unknown filter "${raw.trim()}" in {{${expression}}}`);
 
     applied.push(filter.name);
-    value = apply(value, filter.arg, timeZone, context);
+    value = apply(value, filter.arg, timeZone, context, escapeMoney);
   }
 
   return { name, value, applied };
 };
 
-const formatEventMoney = (name: string, amount: number, context: Record<string, unknown>) => {
+const formatEventMoney = (
+  name: string,
+  amount: number,
+  context: Record<string, unknown>,
+  escapeMoney?: MoneyEscape,
+) => {
   if (!name.startsWith(PAYLOAD_PREFIX) || !Number.isFinite(amount)) return null;
 
   const eventType = valueAt(context, 'event.type');
@@ -232,16 +247,20 @@ const formatEventMoney = (name: string, amount: number, context: Record<string, 
   const currency =
     'currency' in spec ? spec.currency : payloadCurrency(context, spec.currencyField);
 
-  return formatMinorAmount(amount, currency);
+  return formatMoneyText(amount, currency, escapeMoney);
 };
 
 export const expressionText = (
   expression: string,
   context: Record<string, unknown>,
   timeZone = 'UTC',
-  { formatMoney = true }: { formatMoney?: boolean } = {},
+  { formatMoney = true, escapeMoney }: { formatMoney?: boolean; escapeMoney?: MoneyEscape } = {},
 ) => {
-  const { name, value: found, applied } = evaluateDetailed(expression, context, timeZone);
+  const {
+    name,
+    value: found,
+    applied,
+  } = evaluateDetailed(expression, context, timeZone, formatMoney ? escapeMoney : undefined);
 
   if (found === undefined || found === null) return '';
 
@@ -252,7 +271,7 @@ export const expressionText = (
     typeof found === 'number' &&
     applied.every((filter) => PASSTHROUGH_FILTERS.has(filter))
   ) {
-    const formatted = formatEventMoney(name, found, context);
+    const formatted = formatEventMoney(name, found, context, escapeMoney);
 
     if (formatted !== null) return formatted;
   }
@@ -262,67 +281,71 @@ export const expressionText = (
     : JSON.stringify(found);
 };
 
-const URL_CONT = /^(?:\{\{[^{}]*\}\}|[^\s<>"'`|])+/;
-const URL_SPAN = /(?:https?:\/\/|mailto:|tel:)(?:\{\{[^{}]*\}\}|[^\s<>"'`|])*/gi;
+const URL_BREAK = /[\s<>"'`|]/g;
+const URL_START = /(?:^|[([=])(?:https?:\/\/|mailto:|tel:)/i;
+
+/** Updates whether the end of `text` sits inside an inline URL span. */
+export const advanceUrlState = (inUrl: boolean, text: string): boolean => {
+  if (!text) return inUrl;
+
+  let lastBreak = -1;
+
+  for (const match of text.matchAll(URL_BREAK)) lastBreak = match.index;
+
+  if (lastBreak === -1) return inUrl || URL_START.test(text);
+
+  return URL_START.test(text.slice(lastBreak + 1));
+};
 
 export const replaceExpressions = (value: string, fill: (expression: string) => string) =>
   value.replace(PART, (_match, expression: string) => fill(expression));
 
 /**
- * Replaces placeholders in human-readable text, passing `'attr'` inside inline URLs so
- * machine parameters stay raw while surrounding prose formats as `'text'`.
+ * Replaces placeholders in human-readable text, tokenizing complete `{{...}}` placeholders first
+ * so URL-valued filter arguments stay intact while placeholders inside actual URLs receive `'attr'`.
  */
 export const replaceTextExpressions = (
   value: string,
   fill: (expression: string, kind: 'text' | 'attr') => string,
   continuesUrl = false,
 ): { text: string; inUrl: boolean } => {
-  if (!value) return { text: '', inUrl: continuesUrl };
-
+  let inUrl = continuesUrl;
   let offset = 0;
   let output = '';
 
-  if (continuesUrl) {
-    const rest = URL_CONT.exec(value)?.[0];
+  for (const match of value.matchAll(PART)) {
+    const literal = value.slice(offset, match.index);
 
-    if (rest) {
-      output += replaceExpressions(rest, (expression) => fill(expression, 'attr'));
-      offset = rest.length;
+    output += literal;
+    inUrl = advanceUrlState(inUrl, literal);
 
-      if (offset === value.length) return { text: output, inUrl: true };
-    }
+    const filled = fill(match[1] ?? '', inUrl ? 'attr' : 'text');
+
+    output += filled;
+    inUrl = advanceUrlState(inUrl, filled);
+    offset = match.index + match[0].length;
   }
 
-  const base = offset;
-  let inUrl = false;
+  const tail = value.slice(offset);
 
-  for (const match of value.slice(base).matchAll(URL_SPAN)) {
-    const start = base + match.index;
-    const end = start + match[0].length;
-
-    if (start > offset) {
-      output += replaceExpressions(value.slice(offset, start), (expression) =>
-        fill(expression, 'text'),
-      );
-    }
-
-    output += replaceExpressions(match[0], (expression) => fill(expression, 'attr'));
-    offset = end;
-    inUrl = end === value.length;
-  }
-
-  if (offset < value.length) {
-    output += replaceExpressions(value.slice(offset), (expression) => fill(expression, 'text'));
-    inUrl = false;
-  }
+  output += tail;
+  inUrl = advanceUrlState(inUrl, tail);
 
   return { text: output, inUrl };
 };
 
 /** Renders a human-readable string, formatting prose outside inline URLs. */
-export const renderText = (value: string, context: Record<string, unknown>, timeZone = 'UTC') =>
+export const renderText = (
+  value: string,
+  context: Record<string, unknown>,
+  timeZone = 'UTC',
+  { escapeMoney }: { escapeMoney?: MoneyEscape } = {},
+) =>
   replaceTextExpressions(value, (expression, kind) =>
-    expressionText(expression, context, timeZone, { formatMoney: kind === 'text' }),
+    expressionText(expression, context, timeZone, {
+      formatMoney: kind === 'text',
+      escapeMoney: kind === 'text' ? escapeMoney : undefined,
+    }),
   ).text;
 
 /**

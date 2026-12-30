@@ -210,8 +210,21 @@ describe('automation emails', { timeout: 240_000 }, () => {
           }),
           action('album', 'telegram.send_album', {
             chatId: '12345',
+            parseMode: 'MarkdownV2',
+            caption: '*Paid* {{event.payload.amount}} MNT',
             files:
               'https://example.com/a.jpg?amount={{event.payload.amount}}\nhttps://example.com/b.jpg?amount={{event.payload.amount}}',
+          }),
+          action('tgMd', 'telegram.send_message', {
+            chatId: '12345',
+            parseMode: 'MarkdownV2',
+            text: '*Paid* {{event.payload.amount}} MNT',
+          }),
+          action('tgEdit', 'telegram.edit_message', {
+            chatId: '12345',
+            messageId: 1,
+            parseMode: 'MarkdownV2',
+            text: '*Updated* {{event.payload.amount}} MNT',
           }),
         ],
       },
@@ -263,8 +276,17 @@ describe('automation emails', { timeout: 240_000 }, () => {
     expect(trace[5]).toMatchObject({
       stepId: 'album',
       input: {
+        caption: '*Paid* 33,000\\.00 MNT',
         files: 'https://example.com/a.jpg?amount=3300000\nhttps://example.com/b.jpg?amount=3300000',
       },
+    });
+    expect(trace[6]).toMatchObject({
+      stepId: 'tgMd',
+      input: { text: '*Paid* 33,000\\.00 MNT' },
+    });
+    expect(trace[7]).toMatchObject({
+      stepId: 'tgEdit',
+      input: { text: '*Updated* 33,000\\.00 MNT' },
     });
   });
 
