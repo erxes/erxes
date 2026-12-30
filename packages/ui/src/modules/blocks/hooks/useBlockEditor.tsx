@@ -9,6 +9,7 @@ import { readImage } from 'erxes-ui/utils/core';
 import { BLOCK_SCHEMA, TABLE_SCHEMA } from 'erxes-ui/modules/blocks/constant/blockEditorSchema';
 import type { IBlockEditor } from 'erxes-ui/modules/blocks/types/TextEditor';
 import { removeCodeFormattingFromHTML } from 'erxes-ui/modules/blocks/utils/removeCodeFormattingFromHTML';
+import { pastedColors } from 'erxes-ui/modules/blocks/utils/pastedColors';
 import { useEditorDictionary } from './useEditorDictionary';
 
 export const useBlockEditor = (args?: {
@@ -44,6 +45,7 @@ export const useBlockEditor = (args?: {
   const editor = useCreateBlockNote({
     schema: BLOCK_SCHEMA,
     tables: TABLE_SCHEMA,
+    extensions: [pastedColors],
     dictionary,
     placeholders: {
       default: defaultPlaceholder,
