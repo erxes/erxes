@@ -10,7 +10,7 @@ const BlockNoteEditor = lazy(async () => ({ default: (await import('./Editor')).
 export const Editor = (props: ComponentProps<typeof BlockNoteEditor>) => (
   <Suspense
     fallback={
-      <div className={cn('h-28 min-h-28 w-full min-w-0 rounded-md shadow-xs', props.className)} />
+      <div className={cn('min-h-28 w-full min-w-0 rounded-md shadow-xs', props.className)} />
     }
   >
     <BlockNoteEditor {...props} />
