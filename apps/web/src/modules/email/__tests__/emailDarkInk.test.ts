@@ -31,6 +31,9 @@ describe('email color adaptation for dark mode', () => {
     expect(parseCssColor('rgba(255 255 255 / 50%)')).toEqual({ r: 255, g: 255, b: 255, a: 0.5 });
     expect(parseCssColor('hsl(220 50% 20%)')).toEqual({ r: 26, g: 43, b: 77, a: 1 });
     expect(parseCssColor('black')).toEqual({ r: 0, g: 0, b: 0, a: 1 });
+    expect(parseCssColor('lightblue')).toEqual({ r: 173, g: 216, b: 230, a: 1 });
+    expect(parseCssColor('constructor')).toBeNull();
+    expect(parseCssColor('__proto__')).toBeNull();
     expect(parseCssColor('transparent')).toBeNull();
     expect(parseCssColor('var(--foreground)')).toBeNull();
   });
@@ -38,12 +41,23 @@ describe('email color adaptation for dark mode', () => {
   it('classifies painted backgrounds and leaves transparent fills on the canvas', () => {
     expect(surfaceFromColor('#f9fafb')).toBe('light');
     expect(surfaceFromColor('#f0fdf4')).toBe('light');
+    expect(surfaceFromColor('lightblue')).toBe('light');
     expect(surfaceFromColor('#18181b')).toBe('dark');
+    expect(surfaceFromColor('url(https://example.invalid/bg.png)')).toBe('painted');
     expect(surfaceFromColor('rgba(255, 255, 255, 0.2)')).toBeNull();
     expect(surfaceFromColor('transparent')).toBeNull();
     expect(styleColors('background: #fff url(data:image/png;base64,AA==); color: #111827')).toEqual(
-      { color: '#111827', background: null },
+      { color: '#111827', background: '#fff' },
     );
+    expect(
+      styleColors(
+        'background-color: #fff !important; background-color: transparent; color: #111827',
+      ),
+    ).toEqual({ color: '#111827', background: '#fff' });
+    expect(styleColors('background-color: #fff; background: transparent; color: #111827')).toEqual({
+      color: '#111827',
+      background: 'transparent',
+    });
   });
 
   it('lifts dark neutral and chromatic ink while keeping already-readable colors unchanged', () => {
@@ -147,5 +161,44 @@ describe('email color adaptation for dark mode', () => {
     expect(header?.hasAttribute('data-mly-dark-ink')).toBe(false);
     expect(cells[0]?.hasAttribute('data-mly-dark-ink')).toBe(true);
     expect(cells[1]?.hasAttribute('data-mly-light-surface')).toBe(true);
+  });
+
+  it('handles prototype names, named light backgrounds, image fallbacks and unchanged explicit colors', () => {
+    const view = editorWith(`
+      <p style="color: constructor">Safe</p>
+      <p style="color: #f97316"><mark style="background-color: #fef08a">Orange highlight</mark></p>
+      <p style="background: lightblue; color: #111827">Light blue</p>
+      <p style="background: #fff url(https://example.invalid/bg.png); color: #111827">Fallback</p>
+      <p style="background-color: #fff !important; background-color: transparent; color: #111827">Important</p>
+    `);
+
+    const paragraphs = [...view.view.dom.querySelectorAll('p')];
+    const mark = paragraphs[1]?.querySelector('mark');
+
+    expect(paragraphs[0]?.hasAttribute('data-mly-dark-ink')).toBe(false);
+    expect(paragraphs[1]?.hasAttribute('data-mly-dark-ink')).toBe(false);
+    expect(mark?.hasAttribute('data-mly-light-surface')).toBe(false);
+    expect(paragraphs[2]?.hasAttribute('data-mly-dark-ink')).toBe(false);
+    expect(paragraphs[3]?.hasAttribute('data-mly-dark-ink')).toBe(false);
+    expect(paragraphs[4]?.hasAttribute('data-mly-dark-ink')).toBe(false);
+
+    const template = document.createElement('template');
+
+    template.innerHTML = `
+      <p style="color: #f97316"><mark style="background-color: #fef08a">Orange</mark></p>
+      <p style="background: lightblue; color: #111827">Light blue</p>
+      <p style="background: #fff url(https://example.invalid/bg.png); color: #111827">Fallback</p>
+      <p style="background-color: #fff !important; background-color: transparent; color: #111827">Important</p>
+    `;
+
+    adaptHtmlFragmentForDark(template.content);
+
+    const previewParagraphs = [...template.content.querySelectorAll('p')];
+    const previewMark = previewParagraphs[0]?.querySelector('mark');
+
+    expect(previewMark?.hasAttribute('data-mly-light-surface')).toBe(false);
+    expect(previewParagraphs[1]?.hasAttribute('data-mly-dark-ink')).toBe(false);
+    expect(previewParagraphs[2]?.hasAttribute('data-mly-dark-ink')).toBe(false);
+    expect(previewParagraphs[3]?.hasAttribute('data-mly-dark-ink')).toBe(false);
   });
 });

@@ -6,12 +6,17 @@ import { darkSurfaceColor, styleColors, surfaceFromColor } from './emailColors';
 
 type Surface = 'canvas' | 'light' | 'dark' | 'painted';
 
+type InkState = { kind: 'canvas' } | { kind: 'explicit' } | { kind: 'adapted'; original: string };
+
 const DEFAULT_LIGHT_INK = '#111827';
 const DEFAULT_HIGHLIGHT_BG = '#fef08a';
 const DARK_INK_KEY = new PluginKey<DecorationSet>('emailDarkInk');
 
 const stringAttr = (attrs: Record<string, unknown>, key: string) =>
   typeof attrs[key] === 'string' && attrs[key].trim() ? attrs[key] : null;
+
+const restoredLightInk = (ink: InkState) =>
+  ink.kind === 'canvas' ? DEFAULT_LIGHT_INK : ink.kind === 'adapted' ? ink.original : null;
 
 const markColors = (marks: readonly Mark[]) => {
   let color: string | null = null;
@@ -41,7 +46,7 @@ const collectDecorations = (
   node: ProseMirrorNode,
   pos: number,
   surface: Surface,
-  adaptedInk: string | null,
+  ink: InkState,
   decorations: Decoration[],
 ) => {
   if (node.isText) {
@@ -57,12 +62,16 @@ const collectDecorations = (
         }),
       );
     } else if (!color && surface === 'canvas' && leafSurface === 'light') {
-      decorations.push(
-        Decoration.inline(pos, pos + node.nodeSize, {
-          'data-mly-light-surface': '',
-          style: `--mly-light-ink: ${adaptedInk ?? DEFAULT_LIGHT_INK}`,
-        }),
-      );
+      const restored = restoredLightInk(ink);
+
+      if (restored) {
+        decorations.push(
+          Decoration.inline(pos, pos + node.nodeSize, {
+            'data-mly-light-surface': '',
+            style: `--mly-light-ink: ${restored}`,
+          }),
+        );
+      }
     }
 
     return;
@@ -70,33 +79,42 @@ const collectDecorations = (
 
   const { color, background } = styleColors(node.attrs.style);
   const bg = background ?? stringAttr(node.attrs, 'backgroundColor');
+  const classifiedBg = surfaceFromColor(bg);
 
   const nextSurface: Surface =
-    node.type.name === 'button' ? 'painted' : (surfaceFromColor(bg) ?? surface);
+    node.type.name === 'button'
+      ? bg && classifiedBg === null
+        ? surface
+        : 'painted'
+      : (classifiedBg ?? surface);
 
-  let nextInk = adaptedInk;
+  let nextInk = ink;
 
   if (pos >= 0) {
     const adapted = nextSurface === 'canvas' ? darkSurfaceColor(color) : null;
 
-    if (adapted) {
+    if (adapted && color) {
       decorations.push(
         Decoration.node(pos, pos + node.nodeSize, {
           'data-mly-dark-ink': '',
           style: `--mly-dark-ink: ${adapted}`,
         }),
       );
-      nextInk = color;
+      nextInk = { kind: 'adapted', original: color };
     } else if (color) {
-      nextInk = null;
+      nextInk = { kind: 'explicit' };
     } else if (surface === 'canvas' && nextSurface === 'light') {
-      decorations.push(
-        Decoration.node(pos, pos + node.nodeSize, {
-          'data-mly-light-surface': '',
-          style: `--mly-light-ink: ${adaptedInk ?? DEFAULT_LIGHT_INK}`,
-        }),
-      );
-      nextInk = null;
+      const restored = restoredLightInk(ink);
+
+      if (restored) {
+        decorations.push(
+          Decoration.node(pos, pos + node.nodeSize, {
+            'data-mly-light-surface': '',
+            style: `--mly-light-ink: ${restored}`,
+          }),
+        );
+        nextInk = { kind: 'explicit' };
+      }
     }
   }
 
@@ -111,7 +129,7 @@ const collectDecorations = (
 const buildDecorations = (doc: ProseMirrorNode) => {
   const decorations: Decoration[] = [];
 
-  collectDecorations(doc, -1, 'canvas', null, decorations);
+  collectDecorations(doc, -1, 'canvas', { kind: 'canvas' }, decorations);
 
   return DecorationSet.create(doc, decorations);
 };
@@ -140,7 +158,7 @@ export const EmailDarkInk = Extension.create({
   },
 });
 
-const adaptElement = (element: Element, surface: Surface, adaptedInk: string | null) => {
+const adaptElement = (element: Element, surface: Surface, ink: InkState) => {
   const tag = element.tagName.toLowerCase();
 
   if (tag === 'style' || tag === 'script' || element.hasAttribute('data-footer')) return;
@@ -155,24 +173,25 @@ const adaptElement = (element: Element, surface: Surface, adaptedInk: string | n
   const color = fromStyle.color ?? (tag === 'font' ? element.getAttribute('color') : null);
   const nextSurface: Surface = surfaceFromColor(background) ?? surface;
 
-  let nextInk = adaptedInk;
+  let nextInk = ink;
   const adapted = nextSurface === 'canvas' ? darkSurfaceColor(color) : null;
 
-  if (adapted) {
+  if (adapted && color) {
     element.setAttribute('data-mly-dark-ink', '');
 
     if (element instanceof HTMLElement) element.style.setProperty('--mly-dark-ink', adapted);
-    nextInk = color;
+    nextInk = { kind: 'adapted', original: color };
   } else if (color) {
-    nextInk = null;
+    nextInk = { kind: 'explicit' };
   } else if (surface === 'canvas' && nextSurface === 'light') {
-    element.setAttribute('data-mly-light-surface', '');
+    const restored = restoredLightInk(ink);
 
-    if (element instanceof HTMLElement) {
-      element.style.setProperty('--mly-light-ink', adaptedInk ?? DEFAULT_LIGHT_INK);
+    if (restored) {
+      element.setAttribute('data-mly-light-surface', '');
+
+      if (element instanceof HTMLElement) element.style.setProperty('--mly-light-ink', restored);
+      nextInk = { kind: 'explicit' };
     }
-
-    nextInk = null;
   }
 
   for (const child of element.children) adaptElement(child, nextSurface, nextInk);
@@ -180,5 +199,5 @@ const adaptElement = (element: Element, surface: Surface, adaptedInk: string | n
 
 /** Marks dark inline colors in sanitized preview HTML so dark-mode CSS can lift them safely. */
 export const adaptHtmlFragmentForDark = (fragment: DocumentFragment) => {
-  for (const child of fragment.children) adaptElement(child, 'canvas', null);
+  for (const child of fragment.children) adaptElement(child, 'canvas', { kind: 'canvas' });
 };
