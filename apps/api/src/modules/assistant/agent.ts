@@ -22,7 +22,7 @@ import { connectedMcpLine } from '~/modules/mcpClient/mcpTools';
 import { webTools } from '~/modules/web/webTools';
 import { ASSISTANT_AGENT } from './names';
 import { connectedProviders, erxesAiKeyFor, type ProviderKey } from './connectedProviders';
-import { instructionsFor } from './instructions';
+import { clockLine, instructionsFor } from './instructions';
 import { agentCaller, teamAgentOf } from './teamAgent';
 import { canManageOrgSkills } from './assistantMemory.service';
 import { assistantMind } from './assistantMind';
@@ -239,8 +239,6 @@ const buildAssistantExtension = (
         'erxes',
         () =>
           instructionsFor({
-            now: new Date(),
-            timeZone: context.timeZone,
             master: !kit.thread.actsAs,
             codeMode: kit.codeMode,
             hasPlan: !kit.thread.workId,
@@ -249,6 +247,7 @@ const buildAssistantExtension = (
           }),
         { tag: false },
       ),
+      section('clock', () => clockLine(context.timeZone), { tag: false }),
       thinkingSection,
       ...(!kit.thread.workId ? [planSection] : []),
       ...(own ? [section('agent', () => agentInstructions(own, kit.thread), { tag: false })] : []),

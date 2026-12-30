@@ -4,7 +4,13 @@ import { addRowAfter } from '@tiptap/pm/tables';
 import { Editor } from '@tiptap/react';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { emailText } from '../emailDocument';
-import { cellBackground, EmailTableStyle, setBackground } from '../emailTable';
+import {
+  cellBackground,
+  EmailTableStyle,
+  insertTable,
+  isRepeatedRow,
+  setBackground,
+} from '../emailTable';
 
 const GRID = 'border: 1px solid #e5e7eb';
 
@@ -35,6 +41,11 @@ const stylesIn = ({ state }: Editor) => {
 
 const line = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 
+const rowOf = (content: { type: string; text?: string; attrs?: Record<string, unknown> }) => ({
+  type: 'tableRow',
+  content: [{ type: 'tableCell', content: [{ type: 'paragraph', content: [content] }] }],
+});
+
 const PASTED = '<table><tr><td>a</td><td style="padding: 4px">b</td></tr></table>';
 
 afterEach(() => editor?.destroy());
@@ -53,6 +64,34 @@ describe('a table in an email', () => {
     });
 
     expect(stylesIn(added)).toEqual([expect.stringContaining(GRID)]);
+  });
+
+  it('knows the row that repeats, and leaves a line to write on under the table', () => {
+    const added = editorWith('<p></p>');
+
+    insertTable(added, {
+      type: 'table',
+      content: [
+        rowOf({ type: 'text', text: 'Product' }),
+        rowOf({ type: 'variable', attrs: { id: 'event.payload.lines.*.name', label: 'Product' } }),
+      ],
+    });
+
+    expect(added.state.doc.toString()).toMatch(/\), paragraph\)+$/);
+
+    const inRow = (name: string) => {
+      let at = 0;
+
+      added.state.doc.descendants((node, position) => {
+        if (node.type.name === name) at = position;
+      });
+      added.commands.setTextSelection(at);
+
+      return isRepeatedRow(added.state);
+    };
+
+    expect(inRow('variable')).toBe(true);
+    expect(inRow('text')).toBe(false);
   });
 
   it('gives a row added to it borders', () => {

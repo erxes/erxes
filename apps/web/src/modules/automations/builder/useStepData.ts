@@ -1,3 +1,4 @@
+import type { DataField } from '@erxes/core-contract';
 import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BuilderContext } from './BuilderContext';
@@ -7,7 +8,7 @@ export type StepData = FieldInfo & { parent?: string };
 
 type Reference = NonNullable<FieldInfo['refersTo']> | 'user';
 
-type Child = { key: string; label: string; type: FieldInfo['type'] };
+type Child = Pick<DataField, 'key' | 'label'> & Pick<FieldInfo, 'type'>;
 
 const referenceOf = (field: FieldInfo): Reference | undefined =>
   field.refersTo ?? (field.type === 'member' ? 'user' : undefined);

@@ -92,6 +92,22 @@ export const moneySpecAt = (payload: z.ZodObject, path: string): MoneySpec | nul
 
 const MAX_PATH_KEYS = 4;
 
+/** The titled fields of a list's objects: the columns an email's table of it shows. */
+const itemFields = (list: z.core.$ZodType): DataField['items'] => {
+  const item = list instanceof z.ZodArray ? unwrapped(list.element) : null;
+
+  if (!(item instanceof z.ZodObject)) return undefined;
+
+  const items = Object.entries<z.core.$ZodType>(item.shape).flatMap(([key, value]) => {
+    const label = z.globalRegistry.get(value)?.title;
+    const type = fieldType(unwrapped(value));
+
+    return label && type ? [{ key, label, type }] : [];
+  });
+
+  return items.length ? items : undefined;
+};
+
 export const payloadFields = (payload: z.ZodObject, prefix = ''): DataField[] =>
   Object.entries<z.core.$ZodType>(payload.shape).flatMap(([name, value]) => {
     const key = `${prefix}${name}`;
@@ -104,6 +120,7 @@ export const payloadFields = (payload: z.ZodObject, prefix = ''): DataField[] =>
     const type = FieldType.safeParse(meta?.fieldType).data ?? fieldType(inner);
     const recordType = RecordType.safeParse(meta?.recordType).data;
     const refersTo = RefersTo.safeParse(meta?.refersTo).data;
+    const items = itemFields(inner);
 
     return type
       ? [
@@ -113,6 +130,7 @@ export const payloadFields = (payload: z.ZodObject, prefix = ''): DataField[] =>
             type,
             ...(recordType && { recordType }),
             ...(refersTo && { refersTo }),
+            ...(items && { items }),
           },
         ]
       : [];

@@ -175,7 +175,17 @@ describe('automation data learned from events', () => {
 
     expect((await triggerOf(t.owner(), 'core.payment.paid'))?.fields).toEqual(
       expect.arrayContaining([
-        { key: 'lines', label: 'Lines', type: 'list' },
+        {
+          key: 'lines',
+          label: 'Lines',
+          type: 'list',
+          items: [
+            { key: 'name', label: 'Product', type: 'text' },
+            { key: 'quantity', label: 'Quantity', type: 'number' },
+            { key: 'unitPrice', label: 'Unit price', type: 'number' },
+            { key: 'amount', label: 'Amount', type: 'number' },
+          ],
+        },
         { key: 'metadata.roomNumber', label: 'Metadata room number', type: 'text' },
         { key: 'metadata.guest.name', label: 'Metadata guest name', type: 'text' },
         { key: 'metadata.Check in', label: 'Metadata check in', type: 'text' },

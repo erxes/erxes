@@ -6,7 +6,9 @@ import { appLink } from '~/modules/email/email';
 import { coreAction } from './actions/catalog';
 import { checked } from './actions/context';
 import { findPluginAction } from './actions/plugin';
+import { valueAt } from './conditions';
 import { fillDocument, isDocument, placeholdersIn } from './emailDocument';
+import { repeatRows } from './emailRows';
 import { loadReferences } from './references';
 import type { RunContext } from './runs';
 import { expressionText, render, renderText } from './templates';
@@ -94,7 +96,12 @@ export const renderActionInput = async (
 
   const textKeys = await displayFieldKeys(tx, step.action);
 
-  const parsed = checked(AutomationEmailDocument, document);
+  const parsed = repeatRows(checked(AutomationEmailDocument, document), (list) => {
+    const items = valueAt(context, list);
+
+    return Array.isArray(items) ? items.length : 0;
+  });
+
   const timeZone = await orgTimezone(tx);
 
   const filled = {
