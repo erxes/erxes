@@ -54,7 +54,29 @@ describe('chat notifications card', () => {
     await i18nReady;
   });
 
-  afterEach(() => act(() => root?.unmount()));
+  afterEach(() => {
+    browser = false;
+    act(() => root?.unmount());
+  });
+
+  it('stays away once turned on, also when the browser forgets its permission', async () => {
+    browser = true;
+    FakeNotification.permission = 'default';
+    page = document.createElement('div');
+    root = createRoot(page);
+
+    const client = new QueryClient();
+
+    await act(async () =>
+      root?.render(createElement(QueryClientProvider, { client }, createElement(BrowserNotifyAsk))),
+    );
+
+    await vi.waitFor(() =>
+      expect(client.getQueryCache().getAll()[0]?.state.status).toBe('success'),
+    );
+    await act(async () => undefined);
+    expect(card()).toBeNull();
+  });
 
   it('says where to allow a blocked browser, then turns on once it is allowed', async () => {
     page = document.createElement('div');

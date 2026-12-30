@@ -17,9 +17,9 @@ const browserNotifyAskedState = stored({
 });
 
 /**
- * Asks once, above the conversations, to turn on browser notifications, so mentions and direct
- * messages reach the member on another tab or app. A browser asks for its permission only from a
- * click, so the card is the click. A browser that blocks this site says where to allow it.
+ * Asks a member who has browser notifications off, above the conversations, to turn them on, so
+ * mentions and direct messages reach them on another tab or app. A browser asks for its
+ * permission only from a click, so the card is the click. A browser that blocks this site says where to allow it.
  */
 export const BrowserNotifyAsk = () => {
   const { t } = useTranslation('chat');
@@ -28,9 +28,8 @@ export const BrowserNotifyAsk = () => {
   const title = t('browser-notify-title', 'Chat notifications');
   const { permission, setBrowser } = useBrowserPermission(update, title);
 
-  if (asked || !settings || !desktopSupported()) return null;
-
-  if (settings.browser && permission === 'granted') return null;
+  // Turned on already: a browser that asks again, or a new one, is allowed in Settings.
+  if (asked || !settings || settings.browser || !desktopSupported()) return null;
 
   const blocked = permission === 'denied';
 

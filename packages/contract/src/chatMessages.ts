@@ -55,7 +55,7 @@ export const chatMessagesContract = {
       successStatus: 201,
       summary: 'Send a message',
       description:
-        "Markdown, with `mentions` (member and AI employee ids, notified; an AI employee answers in the thread) and uploaded `fileIds`, and `sections`: parts of erxes pages it points to. With `threadId`, a reply in that message's thread; with `replyToId`, an answer that quotes that message. `voice` makes it a voice message, whose sound is its first file. 403 POSTING_RESTRICTED for a top-level message in an announcement channel the caller doesn't run; 409 CHANNEL_ARCHIVED",
+        "Markdown, with `mentions` (ids of the conversation's members and AI employees, notified; anyone else is dropped; an AI employee answers in the thread) and uploaded `fileIds`, and `sections`: parts of erxes pages it points to. With `threadId`, a reply in that message's thread; with `replyToId`, an answer that quotes that message. `voice` makes it a voice message, whose sound is its first file. 403 POSTING_RESTRICTED for a top-level message in an announcement channel the caller doesn't run; 409 CHANNEL_ARCHIVED",
     })
     .input(
       z

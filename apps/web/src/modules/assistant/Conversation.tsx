@@ -14,7 +14,8 @@ import {
   useChatAgent,
 } from './chatAgent';
 import { CompactWelcome } from './CompactWelcome';
-import { Composer, type ComposerBlock, useFileDrop } from './Composer';
+import { Composer, type ComposerBlock } from './Composer';
+import { useFileDrop } from './useFileDrop';
 import { DropOverlay } from './ComposerAttachments';
 import { usePageContext } from './PageContextChip';
 import { SharedChatContext, useChatEmployee, useChatSharing } from './sharedChat';

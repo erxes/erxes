@@ -1,12 +1,27 @@
 import type { ChatArtifact, ChatExternalAuthor, ChatSection, ChatVoice, Db } from '@erxes/core-db';
-import { caller, chatChannels, chatMembers, chatMessages, newId } from '@erxes/core-db';
+import { caller, chatChannels, chatMembers, chatMessages, newId, users } from '@erxes/core-db';
 import type { CHAT_MESSAGE_SOURCES } from '@erxes/core-db/enums';
-import { and, eq, sql } from 'drizzle-orm';
-import { activePeople } from './members.service';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 
-/** Active members and AI employees among the mentioned ids; the rest are dropped. */
-export const mentionable = async (client: Db, ids: string[]) =>
-  (await activePeople(client, [...new Set(ids)])).map((person) => person.id);
+/** The conversation's active members and AI employees among the mentioned ids; the rest are dropped. */
+export const mentionable = async (client: Db, channelId: string, ids: string[]) => {
+  if (!ids.length) return [];
+
+  const people = await client
+    .select({ id: users.id })
+    .from(chatMembers)
+    .innerJoin(users, eq(users.id, chatMembers.userId))
+    .where(
+      and(
+        eq(chatMembers.channelId, channelId),
+        inArray(users.id, ids),
+        eq(users.status, 'active'),
+        inArray(users.kind, ['member', 'agent']),
+      ),
+    );
+
+  return people.map((person) => person.id);
+};
 
 export interface NewMessage {
   channelId: string;
