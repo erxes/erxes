@@ -1,13 +1,30 @@
 import { once } from 'node:events';
-import { createServer, type Server } from 'node:http';
+import { createServer, type Server, type ServerResponse } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
+import { OutboundError } from '~/lib/outbound';
+import { searchWeb } from '~/modules/web/search';
 import { chat, resultsOf, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, inSteps } from './fakeModel';
 import { useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-tests-0032';
+
+const reply = (res: ServerResponse, status: number, body: string, type = 'text/plain') => {
+  res.writeHead(status, { 'content-type': type });
+  res.end(body);
+};
+
+const deferred = () => {
+  let done: (() => void) | undefined;
+
+  const promise = new Promise<void>((resolve) => {
+    done = resolve;
+  });
+
+  return { promise, resolve: () => done?.() };
+};
 
 describe('SearXNG web search', () => {
   useTestDatabase();
@@ -17,75 +34,102 @@ describe('SearXNG web search', () => {
   let server: Server;
   let base = '';
   let calls = 0;
-  let mode: 'ok' | 'retry503' | 'forbidden' | 'badjson' | 'huge' = 'ok';
+  let tavilyCalls = 0;
+  let inFlight = 0;
+  let maxInFlight = 0;
+  let hold: Promise<void> | null = null;
+  let onInFlight: ((count: number) => void) | null = null;
+  let mode: 'ok' | 'retry503' | 'forbidden' | 'badjson' | 'huge' | 'empty' | 'error500' = 'ok';
 
   beforeAll(async () => {
     server = createServer((req, res) => {
       const url = new URL(req.url ?? '/', 'http://localhost');
 
-      if (url.pathname === '/searxng/search') {
-        calls += 1;
+      if (url.pathname === '/tavily') {
+        tavilyCalls += 1;
 
-        if (url.searchParams.get('format') !== 'json') {
-          res.writeHead(400, { 'content-type': 'text/plain' });
-          res.end('format=json required');
-
-          return;
-        }
-
-        if (mode === 'retry503' && calls === 1) {
-          res.writeHead(503, { 'content-type': 'text/plain' });
-          res.end('starting');
-
-          return;
-        }
-
-        if (mode === 'forbidden') {
-          res.writeHead(403, { 'content-type': 'text/plain' });
-          res.end('JSON disabled');
-
-          return;
-        }
-
-        if (mode === 'badjson') {
-          res.writeHead(200, { 'content-type': 'text/html' });
-          res.end('<html>not json</html>');
-
-          return;
-        }
-
-        if (mode === 'huge') {
-          res.writeHead(200, { 'content-type': 'application/json' });
-          res.end('x'.repeat(1_050_000));
-
-          return;
-        }
-
-        res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(
+        return reply(
+          res,
+          200,
           JSON.stringify({
             results: [
-              { title: 'Ignored JS', url: 'javascript:alert(1)', content: 'bad' },
               {
-                title: '  Naadam   SearXNG  ',
-                url: 'https://visit.example/naadam',
-                content: `  Results for ${url.searchParams.get('q')}  `,
+                title: 'Tavily Fallback',
+                url: 'https://fallback.example/result',
+                content: 'Fallback snippet',
               },
-              {
-                title: 'Duplicate Naadam',
-                url: 'https://visit.example/naadam',
-                content: 'duplicate',
-              },
-              { title: 'Naadam Wiki', url: 'https://wiki.example/Naadam', content: null },
             ],
           }),
+          'application/json',
         );
+      }
+
+      if (url.pathname === '/searxng/search') {
+        calls += 1;
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        onInFlight?.(inFlight);
+
+        const respond = () => {
+          inFlight -= 1;
+
+          if (url.searchParams.get('format') !== 'json')
+            return reply(res, 400, 'format=json required');
+
+          if (mode === 'retry503' && calls === 1) return reply(res, 503, 'starting');
+
+          if (mode === 'error500') return reply(res, 500, 'upstream error');
+
+          if (mode === 'forbidden') return reply(res, 403, 'JSON disabled');
+
+          if (mode === 'badjson') return reply(res, 200, '<html>not json</html>', 'text/html');
+
+          if (mode === 'huge') return reply(res, 200, 'x'.repeat(1_050_000), 'application/json');
+
+          if (mode === 'empty') {
+            return reply(
+              res,
+              200,
+              JSON.stringify({ results: [], unresponsive_engines: [['bing', 'timeout']] }),
+              'application/json',
+            );
+          }
+
+          return reply(
+            res,
+            200,
+            JSON.stringify({
+              results: [
+                { title: 'Ignored JS', url: 'javascript:alert(1)', content: 'bad' },
+                {
+                  title: '  Naadam   SearXNG  ',
+                  url: 'https://visit.example/naadam',
+                  content: `  Results for ${url.searchParams.get('q')}  `,
+                },
+                {
+                  title: 'Duplicate Naadam',
+                  url: 'https://visit.example/naadam',
+                  content: 'duplicate',
+                },
+                { title: 'Naadam Wiki', url: 'https://wiki.example/Naadam', content: null },
+              ],
+            }),
+            'application/json',
+          );
+        };
+
+        if (hold) {
+          void hold.then(respond);
+
+          return;
+        }
+
+        respond();
 
         return;
       }
 
-      res.writeHead(404, { 'content-type': 'text/plain' });
-      res.end('Not found');
+      reply(res, 404, 'Not found');
     }).listen(0);
     await once(server, 'listening');
 
@@ -161,7 +205,7 @@ describe('SearXNG web search', () => {
     expect(resultsOf(okRun.view, 'webSearch')[0]).toMatchObject({ ok: true });
 
     mode = 'forbidden';
-    model.script(inSteps({ tool: 'webSearch', input: { query: 'naadam' } }));
+    model.script(inSteps({ tool: 'webSearch', input: { query: 'naadam error' } }));
     const forbidden = await ask('Search when forbidden');
 
     expect(resultsOf(forbidden.view, 'webSearch')).toEqual([
@@ -169,7 +213,7 @@ describe('SearXNG web search', () => {
     ]);
 
     mode = 'badjson';
-    model.script(inSteps({ tool: 'webSearch', input: { query: 'naadam' } }));
+    model.script(inSteps({ tool: 'webSearch', input: { query: 'naadam error' } }));
     const badJson = await ask('Search when invalid JSON');
 
     expect(resultsOf(badJson.view, 'webSearch')).toEqual([
@@ -177,7 +221,7 @@ describe('SearXNG web search', () => {
     ]);
 
     mode = 'huge';
-    model.script(inSteps({ tool: 'webSearch', input: { query: 'naadam' } }));
+    model.script(inSteps({ tool: 'webSearch', input: { query: 'naadam error' } }));
 
     const huge = await ask('Search when response is oversized').finally(() => {
       Object.assign(config.web, { searxngUrl: undefined });
@@ -187,5 +231,135 @@ describe('SearXNG web search', () => {
     expect(resultsOf(huge.view, 'webSearch')).toEqual([
       { ok: false, code: 'SEARCH_FAILED', message: 'Web search response exceeded 1000000 bytes' },
     ]);
+  });
+
+  it('caches normalized queries, skips caching empty responses, and falls back to Tavily on failure or empty', async () => {
+    calls = 0;
+    tavilyCalls = 0;
+    mode = 'ok';
+    Object.assign(config.web, { searxngUrl: `${base}/searxng` });
+
+    try {
+      model.script(
+        inSteps({ tool: 'webSearch', input: { query: '  Ulaanbaatar   Weather ', limit: 1 } }),
+      );
+      const first = await ask('First weather search');
+
+      model.script(
+        inSteps({ tool: 'webSearch', input: { query: 'ulaanbaatar weather', limit: 2 } }),
+      );
+      const cached = await ask('Cached weather search');
+
+      expect(calls).toBe(1);
+      expect(resultsOf(first.view, 'webSearch')[0]).toMatchObject({
+        ok: true,
+        results: [{ url: 'https://visit.example/naadam' }],
+      });
+      expect(resultsOf(cached.view, 'webSearch')[0]).toMatchObject({
+        ok: true,
+        results: [{ url: 'https://visit.example/naadam' }, { url: 'https://wiki.example/Naadam' }],
+      });
+
+      mode = 'empty';
+      model.script(inSteps({ tool: 'webSearch', input: { query: 'transient empty' } }));
+      const empty = await ask('Empty search');
+
+      expect(resultsOf(empty.view, 'webSearch')).toEqual([{ ok: true, results: [] }]);
+
+      mode = 'ok';
+      model.script(inSteps({ tool: 'webSearch', input: { query: 'transient empty' } }));
+      const recovered = await ask('Recovered search');
+
+      expect(calls).toBe(3);
+      expect(resultsOf(recovered.view, 'webSearch')[0]).toMatchObject({ ok: true });
+
+      Object.assign(config.web, {
+        tavilyApiKey: 'fallback-tavily-key',
+        tavilyUrl: `${base}/tavily`,
+      });
+      mode = 'error500';
+      model.script(inSteps({ tool: 'webSearch', input: { query: 'fallback on error' } }));
+      const onError = await ask('Fallback on 500');
+
+      mode = 'empty';
+      model.script(inSteps({ tool: 'webSearch', input: { query: 'fallback on empty' } }));
+      const onEmpty = await ask('Fallback on empty');
+
+      const fallbackResult = [
+        {
+          ok: true,
+          results: [
+            {
+              title: 'Tavily Fallback',
+              url: 'https://fallback.example/result',
+              snippet: 'Fallback snippet',
+            },
+          ],
+        },
+      ];
+
+      expect(tavilyCalls).toBe(2);
+      expect(resultsOf(onError.view, 'webSearch')).toEqual(fallbackResult);
+      expect(resultsOf(onEmpty.view, 'webSearch')).toEqual(fallbackResult);
+    } finally {
+      Object.assign(config.web, { searxngUrl: undefined, tavilyApiKey: undefined });
+      mode = 'ok';
+    }
+  });
+
+  it('deduplicates concurrent queries, caps upstream concurrency, and rejects queue overflow', async () => {
+    calls = 0;
+    inFlight = 0;
+    maxInFlight = 0;
+    mode = 'ok';
+    Object.assign(config.web, { searxngUrl: `${base}/searxng` });
+
+    try {
+      const dedupeGate = deferred();
+
+      hold = dedupeGate.promise;
+      onInFlight = (count) => {
+        if (count === 1) dedupeGate.resolve();
+      };
+
+      const [first, second] = await Promise.all([
+        searchWeb('Concurrent Topic', 2),
+        searchWeb('  concurrent   topic ', 1),
+      ]);
+
+      expect(calls).toBe(1);
+      expect(first).toHaveLength(2);
+      expect(second).toHaveLength(1);
+
+      calls = 0;
+      maxInFlight = 0;
+      const burstGate = deferred();
+
+      hold = burstGate.promise;
+      onInFlight = (count) => {
+        if (count === 6) burstGate.resolve();
+      };
+
+      const settled = await Promise.allSettled(
+        Array.from({ length: 32 }, (_, index) => searchWeb(`burst-query-${index}`, 2)),
+      );
+
+      const fulfilled = settled.filter((item) => item.status === 'fulfilled');
+      const rejected = settled.filter((item) => item.status === 'rejected');
+
+      expect(maxInFlight).toBe(6);
+      expect(calls).toBe(30);
+      expect(fulfilled).toHaveLength(30);
+      expect(rejected).toHaveLength(2);
+      expect(rejected.every((item) => item.reason instanceof OutboundError)).toBe(true);
+      expect(rejected.map((item) => String(item.reason))).toEqual([
+        'Error: The search engine is busy; try again in a minute',
+        'Error: The search engine is busy; try again in a minute',
+      ]);
+    } finally {
+      hold = null;
+      onInFlight = null;
+      Object.assign(config.web, { searxngUrl: undefined });
+    }
   });
 });

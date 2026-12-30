@@ -2,7 +2,6 @@ import {
   BasicTextStyleButton,
   ComponentsContext,
   BlockTypeSelect,
-  ColorStyleButton,
   CreateLinkButton,
   FileCaptionButton,
   FileDeleteButton,
@@ -14,6 +13,7 @@ import {
   TextAlignButton,
   UnnestBlockButton,
 } from '@blocknote/react';
+import { ColorButton } from 'erxes-ui/modules/blocks/components/ColorButton';
 import { FontFamilyButton } from 'erxes-ui/modules/blocks/components/FontFamilyButton';
 import { FontSizeButton } from 'erxes-ui/modules/blocks/components/FontSizeButton';
 import {
@@ -58,7 +58,7 @@ export const ToolbarContents = () => {
         <TextAlignButton textAlignment={'left'} key={'textAlignLeftButton'} />
         <TextAlignButton textAlignment={'center'} key={'textAlignCenterButton'} />
         <TextAlignButton textAlignment={'right'} key={'textAlignRightButton'} />
-        <ColorStyleButton key={'colorStyleButton'} />
+        <ColorButton />
         <NestBlockButton key={'nestBlockButton'} />
         <UnnestBlockButton key={'unnestBlockButton'} />
         <CreateLinkButton key={'createLinkButton'} />
