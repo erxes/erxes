@@ -38,6 +38,7 @@ const selectMembers = (client: Db) =>
       role: chatMembers.role,
       lastReadAt: chatMembers.lastReadAt,
       joinedAt: chatMembers.joinedAt,
+      status: users.status,
       person: sql<{
         id: string;
         name: string | null;

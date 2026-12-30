@@ -16,7 +16,6 @@ interface Conversation {
   id: string;
   kind: 'channel' | 'direct' | 'group';
   name: string | null;
-  visibility: 'public' | 'private';
 }
 
 type Message = Pick<
@@ -87,7 +86,7 @@ const tellApps = async (
 const where = (channel: Conversation) =>
   channel.kind === 'channel' ? `#${channel.name ?? 'channel'}` : 'a direct message';
 
-/** Mentioned people who may read the conversation hear about it, unless they muted it. */
+/** Mentioned people of the conversation hear about it, unless they muted it. */
 export const notifyMentioned = async (
   client: Db,
   channel: Conversation,
@@ -96,22 +95,10 @@ export const notifyMentioned = async (
 ) => {
   const people = new Map((await peopleIn(client, channel.id)).map((row) => [row.userId, row]));
 
-  const outsiders =
-    channel.visibility === 'public'
-      ? await client
-          .select({ id: users.id })
-          .from(users)
-          .where(and(inArray(users.id, ids), eq(users.kind, 'member'), eq(users.status, 'active')))
-      : [];
-
   const recipients = ids.filter((id) => {
-    if (id === message.userId) return false;
-
     const person = people.get(id);
 
-    if (person) return person.kind === 'member' && person.notify !== 'none';
-
-    return outsiders.some((row) => row.id === id);
+    return id !== message.userId && person?.kind === 'member' && person.notify !== 'none';
   });
 
   if (!recipients.length) return;

@@ -9,6 +9,7 @@ import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { ArtifactCanvasContext } from '~/modules/assistant/artifacts/canvasContext';
 import { ChannelHeader, ChannelTools } from './ChannelHeader';
+import { ChatDropZone } from './ChatDropZone';
 import { type DetailsTab, useChatNav } from './chatState';
 import { Composer } from './Composer';
 import { MessageList } from './MessageList';
@@ -207,7 +208,7 @@ export const ChannelView = ({
             />
           )}
           {data && (
-            <>
+            <ChatDropZone>
               <MessageList
                 key={data.id}
                 channel={data}
@@ -215,7 +216,7 @@ export const ChannelView = ({
                 onOpenThread={nav.openThread}
               />
               <Footer channel={data} />
-            </>
+            </ChatDropZone>
           )}
           {channel.isError && <Missing error={channel.error} onBack={nav.home} />}
           {channel.isPending && <Loading />}

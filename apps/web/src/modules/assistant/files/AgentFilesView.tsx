@@ -4,7 +4,7 @@ import { Button, Empty, IconTip, InputGroup, ScrollArea, Spinner } from 'erxes-u
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
-import { useFileDrop } from '../Composer';
+import { useFileDrop } from '../useFileDrop';
 import { DropOverlay } from '../ComposerAttachments';
 import { FileTree } from './FileTree';
 import { treeOf } from './fileTreeModel';

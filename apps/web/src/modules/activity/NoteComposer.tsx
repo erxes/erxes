@@ -1,5 +1,7 @@
 import type { NoteInput, User } from '@erxes/core-contract';
+import { memberQueries } from '@erxes/core-contract/client';
 import { IconCommand, IconCornerDownLeft } from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
 import { Button, cn, isAiMember, memberName, Spinner, Textarea } from 'erxes-ui';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -62,7 +64,17 @@ const useNoteDraft = (
 ) => {
   const [body, setBody] = useState(initial?.body ?? '');
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const mentions = useMentions({ body, setBody, initial: initial?.mentions ?? [], textarea });
+  const team = useQuery(memberQueries.team);
+
+  const mentions = useMentions({
+    people: team.data?.data ?? [],
+    nameOf: memberName,
+    body,
+    setBody,
+    initial: initial?.mentions ?? [],
+    textarea,
+  });
+
   const attachments = useAttachments();
 
   const submit = async () => {
