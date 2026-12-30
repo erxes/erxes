@@ -142,6 +142,8 @@
   --grid-template-rows-leading: auto minmax(0, 1fr);
   /* A side panel's field labels. */
   --grid-template-columns-field: 8.5rem minmax(0, 1fr);
+  /* A form row with a switch: its label, then the switch at the end of the line. */
+  --grid-template-columns-switch: minmax(0, 1fr) auto;
   /* A condition row: "Where", "And" or "Or", the field, the operator, the value, then remove. */
   /* 5.5rem holds the And/Or picker in Mongolian ("Эсвэл"). */
   --grid-template-columns-condition: 5.5rem minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.2fr) auto;

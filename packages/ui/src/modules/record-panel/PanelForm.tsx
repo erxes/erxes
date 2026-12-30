@@ -16,8 +16,8 @@ import { PanelLabel } from './PanelLabel';
  * Its error, or else its hint, is under it. A long label wraps to two lines (the full text on
  * hover) instead of being cut. `htmlFor` names the control by its id, so a click on the label
  * focuses it and a switch toggles. The input, select or picker in the row is named by the label
- * and described by the error or hint, and marked invalid and required with it. Short fields pair
- * up in `PanelFormColumns`.
+ * and described by the error or hint, and marked invalid and required with it. A switch stands at
+ * the end of its label's line. Short fields pair up in `PanelFormColumns`.
  */
 export const PanelFormRow = ({
   label,
@@ -53,7 +53,7 @@ export const PanelFormRow = ({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1 has-[>div>[role=switch]]:grid has-[>div>[role=switch]]:grid-cols-switch has-[>div>[role=switch]]:items-center has-[>div>[role=switch]]:gap-x-4 has-[>div>[role=switch]]:gap-y-0">
       <LabelTag id={labelId} htmlFor={htmlFor} className="min-w-0 text-sm font-medium">
         <PanelLabel tooltip={label}>
           {label}
@@ -68,7 +68,7 @@ export const PanelFormRow = ({
         `data-panel-inline` keeps a smaller control's height, and a row's composite control (a
         rich text editor, a table) lays out its own. `form-edges` gives every control the
         edge of a `bordered` one. */}
-      <div className="form-edges relative flex min-h-9 min-w-0 flex-col justify-center text-sm [&>button:not([role=switch],[role=checkbox],[data-panel-inline])]:min-h-9 [&>div>[role=combobox]]:min-h-9 [&>div>input:not([type=checkbox],[type=radio])]:min-h-9 [&>input:not([type=checkbox],[type=radio])]:min-h-9">
+      <div className="form-edges relative flex min-h-9 min-w-0 flex-col justify-center text-sm [&>button:not([role=switch],[role=checkbox],[data-panel-inline])]:min-h-9 [&>div:has(>input:not([type=checkbox],[type=radio]))]:h-auto [&>div>[role=combobox]]:min-h-9 [&>div>input:not([type=checkbox],[type=radio])]:min-h-9 [&>input:not([type=checkbox],[type=radio])]:min-h-9">
         {/* Pickers in the row are named by the label, then their value ("Category No category"). */}
         <RecordTableInlineCell.LabelledBy value={labelId}>
           <FieldControlContext value={field}>{children}</FieldControlContext>
@@ -220,17 +220,20 @@ export const PanelFormLayout = ({
   onCancel,
   saving,
   saveLabel,
+  focusFirst = true,
 }: {
   children: React.ReactNode;
   onCancel: () => void;
   saving?: boolean;
   saveLabel?: string;
+  /** Off for a saved record's own form, which opens to be read first. */
+  focusFirst?: boolean;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   const bodyRef = useRef<HTMLDivElement>(null);
   const rootRef = useEscapeToCancel(bodyRef, onCancel, saving);
 
-  useFocusFirstField(bodyRef);
+  useFocusFirstField(bodyRef, focusFirst);
 
   return (
     <div
@@ -239,7 +242,9 @@ export const PanelFormLayout = ({
       aria-busy={saving ? true : undefined}
     >
       <div ref={bodyRef} className="flex-1 min-h-0 overflow-y-auto">
-        <div className="@container flex flex-col gap-4 px-4 py-5">{children}</div>
+        <div data-panel-form className="@container flex flex-col gap-4 px-4 py-5">
+          {children}
+        </div>
       </div>
       <div
         data-save-bar

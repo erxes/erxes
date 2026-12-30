@@ -180,9 +180,9 @@ describe('PanelFormRow', () => {
   });
 });
 
-const layout = (onCancel: () => void) => (
+const layout = (onCancel: () => void, focusFirst?: boolean) => (
   <form>
-    <PanelFormLayout onCancel={onCancel}>
+    <PanelFormLayout onCancel={onCancel} focusFirst={focusFirst}>
       <PanelFormRow label="Picture">
         <button type="button">Upload</button>
       </PanelFormRow>
@@ -198,6 +198,12 @@ describe('PanelFormLayout', () => {
     const container = render(layout(() => undefined));
 
     expect(document.activeElement).toBe(container.querySelector('input'));
+  });
+
+  it('leaves the cursor alone in a saved record’s form', () => {
+    const container = render(layout(() => undefined, false));
+
+    expect(document.activeElement).not.toBe(container.querySelector('input'));
   });
 
   it('leaves on Escape while nothing was typed', () => {

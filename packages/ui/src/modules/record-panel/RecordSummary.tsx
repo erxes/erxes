@@ -198,7 +198,7 @@ export const RecordActionForm = ({
       <h3 id={titleId} className="text-sm font-semibold">
         {title}
       </h3>
-      <div ref={fieldsRef} className="flex flex-col gap-4">
+      <div ref={fieldsRef} data-panel-form className="flex flex-col gap-4">
         {children}
       </div>
       <div className="flex justify-end gap-2">

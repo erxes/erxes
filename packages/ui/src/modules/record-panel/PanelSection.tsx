@@ -23,6 +23,7 @@ export const PanelSectionContext = createContext<PanelSectionFields | null>(null
  * A plain heading that groups the side panel's rows.
  * It separates a record's fields, tags and linked records. Its `empty` `PanelField`s wait behind
  * one "Show 3 empty fields" line. `end` sits right of the title: a count, a small button.
+ * A `nested` one groups rows inside another section, or a form's.
  */
 export const PanelSection = ({
   title,
@@ -31,7 +32,8 @@ export const PanelSection = ({
   children,
   nested = false,
 }: {
-  title: string;
+  /** Text, or the link of the record the rows are about. */
+  title: ReactNode;
   /** Beside the title, as a plugin's section has it. */
   icon?: ElementType;
   /** Right of the title, such as a count or a button that adds one. */
@@ -57,7 +59,9 @@ export const PanelSection = ({
         <h3
           className={cn(
             'flex min-w-0 items-center gap-2 text-sm',
-            nested ? 'font-medium text-muted-foreground' : 'font-semibold',
+            nested
+              ? 'font-medium text-muted-foreground in-data-panel-form:font-semibold in-data-panel-form:text-foreground'
+              : 'font-semibold',
           )}
         >
           {Icon && <Icon className="size-4 flex-none text-muted-foreground" aria-hidden="true" />}
@@ -65,7 +69,12 @@ export const PanelSection = ({
         </h3>
         {end && <div className="flex flex-none items-center gap-1 text-sm">{end}</div>}
       </div>
-      <div className={cn('flex min-w-0 flex-col', nested ? 'pb-2' : 'px-4 pb-4')}>
+      <div
+        className={cn(
+          'flex min-w-0 flex-col',
+          nested ? 'pb-2 in-data-panel-form:gap-4' : 'px-4 pb-4',
+        )}
+      >
         <PanelSectionContext value={fields}>{children}</PanelSectionContext>
         {emptyCount > 0 && (
           <Button
