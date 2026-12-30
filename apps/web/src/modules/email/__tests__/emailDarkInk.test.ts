@@ -201,4 +201,45 @@ describe('email color adaptation for dark mode', () => {
     expect(previewParagraphs[2]?.hasAttribute('data-mly-dark-ink')).toBe(false);
     expect(previewParagraphs[3]?.hasAttribute('data-mly-dark-ink')).toBe(false);
   });
+
+  it('preserves inherited ink across inherit/currentColor and restores light blocks inside painted or dark parents', () => {
+    const html = `
+      <table style="color: #111827">
+        <tr>
+          <td style="color: inherit"><p style="background: #fff">Inherited</p></td>
+          <td style="color: currentColor"><p style="background: #fff">Current</p></td>
+          <td style="background: url(https://example.invalid/bg.png)"><p style="background: #fff">Painted parent</p></td>
+          <td style="background: #1f2937"><p style="background: #fff">Dark parent</p></td>
+        </tr>
+      </table>
+      <p style="color: #111827"><span style="color: inherit; background-color: #fef08a">Mark inherit</span></p>
+    `;
+
+    const view = editorWith(html);
+    const editorParagraphs = [...view.view.dom.querySelectorAll<HTMLElement>('td p')];
+    const editorMark = view.view.dom.querySelector<HTMLElement>('p span[data-mly-light-surface]');
+
+    for (const paragraph of editorParagraphs) {
+      expect(paragraph.hasAttribute('data-mly-light-surface')).toBe(true);
+      expect(paragraph.style.getPropertyValue('--mly-light-ink')).toBe('#111827');
+    }
+
+    expect(editorMark?.style.getPropertyValue('--mly-light-ink')).toBe('#111827');
+
+    const template = document.createElement('template');
+
+    template.innerHTML = html;
+    adaptHtmlFragmentForDark(template.content);
+
+    const previewParagraphs = [...template.content.querySelectorAll<HTMLElement>('td p')];
+    const previewSpan = template.content.querySelector<HTMLElement>('p span');
+
+    for (const paragraph of previewParagraphs) {
+      expect(paragraph.hasAttribute('data-mly-light-surface')).toBe(true);
+      expect(paragraph.style.getPropertyValue('--mly-light-ink')).toBe('#111827');
+    }
+
+    expect(previewSpan?.hasAttribute('data-mly-light-surface')).toBe(true);
+    expect(previewSpan?.style.getPropertyValue('--mly-light-ink')).toBe('#111827');
+  });
 });

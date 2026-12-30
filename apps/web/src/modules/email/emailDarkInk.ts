@@ -11,9 +11,13 @@ type InkState = { kind: 'canvas' } | { kind: 'explicit' } | { kind: 'adapted'; o
 const DEFAULT_LIGHT_INK = '#111827';
 const DEFAULT_HIGHLIGHT_BG = '#fef08a';
 const DARK_INK_KEY = new PluginKey<DecorationSet>('emailDarkInk');
+const INHERITED_COLOR_KEYWORDS = new Set(['inherit', 'currentcolor', 'unset']);
 
 const stringAttr = (attrs: Record<string, unknown>, key: string) =>
   typeof attrs[key] === 'string' && attrs[key].trim() ? attrs[key] : null;
+
+const explicitColor = (raw: string | null) =>
+  raw && !INHERITED_COLOR_KEYWORDS.has(raw.trim().toLowerCase()) ? raw : null;
 
 const restoredLightInk = (ink: InkState) =>
   ink.kind === 'canvas' ? DEFAULT_LIGHT_INK : ink.kind === 'adapted' ? ink.original : null;
@@ -24,13 +28,14 @@ const markColors = (marks: readonly Mark[]) => {
 
   for (const mark of marks) {
     const fromStyle = styleColors(mark.attrs.style);
+    const styleColor = explicitColor(fromStyle.color);
 
-    if (fromStyle.color) color = fromStyle.color;
+    if (styleColor) color = styleColor;
 
     if (fromStyle.background) background = fromStyle.background;
 
     if (mark.type.name === 'textStyle') {
-      color = stringAttr(mark.attrs, 'color') ?? color;
+      color = explicitColor(stringAttr(mark.attrs, 'color')) ?? color;
       background = stringAttr(mark.attrs, 'backgroundColor') ?? background;
     }
 
@@ -61,7 +66,7 @@ const collectDecorations = (
           style: `--mly-dark-ink: ${adapted}`,
         }),
       );
-    } else if (!color && surface === 'canvas' && leafSurface === 'light') {
+    } else if (!color && surface !== 'light' && leafSurface === 'light') {
       const restored = restoredLightInk(ink);
 
       if (restored) {
@@ -77,8 +82,9 @@ const collectDecorations = (
     return;
   }
 
-  const { color, background } = styleColors(node.attrs.style);
-  const bg = background ?? stringAttr(node.attrs, 'backgroundColor');
+  const fromStyle = styleColors(node.attrs.style);
+  const color = explicitColor(fromStyle.color);
+  const bg = fromStyle.background ?? stringAttr(node.attrs, 'backgroundColor');
   const classifiedBg = surfaceFromColor(bg);
 
   const nextSurface: Surface =
@@ -103,7 +109,7 @@ const collectDecorations = (
       nextInk = { kind: 'adapted', original: color };
     } else if (color) {
       nextInk = { kind: 'explicit' };
-    } else if (surface === 'canvas' && nextSurface === 'light') {
+    } else if (surface !== 'light' && nextSurface === 'light') {
       const restored = restoredLightInk(ink);
 
       if (restored) {
@@ -170,7 +176,10 @@ const adaptElement = (element: Element, surface: Surface, ink: InkState) => {
     element.getAttribute('bgcolor') ??
     (tag === 'mark' ? DEFAULT_HIGHLIGHT_BG : null);
 
-  const color = fromStyle.color ?? (tag === 'font' ? element.getAttribute('color') : null);
+  const color = explicitColor(
+    fromStyle.color ?? (tag === 'font' ? element.getAttribute('color') : null),
+  );
+
   const nextSurface: Surface = surfaceFromColor(background) ?? surface;
 
   let nextInk = ink;
@@ -183,7 +192,7 @@ const adaptElement = (element: Element, surface: Surface, ink: InkState) => {
     nextInk = { kind: 'adapted', original: color };
   } else if (color) {
     nextInk = { kind: 'explicit' };
-  } else if (surface === 'canvas' && nextSurface === 'light') {
+  } else if (surface !== 'light' && nextSurface === 'light') {
     const restored = restoredLightInk(ink);
 
     if (restored) {
