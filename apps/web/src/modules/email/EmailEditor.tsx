@@ -36,6 +36,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { uploadErrorMessage, uploadFile } from '~/lib/files';
 import { editorDocument, type EmailField, type EmailNode } from './emailDocument';
+import { EmailDarkInk } from './emailDarkInk';
 import { EmailTableStyle, tableBlock } from './emailTable';
 import { EmailTableToolbar } from './EmailTableToolbar';
 
@@ -103,6 +104,7 @@ const useExtensions = (fields: EmailField[]) => {
 
   const [extensions] = useState(() => [
     EmailTableStyle,
+    EmailDarkInk,
     SlashCommandExtension.configure({
       commands: [{ title: t('blocks', 'Blocks'), commands: BLOCKS }],
     }),

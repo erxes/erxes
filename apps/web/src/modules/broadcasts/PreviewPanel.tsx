@@ -2,51 +2,14 @@ import type { Broadcast } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconSend } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import DOMPurify from 'dompurify';
 import { Button, Input, Label, Spinner, useToast } from 'erxes-ui';
 import { type SubmitEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { useSession } from '~/modules/auth/session';
+import { EmailHtml } from '~/modules/email/EmailHtml';
 import { splitAddresses } from './BroadcastBits';
 import { useBroadcastHandlers } from './broadcastQueries';
-
-/**
- * The email in the app's theme, as the editor shows it: `all: initial` keeps the page's styles
- * out, and the theme's colour tokens, which are custom properties, still reach in. Colours the
- * email sets itself (a button, a picked text colour) stay as they are, except core's footer
- * (`data-footer`, `render.ts`), whose grey is for a white inbox. The host's box (size, padding,
- * background) is set from the page, whose rules win over `:host`.
- */
-const INBOX_STYLE = `:host { all: initial; display: block; color: var(--foreground);
-  font-family: -apple-system, Segoe UI, Roboto, sans-serif; }
-a { color: var(--primary-text); }
-[data-footer], [data-footer] a { color: var(--muted-foreground) !important; }`;
-
-/**
- * The email's HTML in a shadow root, so its inline styles and the app's stay apart. Core renders
- * it from the saved email document, with no raw HTML and only web, mail and phone links;
- * DOMPurify strips anything that could run all the same, since the copy shows in the app's page.
- */
-const EmailHtml = ({ html, label }: { html: string; label: string }) => (
-  <div
-    role="document"
-    aria-label={label}
-    className="h-130 overflow-auto bg-background p-6"
-    ref={(host) => {
-      if (!host) return;
-
-      const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
-      const style = document.createElement('style');
-
-      style.textContent = INBOX_STYLE;
-      // DOMPurify 3.5 types the fragment as nullable (no DOM to build one in).
-      const body = DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
-
-      root.replaceChildren(style, ...(body ? [body] : []));
-    }}
-  />
-);
 
 /** Sends the saved copy, with sample values, to up to 5 addresses. */
 const TestSend = ({
