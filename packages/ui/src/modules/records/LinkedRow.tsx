@@ -76,7 +76,9 @@ export const LinkedRow = ({
             link && <IconChevronDown className="opacity-50" aria-hidden="true" />
           )}
         </Popover.Trigger>
-        <Combobox.Content align="end">{picker}</Combobox.Content>
+        <Combobox.Content align="end" aria-label={link ? changeLabel : addLabel}>
+          {picker}
+        </Combobox.Content>
       </PopoverScoped>
     )}
   </div>

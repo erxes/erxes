@@ -60,6 +60,15 @@ const innerWidth = (element: HTMLElement) => {
 const fullWidth = (trigger: HTMLElement) =>
   (trigger.querySelector<HTMLElement>(TAB_LABEL)?.offsetWidth ?? 0) + TAB_CHROME;
 
+/** Has the observer report when a tab's label changes size. */
+const watchLabels = (bar: HTMLElement, resized: ResizeObserver) => {
+  bar
+    .querySelectorAll('[data-panel-tab]')
+    .forEach((trigger) =>
+      trigger.querySelectorAll(TAB_LABEL).forEach((label) => resized.observe(label)),
+    );
+};
+
 /**
  * Measures the tab bar and its triggers: how many of the first `visibleCount` tabs fit
  * beside the More button, and whether they go without their icons to do so. Re-measures when
@@ -120,23 +129,15 @@ export const useTabFit = ({
       frame = requestAnimationFrame(measure);
     });
 
-    const watchLabels = () => {
-      bar
-        .querySelectorAll<HTMLElement>('[data-panel-tab]')
-        .forEach((trigger) =>
-          trigger.querySelectorAll(TAB_LABEL).forEach((label) => resized.observe(label)),
-        );
-    };
-
     // Tabs shown for the first time are measured once drawn; their real width then settles the
     // count (a label is as wide with an icon as without, so it converges).
     const redrawn = new MutationObserver(() => {
       measure();
-      watchLabels();
+      watchLabels(bar, resized);
     });
 
     resized.observe(bar);
-    watchLabels();
+    watchLabels(bar, resized);
     redrawn.observe(bar, { childList: true, subtree: true });
 
     return () => {
