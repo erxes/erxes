@@ -53,19 +53,18 @@ export const MemberLink = ({ memberId, members }: { memberId: string; members: M
           <button
             type="button"
             title={name}
-            aria-label={name}
             data-panel-inline=""
             className={cn(
               RECORD_CHIP,
               'cursor-pointer hover:bg-accent focus-visible:shadow-focus focus-visible:outline-hidden',
             )}
-          />
+          >
+            {face}
+          </button>
         }
         // The row or cell around it has its own click.
         onClick={(event) => event.stopPropagation()}
-      >
-        {face}
-      </Popover.Trigger>
+      />
       <Popover.Content align="start" aria-label={name}>
         <card.Host memberId={memberId} onClose={() => setOpen(false)} />
       </Popover.Content>

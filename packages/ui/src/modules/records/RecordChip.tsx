@@ -32,7 +32,8 @@ export const RecordFace = ({
   linked: boolean;
 }) => (
   <>
-    <Avatar size="default" className="flex-none">
+    {/* The name beside it says it all, so its initial is not read out. */}
+    <Avatar size="default" className="flex-none" aria-hidden="true">
       <Avatar.Image src={readImage(avatarUrl ?? undefined)} />
       <Avatar.Fallback>{name.charAt(0)}</Avatar.Fallback>
     </Avatar>
