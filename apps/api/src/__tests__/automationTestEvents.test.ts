@@ -34,13 +34,16 @@ describe('automation test events and email preview', { timeout: 240_000 }, () =>
           event: 'core.payment.paid',
           conditions: {
             match: 'all',
-            rules: [{ path: 'event.payload.referenceId', op: 'eq', value: 'order-42' }],
+            rules: [
+              { path: 'event.payload.referenceId', op: 'eq', value: 'order-42' },
+              { path: 'event.version', op: 'eq', value: 1 },
+            ],
           },
         },
         steps: [
           action('mail', 'core.email.send', {
             to: 'buyer@mail.mn',
-            subject: 'Receipt {{event.payload.referenceId}}',
+            subject: 'Receipt {{event.payload.referenceId}} ({{event.source}})',
             body: emailDoc(
               paragraph(
                 'Paid for ',
@@ -68,7 +71,7 @@ describe('automation test events and email preview', { timeout: 240_000 }, () =>
     expect(dry.trace[0]).toMatchObject({
       stepId: 'mail',
       input: {
-        subject: 'Receipt order-42',
+        subject: 'Receipt order-42 (core)',
         body: 'Paid for order-42 in MNT',
       },
     });
@@ -82,7 +85,7 @@ describe('automation test events and email preview', { timeout: 240_000 }, () =>
     });
 
     expect(tweaked.triggerMatches).toBe(false);
-    expect(tweaked.trace[0]?.input).toMatchObject({ subject: 'Receipt order-99' });
+    expect(tweaked.trace[0]?.input).toMatchObject({ subject: 'Receipt order-99 (core)' });
 
     // Customer-scoped events inherit subjectName in testEvents and default subject in dry-run.
     const welcomed = await t.owner().automations.create({
@@ -108,6 +111,38 @@ describe('automation test events and email preview', { timeout: 240_000 }, () =>
       html: null,
     });
 
+    // Replaying a deletion event keeps event.subjectId intact even after the record is gone.
+    const doomed = await t.owner().customers.create({ firstName: 'Gone' });
+    await t.owner().customers.remove({ ids: [doomed.id] });
+    await settle();
+
+    const deletedAuto = await t.owner().automations.create({
+      name: 'Deleted customer',
+      definition: {
+        trigger: {
+          kind: 'event',
+          event: 'core.customer.deleted',
+          conditions: {
+            match: 'all',
+            rules: [{ path: 'event.subjectId', op: 'eq', value: doomed.id }],
+          },
+        },
+        steps: [action('note', 'core.note.add', { body: 'Removed {{event.subjectId}}' })],
+      },
+    });
+
+    const deletedEvents = await t.owner().automations.testEvents({ id: deletedAuto.id });
+    const deletedEvent = deletedEvents.data.find((event) => event.subjectId === doomed.id);
+
+    expect(deletedEvent).toBeDefined();
+
+    const deletedDry = await t
+      .owner()
+      .automations.test({ id: deletedAuto.id, eventId: deletedEvent?.id });
+
+    expect(deletedDry.triggerMatches).toBe(true);
+    expect(deletedDry.trace[0]?.input).toEqual({ body: `Removed ${doomed.id}` });
+
     // Cross-type eventId is rejected with 404, and non-event triggers refuse eventId with 400.
     await expect(
       t.owner().automations.test({ id: paid.id, eventId: createdEvent?.id }),
@@ -127,12 +162,19 @@ describe('automation test events and email preview', { timeout: 240_000 }, () =>
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' });
   });
 
-  it('enforces automations.view vs automations.manage and isolates organisations', async () => {
+  it('enforces events.view and automations.manage and isolates organisations', async () => {
     const previous =
       (await t.owner().roles.list({})).data.find((role) => role.key === 'member')?.permissions ??
       [];
 
-    await t.owner().roles.update({ key: 'member', permissions: [...previous, 'automations.view'] });
+    const basePermissions = previous.filter(
+      (permission) => permission !== 'automations.manage' && permission !== 'events.view',
+    );
+
+    await t.owner().roles.update({
+      key: 'member',
+      permissions: [...new Set([...basePermissions, 'automations.view'])],
+    });
 
     try {
       const customer = await t.owner().customers.create({ firstName: 'ViewerTarget' });
@@ -146,16 +188,46 @@ describe('automation test events and email preview', { timeout: 240_000 }, () =>
         },
       });
 
-      const listed = await t.member().automations.testEvents({ id });
-      const event = listed.data.find((item) => item.subjectId === customer.id);
+      const ownerEvents = await t.owner().automations.testEvents({ id });
+      const event = ownerEvents.data.find((item) => item.subjectId === customer.id);
 
       expect(event).toBeDefined();
+
+      // Without events.view, a viewer cannot read stored events or replay them by eventId.
+      await expect(t.member().automations.testEvents({ id })).rejects.toMatchObject({
+        status: 403,
+        code: 'NOT_ALLOWED',
+      });
+      await expect(t.member().automations.test({ id, eventId: event?.id })).rejects.toMatchObject({
+        status: 403,
+        code: 'NOT_ALLOWED',
+      });
+
+      // Dry-running with an explicit subject/payload still works without events.view.
+      const syntheticDry = await t.member().automations.test({
+        id,
+        subjectType: 'customer',
+        subjectId: customer.id,
+        payload: {},
+      });
+
+      expect(syntheticDry.trace[0]?.input).toEqual({ body: 'Hi ViewerTarget' });
+
+      // With both automations.view and events.view, recent events and eventId replay succeed.
+      await t.owner().roles.update({
+        key: 'member',
+        permissions: [...new Set([...basePermissions, 'automations.view', 'events.view'])],
+      });
+
+      const listed = await t.member().automations.testEvents({ id });
+
+      expect(listed.data.some((item) => item.id === event?.id)).toBe(true);
 
       const dry = await t.member().automations.test({ id, eventId: event?.id });
 
       expect(dry.trace[0]?.input).toEqual({ body: 'Hi ViewerTarget' });
 
-      // Viewers cannot probe arbitrary event types via the draft `event` override.
+      // Viewers still cannot probe arbitrary event types via the draft `event` override.
       await expect(
         t.member().automations.testEvents({ id, event: 'core.payment.paid' }),
       ).rejects.toMatchObject({ status: 403, code: 'NOT_ALLOWED' });

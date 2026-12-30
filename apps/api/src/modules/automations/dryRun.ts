@@ -1,4 +1,9 @@
-import type { AutomationDefinition, AutomationStep, DryRunStep } from '@erxes/core-contract';
+import {
+  CoreEvent,
+  type AutomationDefinition,
+  type AutomationStep,
+  type DryRunStep,
+} from '@erxes/core-contract';
 import { type ContentType, type Db, savepoint } from '@erxes/core-db';
 import { DECISION_INTEGRATIONS } from '@erxes/integrations/server';
 import { callerCan } from '~/http/access';
@@ -233,19 +238,10 @@ const testEvent = async (
 ) => {
   if (input.eventId) {
     const row = await loadTestEvent(client, trigger, input.eventId);
+    const dto = CoreEvent.parse(row);
 
     return {
-      event: {
-        id: row.id,
-        type: row.type,
-        occurredAt: row.occurredAt.toISOString(),
-        actorType: row.actorType,
-        actorId: row.actorId,
-        entityType: row.entityType,
-        entityId: row.entityId,
-        summary: row.summary,
-        payload: input.payload ?? row.payload,
-      },
+      event: input.payload ? { ...dto, payload: input.payload } : dto,
       defaultSubject: { subjectType: row.subjectType, subjectId: row.subjectId },
     };
   }
@@ -318,11 +314,14 @@ export const testAutomation = async (client: Db, id: string, input: TestInput) =
 
   const { event, defaultSubject } = await testEvent(client, trigger, input);
   const subject = await testSubject(client, trigger, input, event, defaultSubject);
-  const subjectType = subject?.type ?? null;
-  const subjectId = subject?.id ?? null;
+
+  const contextEvent =
+    input.eventId && !input.subjectId
+      ? event
+      : { ...event, subjectType: subject?.type ?? null, subjectId: subject?.id ?? null };
 
   // Shaped like a delivered event, so conditions on `event.subjectId` read the same as in a run.
-  const context = { event: { ...event, subjectType, subjectId }, subject, steps: {} };
+  const context = { event: contextEvent, subject, steps: {} };
 
   const dry: DryRun = {
     client,
@@ -330,7 +329,7 @@ export const testAutomation = async (client: Db, id: string, input: TestInput) =
     actions: (await automationCatalog(client)).actions,
     context,
     hasSubject: subject !== null,
-    seed: `test:${subjectId ?? 'none'}`,
+    seed: `test:${subject?.id ?? defaultSubject.subjectId ?? 'none'}`,
     assumeEventHappens: input.assumeEventHappens,
   };
 

@@ -176,6 +176,7 @@ export const automationsContract = {
           /**
            * A recent event of this trigger's type to replay: fills event metadata, default
            * payload, and default subject (unless overridden by `payload` or `subjectId`).
+           * Requires `events.view`.
            */
           eventId: Id.optional(),
           /**
@@ -196,9 +197,9 @@ export const automationsContract = {
     .route({
       method: 'GET',
       path: '/automations/{id}/test-events',
-      summary: 'List recent events for testing',
+      summary: 'List up to 20 recent events for testing',
       description:
-        'Recent events matching the automation trigger (or a draft trigger event for editors), newest first. 403 NOT_ALLOWED when passing event without automations.manage; 404 NOT_FOUND when the automation does not exist',
+        'Up to 20 recent events matching the automation trigger (or a draft trigger event for editors), newest first. Requires events.view; 403 NOT_ALLOWED without events.view or when passing event without automations.manage; 404 NOT_FOUND when the automation does not exist',
     })
     .input(
       z.object({
@@ -207,7 +208,7 @@ export const automationsContract = {
         limit: z.coerce.number().int().min(1).max(20).default(10),
       }),
     )
-    .output(listOf(TestEvent)),
+    .output(z.object({ data: z.array(TestEvent).max(20) })),
   saveSample: base
     .route({
       method: 'PUT',

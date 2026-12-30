@@ -107,6 +107,8 @@
   "test-company": "Company",
   "test-event": "Recent event",
   "test-event-custom": "Custom sample",
+  "test-events-error": "Could not load recent events",
+  "test-events-retry": "Retry",
   "test-payload": "Event payload (JSON)",
   "test-webhook-payload": "Webhook request (JSON)",
   "test-payload-invalid": "Invalid JSON object",

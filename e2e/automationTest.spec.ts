@@ -1,12 +1,10 @@
-import { expect, expectAccessible, test, unique } from './fixtures';
+import { type coreClient, expect, expectAccessible, test, unique } from './fixtures';
 
-test('Try it works from the Runs tab and previews rich emails for event triggers', async ({
-  page,
-  api,
-}) => {
-  const suffix = unique();
-  const ref = `ref-${suffix}`;
-
+const seedPaymentAutomation = async (
+  api: ReturnType<typeof coreClient>,
+  suffix: string,
+  ref: string,
+) => {
   await api.payments.recordPayment({
     amount: 25_000,
     currency: 'MNT',
@@ -18,7 +16,7 @@ test('Try it works from the Runs tab and previews rich emails for event triggers
     lines: [{ name: 'Tea', quantity: 1, unitPrice: 25_000 }],
   });
 
-  const automation = await api.automations.create({
+  return api.automations.create({
     name: `Payment try-it ${suffix}`,
     definition: {
       trigger: {
@@ -57,13 +55,28 @@ test('Try it works from the Runs tab and previews rich emails for event triggers
       ],
     },
   });
+};
+
+test('Try it works from the Runs tab and previews rich emails for event triggers', async ({
+  page,
+  api,
+}) => {
+  const suffix = unique();
+  const ref = `ref-${suffix}`;
+  const automation = await seedPaymentAutomation(api, suffix, ref);
+
+  let paymentEventId = '';
 
   await expect
-    .poll(async () =>
-      (await api.automations.testEvents({ id: automation.id })).data.some(
+    .poll(async () => {
+      const found = (await api.automations.testEvents({ id: automation.id })).data.find(
         (event) => event.payload.referenceId === ref,
-      ),
-    )
+      );
+
+      paymentEventId = found?.id ?? '';
+
+      return Boolean(found);
+    })
     .toBe(true);
 
   await page.goto(`/automations/${automation.id}`);
@@ -75,6 +88,10 @@ test('Try it works from the Runs tab and previews rich emails for event triggers
 
   await expect(page.getByRole('tab', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByLabel('Event payload (JSON)')).toBeVisible();
+
+  // Explicitly select this test's payment event so concurrent light/dark projects never race.
+  await page.getByRole('combobox', { name: 'Recent event' }).click();
+  await page.getByRole('option', { name: new RegExp(paymentEventId.slice(0, 8)) }).click();
   await expect(page.getByLabel('Event payload (JSON)')).toContainText(ref);
 
   await page.getByRole('button', { name: 'Run the test' }).click();

@@ -49,6 +49,7 @@ const setNested = (target: Record<string, unknown>, segments: string[], value: u
     const next = JsonRecord.safeParse(existing);
 
     if (next.success && !Array.isArray(existing)) {
+      cursor[key] = next.data;
       cursor = next.data;
     } else {
       const created: Record<string, unknown> = {};

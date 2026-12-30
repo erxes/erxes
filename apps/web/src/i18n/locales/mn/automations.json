@@ -107,6 +107,8 @@
   "test-company": "Байгууллага",
   "test-event": "Сүүлийн үйл явдал",
   "test-event-custom": "Өөрийн жишээ өгөгдөл",
+  "test-events-error": "Сүүлийн үйл явдлуудыг ачаалж чадсангүй",
+  "test-events-retry": "Дахин оролдох",
   "test-payload": "Үйл явдлын өгөгдөл (JSON)",
   "test-webhook-payload": "Вэбхүүк хүсэлт (JSON)",
   "test-payload-invalid": "Буруу JSON объект",

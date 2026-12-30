@@ -17,6 +17,8 @@ export const listTestEvents = async (
   id: string,
   input: { event?: string; limit: number },
 ) => {
+  if (!callerCan('events.view')) throw notAllowed('events.view');
+
   if (input.event !== undefined && !callerCan('automations.manage')) {
     throw notAllowed('automations.manage');
   }
@@ -45,6 +47,8 @@ export const loadTestEvent = async (
   trigger: AutomationDefinition['trigger'],
   eventId: string,
 ) => {
+  if (!callerCan('events.view')) throw notAllowed('events.view');
+
   const expected = triggerEventType(trigger);
 
   if (!expected) {

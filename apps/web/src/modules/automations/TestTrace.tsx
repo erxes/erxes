@@ -13,13 +13,19 @@ import { useStepText } from './builder/useStepText';
 export type TestResult = InferContractRouterOutputs<typeof coreContract>['automations']['test'];
 
 const EmailHeaders = z.object({
-  to: z.union([z.string(), z.array(z.string())]).optional(),
-  cc: z.union([z.string(), z.array(z.string())]).optional(),
-  subject: z.string().optional(),
+  to: z
+    .union([z.string(), z.array(z.string())])
+    .nullable()
+    .optional(),
+  cc: z
+    .union([z.string(), z.array(z.string())])
+    .nullable()
+    .optional(),
+  subject: z.string().nullable().optional(),
 });
 
-const formatRecipient = (value: string | string[] | undefined) =>
-  Array.isArray(value) ? value.join(', ') : value;
+const formatRecipient = (value: string | string[] | null | undefined) =>
+  Array.isArray(value) ? value.join(', ') : (value ?? undefined);
 
 const EmailPreview = ({ html, input }: { html: string; input: unknown }) => {
   const { t } = useTranslation('automations');

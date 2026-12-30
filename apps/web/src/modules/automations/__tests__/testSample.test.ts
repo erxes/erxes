@@ -36,6 +36,8 @@ describe('automation test sample helpers', () => {
           { path: 'event.payload.amount', op: 'gt', value: 50_000 },
           { path: 'event.payload.currency', op: 'eq', value: 'MNT' },
           { path: 'event.payload.method', op: 'in', value: ['card', 'cash'] },
+          { path: 'event.payload.metadata.roomNumber', op: 'eq', value: '42' },
+          { path: 'event.payload.metadata.floor', op: 'eq', value: 2 },
           { path: 'event.payload.__proto__.polluted', op: 'eq', value: true },
         ],
       },
@@ -47,7 +49,7 @@ describe('automation test sample helpers', () => {
       amount: 50_001,
       currency: 'MNT',
       paid: true,
-      metadata: { roomNumber: 'Room' },
+      metadata: { roomNumber: '42', floor: 2 },
       tags: [],
       method: 'card',
     });
