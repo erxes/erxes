@@ -45,3 +45,9 @@ describe('derivePluginNames', () => {
     expect(names.title).toBe('Stock');
   });
 });
+
+it('explains how to correct invalid plugin names', () => {
+  expect(validatePluginName('My--plugin')).toContain('lowercase letters and digits');
+  expect(validatePluginName('gateway')).toBe('"gateway" is reserved by erxes.');
+  expect(validatePluginName('a'.repeat(41))).toBe('Use at most 40 characters.');
+});
