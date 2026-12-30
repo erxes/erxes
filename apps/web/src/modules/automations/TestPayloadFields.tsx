@@ -12,6 +12,7 @@ import {
   parseJsonObject,
   synthesizeTriggerPayload,
   synthesizeWebhookPayload,
+  triggerIdentity,
 } from './testSample';
 
 const EMPTY_EVENTS: TestEvent[] = [];
@@ -31,6 +32,29 @@ interface UseTestPayloadProps {
   sendDraft: boolean;
   triggerFields: readonly DataField[];
 }
+
+const resolveTriggerMeta = (
+  automation: Automation,
+  trigger: AutomationDefinition['trigger'],
+  sendDraft: boolean,
+) => {
+  const eventType = startingEventType(trigger);
+  const triggerKey = triggerIdentity(trigger);
+  const savedTriggerKey = triggerIdentity(automation.definition.trigger);
+  const draftDiffers = sendDraft && triggerKey !== savedTriggerKey;
+  const draftAppChanged = draftDiffers && trigger.kind === 'app';
+
+  const overrideEvent =
+    draftDiffers && trigger.kind === 'event' && eventType ? eventType : undefined;
+
+  return {
+    eventType,
+    scope: `${triggerKey}:${automation.hookSample?.at ?? ''}`,
+    savedTriggerKey,
+    draftAppChanged,
+    overrideEvent,
+  };
+};
 
 const resolveSelectedEvent = (
   eventType: string | null,
@@ -79,22 +103,32 @@ export const useTestPayload = ({
   const canViewEvents = useCan()('events.view');
   const webhook = trigger.kind === 'webhook';
   const sample = automation.hookSample;
-  const eventType = startingEventType(trigger);
-  const savedEventType = startingEventType(automation.definition.trigger);
 
-  const recentQuery = useQuery({
-    ...orpc.automations.testEvents.queryOptions({
-      input: {
-        id: automation.id,
-        ...(sendDraft && eventType && eventType !== savedEventType ? { event: eventType } : {}),
-        limit: 10,
-      },
-    }),
-    enabled: Boolean(eventType) && canViewEvents,
+  const { eventType, scope, savedTriggerKey, draftAppChanged, overrideEvent } = resolveTriggerMeta(
+    automation,
+    trigger,
+    sendDraft,
+  );
+
+  const baseRecentQuery = orpc.automations.testEvents.queryOptions({
+    input: { id: automation.id, ...(overrideEvent ? { event: overrideEvent } : {}), limit: 10 },
   });
 
-  const recentEvents = recentQuery.data?.data ?? EMPTY_EVENTS;
-  const scope = `${trigger.kind}:${eventType ?? ''}:${sample?.at ?? ''}`;
+  const recentQuery = useQuery({
+    ...baseRecentQuery,
+    // Include saved trigger identity so live trigger changes refetch without reusing stale events.
+    queryKey: [...baseRecentQuery.queryKey, savedTriggerKey],
+    enabled: Boolean(eventType) && canViewEvents && !draftAppChanged,
+  });
+
+  const recentEvents = useMemo(
+    () =>
+      eventType && !draftAppChanged
+        ? (recentQuery.data?.data ?? EMPTY_EVENTS).filter((item) => item.type === eventType)
+        : EMPTY_EVENTS,
+    [draftAppChanged, eventType, recentQuery.data?.data],
+  );
+
   const inScope = choice.scope === scope;
   const activeSource = inScope ? choice.source : 'auto';
   const activePinned = inScope ? choice.pinned : null;
@@ -127,7 +161,7 @@ export const useTestPayload = ({
     eventType,
     pickerEvents,
     selectedEvent,
-    eventsError: recentQuery.isError ? messageOf(recentQuery.error) : null,
+    eventsError: !draftAppChanged && recentQuery.isError ? messageOf(recentQuery.error) : null,
     retryEvents: () => void recentQuery.refetch(),
     hasPayload: defaultPayload !== null,
     text,

@@ -75,7 +75,9 @@ describe('automation test events and email preview', { timeout: 240_000 }, () =>
         body: 'Paid for order-42 in MNT',
       },
     });
-    expect(dry.trace[0]?.html).toContain('Paid for order-42 in MNT');
+    expect(dry.trace[0]?.html?.replaceAll('<!-- -->', '')).toContain(
+      '<p>Paid for order-42 in MNT</p>',
+    );
 
     // Editing payload while replaying an event overrides event.payload for the dry run.
     const tweaked = await t.owner().automations.test({

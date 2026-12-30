@@ -5,6 +5,7 @@ import {
   parseJsonObject,
   synthesizeTriggerPayload,
   synthesizeWebhookPayload,
+  triggerIdentity,
 } from '../testSample';
 
 describe('automation test sample helpers', () => {
@@ -110,5 +111,43 @@ describe('automation test sample helpers', () => {
         occurredAt: when,
       }),
     ).toBe('evt_1234');
+  });
+
+  it('builds stable trigger identities independent of app param key order', () => {
+    expect(
+      triggerIdentity({
+        kind: 'app',
+        app: 'github',
+        trigger: 'issue_opened',
+        connectionId: 'conn_1',
+        params: { repo: 'erxes/erxes', labels: ['bug'] },
+      }),
+    ).toBe(
+      triggerIdentity({
+        kind: 'app',
+        app: 'github',
+        trigger: 'issue_opened',
+        connectionId: 'conn_1',
+        params: { labels: ['bug'], repo: 'erxes/erxes' },
+      }),
+    );
+
+    expect(
+      triggerIdentity({
+        kind: 'app',
+        app: 'stripe',
+        trigger: 'payment_succeeded',
+        connectionId: 'conn_1',
+        params: {},
+      }),
+    ).not.toBe(
+      triggerIdentity({
+        kind: 'app',
+        app: 'stripe',
+        trigger: 'payment_succeeded',
+        connectionId: 'conn_2',
+        params: {},
+      }),
+    );
   });
 });

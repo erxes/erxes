@@ -211,3 +211,28 @@ export const describeTestEvent = (
 
   return stamp ? `${primary} · ${stamp}` : primary;
 };
+
+const canonical = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(canonical);
+
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .toSorted(([a], [b]) => a.localeCompare(b))
+        .map(([key, item]) => [key, canonical(item)]),
+    );
+  }
+
+  return value;
+};
+
+/** Stable identity for a trigger's event stream (including app connection and params). */
+export const triggerIdentity = (trigger: AutomationTrigger) => {
+  if (trigger.kind === 'event') return `event:${trigger.event}`;
+
+  if (trigger.kind === 'app') {
+    return `app:${trigger.app}:${trigger.trigger}:${trigger.connectionId}:${JSON.stringify(canonical(trigger.params))}`;
+  }
+
+  return trigger.kind;
+};

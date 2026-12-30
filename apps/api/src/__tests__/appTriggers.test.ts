@@ -111,6 +111,77 @@ describe('app triggers', { timeout: 300_000 }, () => {
     expect(runs[0]?.subjectId).toBe(buyerId);
   });
 
+  it('scopes app test events and eventId replay to the trigger subscription without creating one', async () => {
+    const otherConnectionId = (
+      await t.owner().integrations.connect({
+        key: 'stripe',
+        name: 'Other shop',
+        keys: { secretKey: 'sk_test_other' },
+      })
+    ).id;
+
+    const sameDraft = await t.owner().automations.create({
+      name: 'Draft on listening shop',
+      definition: {
+        trigger: { kind: 'app', app: 'stripe', trigger: 'payment_succeeded', connectionId },
+        steps: [{ id: 'wait', type: 'delay', amount: 1, unit: 'days' }],
+      },
+    });
+
+    const otherDraft = await t.owner().automations.create({
+      name: 'Draft on silent shop',
+      definition: {
+        trigger: {
+          kind: 'app',
+          app: 'stripe',
+          trigger: 'payment_succeeded',
+          connectionId: otherConnectionId,
+        },
+        steps: [{ id: 'wait', type: 'delay', amount: 1, unit: 'days' }],
+      },
+    });
+
+    const beforeSubs = (await t.owner().integrations.subscriptions({ key: 'stripe' })).data.length;
+
+    // A draft targeting the listening connection sees its subscription's events even before activation.
+    const sameEvents = await t.owner().automations.testEvents({ id: sameDraft.id });
+
+    expect(sameEvents.data.length).toBeGreaterThanOrEqual(1);
+    const sameEvent = sameEvents.data[0];
+
+    expect(sameEvent?.type).toBe('app.stripe.payment_succeeded');
+
+    const replayed = await t.owner().automations.test({ id: sameDraft.id, eventId: sameEvent?.id });
+
+    expect(replayed.triggerMatches).toBe(true);
+
+    // Another connection with no subscription gets no events, creates no subscription, and rejects replay.
+    expect((await t.owner().automations.testEvents({ id: otherDraft.id })).data).toEqual([]);
+    expect(
+      (
+        await t
+          .owner()
+          .automations.testEvents({ id: otherDraft.id, event: 'app.stripe.payment_succeeded' })
+      ).data,
+    ).toEqual([]);
+    expect((await t.owner().integrations.subscriptions({ key: 'stripe' })).data).toHaveLength(
+      beforeSubs,
+    );
+
+    await expect(
+      t.owner().automations.test({ id: otherDraft.id, eventId: sameEvent?.id }),
+    ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+
+    // An unsaved draft pointing at the other connection also refuses the first connection's event.
+    await expect(
+      t.owner().automations.test({
+        id: sameDraft.id,
+        definition: otherDraft.definition,
+        eventId: sameEvent?.id,
+      }),
+    ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+  });
+
   it('a second trigger widens the same Stripe webhook, and pausing both removes it', async () => {
     const failed = await t.active('Chase failed payments', {
       trigger: { kind: 'app', app: 'stripe', trigger: 'payment_failed', connectionId },
