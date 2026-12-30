@@ -158,9 +158,7 @@ test('a member mentions a record with @, opens it from the chat, and sends the o
   await expect(message).toHaveValue(`Tell me about @${label} `);
   await message.press('Enter');
 
-  const chips = panel
-    .getByRole('button', { name: new RegExp(label) })
-    .and(page.locator('button:not([aria-haspopup])'));
+  const chips = panel.getByRole('link', { name: label, exact: true });
 
   await expect(chips).toHaveCount(2);
   await expect(panel.getByText('No open deals yet')).toBeVisible();
