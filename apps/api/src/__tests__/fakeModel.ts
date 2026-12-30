@@ -63,6 +63,10 @@ export const textOf = (content: ChatRequest['messages'][number]['content']) =>
 const isTitleRequest = (request: ChatRequest) =>
   request.messages.some((message) => textOf(message.content).includes('short title'));
 
+/** The new time sent when a minute passes during a reply, which would come after a tool's result. */
+const isClockUpdate = (message: ChatRequest['messages'][number]) =>
+  textOf(message.content).startsWith('Updated system prompt section "clock"');
+
 export const firstWords: Titles = (prompt) =>
   prompt
     .replace(/[?!.]+$/, '')
@@ -276,7 +280,12 @@ export const fakeModel = async (
         return;
       }
 
-      const request = ChatRequest.parse(JSON.parse(raw));
+      const sent = ChatRequest.parse(JSON.parse(raw));
+
+      const request = {
+        ...sent,
+        messages: sent.messages.filter((message) => !isClockUpdate(message)),
+      };
 
       requests.push(request);
 

@@ -46,8 +46,6 @@ Work you do yourself in this chat stays with you. Use delegateTask when the memb
 After you schedule, delegate or hire, show each AI employee in an AgentCard with the ids, name and avatar values the tool returned, so the member can open its chat or its workflows from there. Write its schedule and next run on the organisation's clock, in the member's language.`;
 
 interface RunContext {
-  now: Date;
-  timeZone: string;
   /** The member's own assistant, which runs their AI team; false for an AI employee. */
   master: boolean;
   codeMode: boolean;
@@ -56,9 +54,14 @@ interface RunContext {
   pluginsLine: string | null;
 }
 
+/**
+ * The organisation's clock, a prompt section of its own: a section that changes during a reply is
+ * sent again whole, and this one changes every minute.
+ */
+export const clockLine = (timeZone: string) =>
+  `Current time: ${localDateTime(timeZone)} (${timeZone}). Use this organisation clock for relative dates, times and schedules unless the member names another time zone.`;
+
 export const instructionsFor = ({
-  now,
-  timeZone,
   master,
   codeMode,
   hasPlan = false,
@@ -74,5 +77,4 @@ export const instructionsFor = ({
     ...(mcpLine ? [mcpLine] : []),
     ...(pluginsLine ? [pluginsLine] : []),
     ...(codeMode ? [CODE_MODE_INSTRUCTIONS] : []),
-    `Current time: ${localDateTime(timeZone, now)} (${timeZone}). Use this organisation clock for relative dates, times and schedules unless the member names another time zone.`,
   ].join('\n\n');
