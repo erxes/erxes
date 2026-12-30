@@ -36,12 +36,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useHotkeys } from 'react-hotkeys-hook';
 import { useTranslation } from 'react-i18next';
 import { uploadErrorMessage, uploadFile } from '~/lib/files';
 import { editorDocument, type EmailField, type EmailNode } from './emailDocument';
 import { EmailTableStyle, tableBlock } from './emailTable';
 import { EmailTableToolbar } from './EmailTableToolbar';
+import { useEditorDialogFocus } from './useEditorDialogFocus';
 
 /** Uploads a picture as a public file, which any mail client can show. */
 const uploadPicture = async (file: File, onProgress: (fraction: number) => void) => {
@@ -127,34 +127,6 @@ const useExtensions = (fields: EmailField[]) => {
   return extensions;
 };
 
-const NESTED_OVERLAY =
-  '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-mly-slash-command-list]';
-
-const hasNestedOverlay = (self: HTMLDivElement | null) =>
-  [...document.querySelectorAll(NESTED_OVERLAY)].some(
-    (node) => node !== self && node.getClientRects().length > 0,
-  );
-
-const useEscapeCollapse = (
-  expanded: boolean,
-  container: RefObject<HTMLDivElement | null>,
-  onCollapse: () => void,
-) =>
-  useHotkeys(
-    'escape',
-    (event) => {
-      event.stopPropagation();
-      onCollapse();
-    },
-    {
-      enabled: expanded,
-      preventDefault: true,
-      enableOnFormTags: true,
-      enableOnContentEditable: true,
-      ignoreEventWhen: (event) => event.defaultPrevented || hasNestedOverlay(container.current),
-    },
-  );
-
 const useEditorHandle = (
   ref: Ref<EmailEditorHandle> | undefined,
   root: RefObject<Editor.Root.Handle | null>,
@@ -178,7 +150,15 @@ const useEditorHandle = (
     [root],
   );
 
-const ExpandToggle = ({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) => {
+const ExpandToggle = ({
+  buttonRef,
+  expanded,
+  onToggle,
+}: {
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  expanded: boolean;
+  onToggle: () => void;
+}) => {
   const { t } = useTranslation('broadcasts');
 
   const label = expanded
@@ -188,6 +168,7 @@ const ExpandToggle = ({ expanded, onToggle }: { expanded: boolean; onToggle: () 
   return (
     <IconTip label={label}>
       <Button
+        ref={buttonRef}
         type="button"
         variant="ghost"
         size="icon"
@@ -228,8 +209,10 @@ const EditorShell = ({
   children: ReactNode;
 }) => {
   const container = useRef<HTMLDivElement>(null);
+  const collapseButton = useRef<HTMLButtonElement>(null);
+  const expandButton = useRef<HTMLButtonElement>(null);
 
-  useEscapeCollapse(expanded, container, onCollapse);
+  useEditorDialogFocus(expanded, container, collapseButton, expandButton, onCollapse);
 
   return (
     <>
@@ -239,6 +222,7 @@ const EditorShell = ({
       {/* In the app's theme; styles.css maps maily's colours to it in dark mode. */}
       <div
         ref={container}
+        tabIndex={expanded ? -1 : undefined}
         role={expanded ? 'dialog' : undefined}
         aria-modal={expanded || undefined}
         aria-label={expanded ? label : undefined}
@@ -252,7 +236,7 @@ const EditorShell = ({
         {expanded && (
           <div className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-2.5">
             <span className="truncate text-sm font-medium">{label}</span>
-            <ExpandToggle expanded onToggle={onToggle} />
+            <ExpandToggle buttonRef={collapseButton} expanded onToggle={onToggle} />
           </div>
         )}
         {children}
@@ -264,7 +248,9 @@ const EditorShell = ({
             )}
           >
             {actions}
-            {!expanded && <ExpandToggle expanded={false} onToggle={onToggle} />}
+            {!expanded && (
+              <ExpandToggle buttonRef={expandButton} expanded={false} onToggle={onToggle} />
+            )}
           </div>
         )}
       </div>

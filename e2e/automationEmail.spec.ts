@@ -165,10 +165,14 @@ test('a member scrolls a wide email table horizontally and expands the inspector
   const dialog = page.getByRole('dialog', { name: 'Message' });
 
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Collapse editor' })).toBeFocused();
   await expect(dialog.getByText('LineSubtotalMNT')).toBeVisible();
+  await page.keyboard.press('Shift+Tab');
+  expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
   await expectAccessible(page);
 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  await expect(message.getByRole('button', { name: 'Expand editor' })).toBeFocused();
   await expect(message).toBeVisible();
 });
