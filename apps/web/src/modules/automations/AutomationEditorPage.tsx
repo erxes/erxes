@@ -123,7 +123,7 @@ const BuildTab = ({
   const panel = ai && selected !== 'test' ? null : selected;
 
   return (
-    <Tabs.Content value="build" className="mt-0 flex min-h-0 flex-1">
+    <Tabs.Content value="build" className="relative mt-0 flex min-h-0 flex-1">
       {ai ? (
         <AiWorkflowBuild
           automation={automation}

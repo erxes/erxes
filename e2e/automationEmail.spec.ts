@@ -80,3 +80,95 @@ test('a member starts an automation’s email from a template, and a customer ge
     body: `Welcome aboard, Ada ${suffix} newcomer. Reach you at ${primaryEmail}`,
   });
 });
+
+const WIDE_COLUMNS = [
+  'ProductSKU',
+  'CategoryName',
+  'QuantityOrdered',
+  'UnitPriceMNT',
+  'DiscountRate',
+  'LineSubtotalMNT',
+];
+
+const wideCell = (type: 'tableHeader' | 'tableCell', text: string) => ({
+  type,
+  attrs: { style: 'min-width: 140px; white-space: nowrap; padding: 8px;' },
+  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+});
+
+const wideTableDoc = () => ({
+  type: 'doc',
+  content: [
+    {
+      type: 'table',
+      content: [
+        { type: 'tableRow', content: WIDE_COLUMNS.map((label) => wideCell('tableHeader', label)) },
+        {
+          type: 'tableRow',
+          content: WIDE_COLUMNS.map((_, index) => wideCell('tableCell', `Value-${index + 1}`)),
+        },
+      ],
+    },
+  ],
+});
+
+test('a member scrolls a wide email table horizontally and expands the inspector and editor', async ({
+  page,
+  api,
+}) => {
+  const { id } = await api.automations.create({
+    name: `Wide email ${unique()}`,
+    definition: {
+      trigger: { kind: 'event', event: 'core.payment.paid' },
+      steps: [
+        {
+          id: 'mail',
+          type: 'action',
+          action: 'core.email.send',
+          input: { to: 'buyer@e2e.test', subject: 'Receipt', body: wideTableDoc() },
+        },
+      ],
+    },
+  });
+
+  await page.goto(`/automations/${id}`);
+  await page.getByRole('button', { name: /^Do this Send an email/i }).click();
+
+  const message = page.getByRole('group', { name: 'Message', exact: true });
+  const frame = message.locator('[data-mly-editor-body]');
+
+  await expect(frame).toBeVisible();
+
+  const scroll = await frame.evaluate((node) => {
+    node.scrollLeft = 200;
+
+    return {
+      scrollWidth: node.scrollWidth,
+      clientWidth: node.clientWidth,
+      scrollLeft: node.scrollLeft,
+    };
+  });
+
+  expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
+  expect(scroll.scrollLeft).toBeGreaterThan(0);
+
+  const inspector = page.locator('aside').last();
+  const narrowWidth = (await inspector.boundingBox())?.width ?? 0;
+
+  await page.getByRole('button', { name: 'Expand panel' }).click();
+  await expect(page.getByRole('button', { name: 'Collapse panel' })).toBeVisible();
+  expect((await inspector.boundingBox())?.width ?? 0).toBeGreaterThan(narrowWidth);
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Collapse panel' }).click();
+
+  await message.getByRole('button', { name: 'Expand editor' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Message' });
+
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('LineSubtotalMNT')).toBeVisible();
+  await expectAccessible(page);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(message).toBeVisible();
+});

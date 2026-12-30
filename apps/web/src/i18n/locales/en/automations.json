@@ -22,6 +22,8 @@
     "cancelled": "Canceled"
   },
   "build": "Build",
+  "collapse-panel": "Collapse panel",
+  "expand-panel": "Expand panel",
   "runs": "Runs",
   "trigger": "When this happens",
   "only-if": "Only if",
