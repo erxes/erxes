@@ -153,6 +153,8 @@ export const RecordSidePanelTabs = ({
   });
 
   const visible = visibleTabs(bar, fitCount, selected);
+  // Detail alone needs no row; beside Detail's column even one tab says what it holds.
+  const showsBar = split ? bar.length > 0 : bar.length > 1;
 
   return (
     <Tabs
@@ -172,7 +174,7 @@ export const RecordSidePanelTabs = ({
       ) : (
         heading
       )}
-      {bar.length > 1 && (
+      {showsBar && (
         <TabBar
           barRef={barRef}
           className={split ? 'col-start-2 row-start-2 px-4' : undefined}
@@ -188,7 +190,7 @@ export const RecordSidePanelTabs = ({
           tab={tab}
           ownColumn={split && tab.value === DETAIL_TAB}
           columns={split}
-          inBar={bar.length > 1 && bar.includes(tab)}
+          inBar={showsBar && bar.includes(tab)}
           keepMounted={tab.value === DETAIL_TAB || visited.includes(tab.value)}
         />
       ))}

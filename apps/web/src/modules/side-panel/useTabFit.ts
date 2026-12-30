@@ -41,6 +41,8 @@ export const fitTabs = (widths: number[], available: number, moreTabs: boolean) 
   return { count: Math.max(1, count), compact: true };
 };
 
+const TAB_LABEL = ':scope > span';
+
 const innerWidth = (element: HTMLElement) => {
   const style = getComputedStyle(element);
 
@@ -56,12 +58,13 @@ const innerWidth = (element: HTMLElement) => {
  * trigger's own padding animates between the two.
  */
 const fullWidth = (trigger: HTMLElement) =>
-  (trigger.querySelector<HTMLElement>(':scope > span')?.offsetWidth ?? 0) + TAB_CHROME;
+  (trigger.querySelector<HTMLElement>(TAB_LABEL)?.offsetWidth ?? 0) + TAB_CHROME;
 
 /**
  * Measures the tab bar and its triggers: how many of the first `visibleCount` tabs fit
  * beside the More button, and whether they go without their icons to do so. Re-measures when
- * the bar resizes or triggers come and go; each tab's width is kept once seen.
+ * the bar or a label resizes (its translation or the font came late) and when triggers come and
+ * go; each tab's last width is kept.
  */
 export const useTabFit = ({
   tabValues,
@@ -117,11 +120,23 @@ export const useTabFit = ({
       frame = requestAnimationFrame(measure);
     });
 
-    // Tabs shown for the first time are measured once drawn; their real width
-    // then settles the count (each width is measured once, so it converges).
-    const redrawn = new MutationObserver(measure);
+    const watchLabels = () => {
+      bar
+        .querySelectorAll<HTMLElement>('[data-panel-tab]')
+        .forEach((trigger) =>
+          trigger.querySelectorAll(TAB_LABEL).forEach((label) => resized.observe(label)),
+        );
+    };
+
+    // Tabs shown for the first time are measured once drawn; their real width then settles the
+    // count (a label is as wide with an icon as without, so it converges).
+    const redrawn = new MutationObserver(() => {
+      measure();
+      watchLabels();
+    });
 
     resized.observe(bar);
+    watchLabels();
     redrawn.observe(bar, { childList: true, subtree: true });
 
     return () => {
