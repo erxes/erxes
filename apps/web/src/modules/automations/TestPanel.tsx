@@ -14,7 +14,8 @@ import { useCan } from '~/modules/auth/session';
 import { ContactSelect } from '~/modules/contacts/components/ContactPicker';
 import { BuilderContext } from './builder/BuilderContext';
 import { armsOf } from './builder/flowModel';
-import { TestPayloadFields, useTestPayload } from './TestPayloadFields';
+import { TestPayloadFields } from './TestPayloadFields';
+import { useTestPayload } from './useTestPayload';
 import { TestTrace } from './TestTrace';
 
 const EMPTY_FIELDS: DataField[] = [];
