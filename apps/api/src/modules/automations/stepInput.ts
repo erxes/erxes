@@ -15,7 +15,7 @@ const TEXT_FIELD_TYPES = new Set(['text', 'longtext', 'email_body']);
 const textFieldKeys = (action?: string) =>
   new Set(
     (action ? coreAction(action)?.fields : undefined)
-      ?.filter((field) => TEXT_FIELD_TYPES.has(field.type))
+      ?.filter((field) => TEXT_FIELD_TYPES.has(field.type) && !field.sameTypeAs)
       .map((field) => field.key) ?? [],
   );
 

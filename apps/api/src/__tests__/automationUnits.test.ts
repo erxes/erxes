@@ -1,4 +1,9 @@
-import { type ConditionRule, eventMoneySpec, formatMinorAmount } from '@erxes/core-contract';
+import {
+  type ConditionRule,
+  CORE_EVENT_TYPES,
+  eventMoneySpec,
+  formatMinorAmount,
+} from '@erxes/core-contract';
 import { describe, expect, it } from 'vite-plus/test';
 import { localDay, nextMidnight } from '~/lib/orgTime';
 import { daysToAnniversary, evaluateRule } from '~/modules/automations/conditions';
@@ -95,8 +100,8 @@ describe('automation templates', () => {
       steps: {},
     };
 
-    // Mixed text and expressionText auto-format schema-declared money fields without duplicating currency.
-    expect(render('Total: {{event.payload.amount}} {{event.payload.currency}}', paid)).toBe(
+    // Display text and expressionText auto-format schema-declared money fields without duplicating currency.
+    expect(renderText('Total: {{event.payload.amount}} {{event.payload.currency}}', paid)).toBe(
       'Total: 33,000.00 MNT',
     );
     expect(expressionText('event.payload.lines.0.unitPrice', paid)).toBe('33,000.00');
@@ -111,9 +116,67 @@ describe('automation templates', () => {
     expect(expressionText('event.payload.lines.0.quantity | money: "JPY"', paid)).toBe('1');
     expect(render('{{event.payload.amount | money: "USD"}}', paid)).toBe('33,000.00');
     expect(renderText('{{event.payload.amount}}', paid)).toBe('33,000.00');
-    // Whole-placeholder render keeps raw minor units for typed/JSON step inputs; numeric filters keep numbers.
-    expect(render('{{event.payload.amount}}', paid)).toBe(3_300_000);
+    // Structured/JSON render keeps raw minor units even inside strings unless | money is explicit.
+    expect(
+      render(
+        {
+          amount: '{{event.payload.amount}}',
+          reference: 'payment-{{event.payload.amount}}',
+          formatted: 'Paid {{event.payload.amount | money}}',
+        },
+        paid,
+      ),
+    ).toEqual({
+      amount: 3_300_000,
+      reference: 'payment-3300000',
+      formatted: 'Paid 33,000.00',
+    });
     expect(expressionText('event.payload.amount | round: 0', paid)).toBe('3300000');
+
+    // Money metadata preserves InvoiceLine integer and MethodShare positive integer constraints.
+    const validLine = {
+      productId: null,
+      name: 'Tea',
+      quantity: 1,
+      unitPrice: 3_300_000,
+      amount: 3_300_000,
+      plugin: null,
+    };
+
+    const basePaid = {
+      invoiceId: 'inv-1',
+      amount: 3_300_000,
+      currency: 'MNT',
+      method: 'qpay',
+      methodSplit: [{ method: 'qpay', amount: 3_300_000 }],
+      source: 'ecommerce',
+      referenceType: 'order',
+      referenceId: 'ord-1',
+      metadata: {},
+      lines: [validLine],
+      pointsAmount: null,
+      paidAmount: 3_300_000,
+      gateway: null,
+      settledFrom: null,
+    };
+
+    const paidEvent = CORE_EVENT_TYPES.find((event) => event.type === 'core.payment.paid');
+
+    const paidPayload = paidEvent && 'payload' in paidEvent ? paidEvent.payload : null;
+
+    expect(paidPayload?.safeParse(basePaid).success).toBe(true);
+    expect(
+      paidPayload?.safeParse({
+        ...basePaid,
+        lines: [{ ...validLine, amount: 12.5 }],
+      }).success,
+    ).toBe(false);
+    expect(
+      paidPayload?.safeParse({
+        ...basePaid,
+        methodSplit: [{ method: 'qpay', amount: 0 }],
+      }).success,
+    ).toBe(false);
 
     // Currencies with 0 or 3 decimals and fixed-MNT eBarimt receipts.
     expect(

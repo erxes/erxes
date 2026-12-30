@@ -239,6 +239,7 @@ export const expressionText = (
   expression: string,
   context: Record<string, unknown>,
   timeZone = 'UTC',
+  { formatMoney = true }: { formatMoney?: boolean } = {},
 ) => {
   const { name, value: found, applied } = evaluateDetailed(expression, context, timeZone);
 
@@ -246,7 +247,11 @@ export const expressionText = (
 
   if (typeof found === 'string') return found;
 
-  if (typeof found === 'number' && applied.every((filter) => PASSTHROUGH_FILTERS.has(filter))) {
+  if (
+    formatMoney &&
+    typeof found === 'number' &&
+    applied.every((filter) => PASSTHROUGH_FILTERS.has(filter))
+  ) {
     const formatted = formatEventMoney(name, found, context);
 
     if (formatted !== null) return formatted;
@@ -280,7 +285,9 @@ export const render = (
 
     if (whole) return evaluateDetailed(whole, context, timeZone).value ?? null;
 
-    return renderText(value, context, timeZone);
+    return replaceExpressions(value, (expression) =>
+      expressionText(expression, context, timeZone, { formatMoney: false }),
+    );
   }
 
   if (Array.isArray(value)) return value.map((item) => render(item, context, timeZone));

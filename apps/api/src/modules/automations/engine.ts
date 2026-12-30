@@ -182,7 +182,7 @@ const prepareAction = async (
     run: { id: run.id, depth: run.depth },
     step: { id: step.id },
     subject: subjectRefOf(run),
-    input: await renderInput(tx, step.input, context),
+    input: await renderInput(tx, step.input, context, step.action),
     context,
   };
 

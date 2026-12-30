@@ -34,12 +34,21 @@ const Stage = (title: string) =>
     .nullable();
 
 const InvoiceLineEvent = InvoiceLine.extend({
-  unitPrice: money('Unit price', 'currency'),
-  amount: money('Amount', 'currency'),
+  unitPrice: InvoiceLine.shape.unitPrice.meta({
+    title: 'Unit price',
+    money: { currencyField: 'currency' },
+  }),
+  amount: InvoiceLine.shape.amount.meta({
+    title: 'Amount',
+    money: { currencyField: 'currency' },
+  }),
 });
 
 const MethodShareEvent = MethodShare.extend({
-  amount: money('Amount', 'currency'),
+  amount: MethodShare.shape.amount.meta({
+    title: 'Amount',
+    money: { currencyField: 'currency' },
+  }),
 });
 
 const InvoicePayload = z.object({
