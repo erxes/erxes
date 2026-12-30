@@ -158,6 +158,13 @@ export const CONFIGS: Record<string, unknown> = {
           throw new Error('no count');
         },
       },
+      {
+        name: 'loans',
+        title: 'Loans',
+        icon: Icon,
+        hosts: ['tasks:task'],
+        component: DealsTab,
+      },
       // Names no hosts: customers and companies only.
       { name: 'quotes', title: 'Quotes', icon: Icon, component: DealsTab },
     ],

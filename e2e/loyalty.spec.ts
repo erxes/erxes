@@ -89,11 +89,9 @@ test('a member sets up a loyalty programme, an automation gives points and the P
 
   await givePoints(page, api, { programme: name, automation, customerId: customer.id });
 
-  // Points, opened from Related: the balance, the tier its earnings reach, what expires next, the
-  // history.
+  // The Points tab: the balance, the tier its earnings reach, what expires next, the history.
   await page.goto(`/contacts/customers/${customer.id}`);
-  await page.getByRole('button', { name: 'Points', exact: true }).click();
-  await expect(page.getByRole('tab', { name: 'Points', selected: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Points' }).click();
 
   const programme = page
     .locator('section')

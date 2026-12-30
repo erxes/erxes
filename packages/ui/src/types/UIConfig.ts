@@ -169,7 +169,7 @@ export type TFieldGroupLimit = {
  * A record type a plugin shows in core's side panel. Core draws the panel as it draws a
  * customer's: a bar with Back, the records it was opened from, expand and close; the heading
  * (`Title`, `Subtitle`); the tabs (Detail, the type's own `tabs`, Fields, Activity), with every
- * allowed plugin's relation tabs listed under Related at the end of Detail; resizing, the address
+ * allowed plugin's relation tabs, listed under Related at the end of Detail from three up; resizing, the address
  * `?panel=/detail/<contentType>/<id>`, drafts. The plugin fills the slots. Open one with
  * `useOpenRecord().open({ contentType, contentId })`, a draft with `openNew(contentType)`.
  */
@@ -250,8 +250,9 @@ export type TRelatedRecords = { total: number; records: TRelatedRecord[] };
 /**
  * A plugin's list of its own records on other records' panels.
  * It lists the plugin's own records of the same customers and companies: a customer's deals.
- * Core shows it under Related, at the end of the record's Detail: the title, and with `related`
- * how many and the latest two. "Show all" opens `component` as a tab, which a member can pin.
+ * Core shows `component` as a tab. A record with three such lists or more gathers them under
+ * Related, at the end of its Detail: the title, and with `related` how many and the latest two;
+ * the title opens the tab, which a member can pin.
  * Shown on the record types `hosts` names: core's customers or companies (their contacts are
  * themselves), and plugin record types that give `contacts` (a task's deals). A record clicked in it opens
  * on top in the same panel (`useOpenRecord().open`), and Back returns. `core:agent` adds it as a

@@ -103,7 +103,7 @@ gives it its fields, and `FILTER_FIELDS` in `api/src/modules/items/items.ts` app
     Anything shorter is a section of `Detail`.
   - `New`: the draft.
 - `contacts`, given an id, gives the record's customers and companies as query
-  options, so other plugins' lists show under its Related; `activity` names a
+  options, so other plugins' lists show on it; `activity` names a
   manifest `timelines` type for core's Activity tab.
 - Every record type has an Activity tab, as customers do: declare the type in
   the manifest's `timelines`, set `activity`, and publish what happens to the
@@ -127,15 +127,16 @@ gives it its fields, and `FILTER_FIELDS` in `api/src/modules/items/items.ts` app
   (`ui/src/__Pascal__.tsx`): the expanded record.
 - A plugin whose records belong to customers or companies lists them on those
   customers' and companies' records with `CONFIG.relationTabs`:
-  `{ name, title, icon, hosts?, component, related, draft }`. Core shows one line
-  for it under Related, at the end of Detail: its title, and with `related` (query
+  `{ name, title, icon, hosts?, component, related, draft }`. Core shows a
+  tab for it. A record with three such lists or more gathers them under Related,
+  at the end of Detail, one line each: its title, and with `related` (query
   options giving `{ total, records }`, the list's own query with a small limit)
   how many and the latest two, each a click from its record. `draft` gives the
   line a "+", a new record for this customer. A click on the title opens
   `component`, the whole list, as a tab, which a member can keep. The component
   gets the host record and its `customerIds` and `companyIds`; a record clicked
   there opens on top in the same panel, and Back returns. Another
-  plugin's record (an order, a task) shows the line only when `hosts` names its
+  plugin's record (an order, a task) shows the list only when `hosts` names its
   type and the type gives `contacts`: name it only when a member working on that
   record needs the list, never by default.
 
@@ -228,7 +229,7 @@ page looks like core's Settings › Profile (`apps/web/src/modules/settings/prof
   `PanelField cell={false}`, given `contacts={contactQueries}` and
   `contactSearch={contactSearchQueries}`: the chip, then a small "Add customer"
   button, sized like core's. `multiple={false}` when the record keeps one.
-- A plugin's records of a customer or company are a line of that record's Related
+- A plugin's records of a customer or company are a list on that record
   (`relationTabs`, above). `recordSections` draws a section in the customer's
   Detail, for a summary that belongs beside its fields, never for a list.
 

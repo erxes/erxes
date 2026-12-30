@@ -57,6 +57,9 @@ const withRelations = (tabs: IRecordSidePanelTab[], relations: IRecordRelation[]
 const NO_TABS: IRecordSidePanelTab[] = [];
 const NO_RELATIONS: IRecordRelation[] = [];
 
+/** Fewer lists than this are plain tabs; from here on Related gathers them, so the tabs stay few. */
+const RELATED_FROM = 3;
+
 /** The key figures and the next step: over the fields, or beside them on a page with columns. */
 const Lead = ({ columns, children }: { columns: RecordColumns; children: ReactNode }) => (
   <div className={cn('flex flex-col gap-3 empty:hidden', columns === 1 && 'px-4 pt-4')}>
@@ -75,8 +78,8 @@ const relatedColumn = (columns: RecordColumns, relations: IRecordRelation[], lis
 /**
  * Every record's layout, core's and plugins', in the side panel and on its own page.
  * In the panel: a bar with the way back, the heading, then the tabs, Detail first: what to do
- * now, its fields, and Related at the end. A page has the room for columns: Detail, then the
- * heading over the other tabs, then Related beside them.
+ * now, its fields, and Related at the end when it has several lists of other records. A page has
+ * the room for columns: Detail, then the heading over the other tabs, then Related beside them.
  */
 export const RecordFrame = ({
   avatar,
@@ -107,10 +110,15 @@ export const RecordFrame = ({
   const { isPinned } = usePinnedRelations();
   const { ref, columns } = useRecordColumns(expanded && tabs.length > 0);
 
-  const open = relations.filter(({ value }) => isPinned(value) || value === selected);
+  const gathered = relations.length < RELATED_FROM ? NO_RELATIONS : relations;
+
+  const open = relations.filter(
+    ({ value }) => gathered.length === 0 || isPinned(value) || value === selected,
+  );
+
   const others = withRelations(tabs, open);
   const tab = others.some(({ value }) => value === selected) ? selected : DETAIL_TAB;
-  const related = <RelatedList relations={relations} onOpen={setTab} />;
+  const related = <RelatedList relations={gathered} onOpen={setTab} />;
 
   const lead = summary && <Lead columns={columns}>{summary}</Lead>;
 
@@ -146,7 +154,7 @@ export const RecordFrame = ({
           },
           ...others,
         ]}
-        related={relatedColumn(columns, relations, related)}
+        related={relatedColumn(columns, gathered, related)}
         value={tab}
         onValueChange={setTab}
         pageTab={tabs.some(({ value }) => value === pageTab) ? pageTab : ACTIVITY_TAB}

@@ -28,9 +28,9 @@ const NameCell = ({ item }: { item: Item }) => (
   <RecordLink
     record={{ contentType: ITEM_TYPE, contentId: item.id }}
     title={item.name}
-    className="mx-2 truncate font-medium"
+    className="mx-2 min-w-0"
   >
-    {item.name}
+    <span className="truncate font-medium">{item.name}</span>
   </RecordLink>
 );
 

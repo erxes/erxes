@@ -107,10 +107,23 @@ const panel = async (path: string, text: string) => {
   ]);
 };
 
-/** Opens the Points tab from its line under Related. */
+/** Opens the Points tab: from the tab bar, or from More when the bar is full. */
 const openPointsTab = async () => {
-  await vi.waitFor(() => expect(control('Points')).toBeDefined());
-  await click(control('Points'));
+  const inBar = document.querySelector<HTMLElement>('[data-panel-tab="points"]');
+
+  if (inBar) {
+    await click(inBar);
+
+    return;
+  }
+
+  await click(
+    [...document.querySelectorAll<HTMLElement>('button')].find((button) =>
+      button.textContent?.includes('More'),
+    ),
+  );
+  await vi.waitFor(() => expect(control('Points', '[role="menuitem"]')).toBeDefined());
+  await click(control('Points', '[role="menuitem"]'));
 };
 
 /** The row of the panel labelled `label`, as its text. */
@@ -188,7 +201,7 @@ describe('the Points tab', { timeout: 20_000 }, () => {
     await panel(`/detail/customer/${BAT_ID}`, 'Bat Dorj');
 
     expect(document.querySelector('[data-panel-tab="activity"]')).not.toBeNull();
-    expect(control('Points')).toBeUndefined();
+    expect(document.querySelector('[data-panel-tab="points"]')).toBeNull();
     expect(callsTo('GET', '/loyalty/balance')).toHaveLength(0);
   });
 
