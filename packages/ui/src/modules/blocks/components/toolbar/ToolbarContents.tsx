@@ -22,6 +22,7 @@ import {
   ImageSizeButton,
   ImageWatermarkButton,
 } from 'erxes-ui/modules/blocks/components/ImageOptionButtons';
+import { ImageAltButton } from 'erxes-ui/modules/blocks/components/ImageAltButton';
 import { ImageZoomButton } from 'erxes-ui/modules/blocks/components/ImageZoomButton';
 
 import { useToolbarComponents } from 'erxes-ui/modules/blocks/hooks/toolbar/useToolbarComponents';
@@ -43,6 +44,7 @@ export const ToolbarContents = () => {
         <ImageSizeButton />
         <ImageRatioButton />
         <ImageWatermarkButton />
+        <ImageAltButton />
         <ImageZoomButton />
         <FileCaptionButton key={'fileCaptionButton'} />
         <FileReplaceButton key={'replaceFileButton'} />

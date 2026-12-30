@@ -13,6 +13,8 @@ export const customImageBlockConfig = {
   ...imageBlockConfig,
   propSchema: {
     ...imageBlockConfig.propSchema,
+    /** What the image shows, in words; empty, its caption or its name stands in. */
+    alt: { default: '' },
     placement: { default: IMAGE_PLACEMENTS[0], values: IMAGE_PLACEMENTS },
     size: { default: IMAGE_SIZES[0], values: IMAGE_SIZES },
     ratio: { default: IMAGE_RATIOS[0], values: IMAGE_RATIOS },

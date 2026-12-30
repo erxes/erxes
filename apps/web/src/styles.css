@@ -369,6 +369,37 @@
   color: var(--muted-foreground);
 }
 
+.dark [data-mly-html-code-block],
+.dark [data-mly-link-card-title],
+.dark [data-mly-link-card-cta] {
+  color: var(--foreground);
+}
+
+.dark [data-mly-link-card] {
+  border-color: var(--border);
+}
+
+.dark [data-mly-link-card-badge] {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.dark [data-mly-link-card-sub-title],
+.dark [data-mly-link-card-description] {
+  color: var(--muted-foreground);
+}
+
+/* Dark inline text on an unpainted canvas lifts in dark mode; painted light cells keep dark ink. */
+.dark [data-mly-editor-content] [data-mly-dark-ink],
+.dark [data-mly-editor-content] span[data-mly-dark-ink] * {
+  color: var(--mly-dark-ink, var(--foreground)) !important;
+}
+
+.dark [data-mly-editor-content] [data-mly-light-surface],
+.dark [data-mly-editor-content] span[data-mly-light-surface] * {
+  color: var(--mly-light-ink) !important;
+}
+
 /* Framed layouts (Settings > Appearance): the frame's ground and its themes' motion, never for reduced motion. */
 .frame-fill {
   background: var(--frame-light);

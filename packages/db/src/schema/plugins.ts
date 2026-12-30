@@ -191,6 +191,8 @@ export interface StoredPluginManifest {
       required: boolean;
       options?: { value: string; label: string }[];
       description?: string;
+      sameTypeAs?: string;
+      displayText?: boolean;
     }[];
     outputs?: StoredDataField[];
   }[];

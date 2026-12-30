@@ -30,6 +30,12 @@ const reopened = (html: string) => {
 const styleOf = (element: Element | null | undefined) =>
   element instanceof HTMLElement ? element.style : undefined;
 
+const altOf = (figure: Element | null) => figure?.querySelector('img')?.getAttribute('alt');
+
+/** A captioned image from another page, with this alt text. */
+const captioned = (alt: string) =>
+  `<figure><img src="https://example.com/a.png" alt="${alt}"><figcaption>Lake</figcaption></figure>`;
+
 /** The placement, size and ratio a figure names. */
 const layoutOf = (figure: Element | null) => ({
   placement: figure?.getAttribute('data-placement'),
@@ -93,6 +99,19 @@ describe("an image's saved HTML", () => {
 });
 
 describe("an image's watermark in saved HTML", () => {
+  it('says what the image shows, and opens again with it', () => {
+    const figure = saved({ caption: 'Lake Khövsgöl', alt: 'A blue lake' });
+
+    expect(altOf(figure)).toBe('A blue lake');
+    expect(altOf(saved({ caption: 'Lake Khövsgöl' }))).toBe('Lake Khövsgöl');
+    expect(altOf(reopened(figure?.outerHTML ?? ''))).toBe('A blue lake');
+  });
+
+  it('keeps the alt text of an image it opens, but takes no file name for one', () => {
+    expect(altOf(reopened(captioned('A blue lake')))).toBe('A blue lake');
+    expect(altOf(reopened(captioned('IMG_2041.jpeg')))).toBe('Lake');
+  });
+
   it('marks an image a website must not watermark', () => {
     const img = saved({ watermark: 'off' })?.querySelector('img');
 

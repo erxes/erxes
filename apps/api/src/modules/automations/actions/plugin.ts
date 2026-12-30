@@ -17,8 +17,8 @@ export interface ActionPlugin {
   manifest: StoredPluginManifest | null;
 }
 
-/** The plugin that owns an action type (`<plugin>.<…>`), active in the organisation, or an error. */
-export const pluginForAction = async (tx: Db, type: string) => {
+/** The active plugin and manifest action for `<plugin>.<…>`, or null when unavailable. */
+export const findPluginAction = async (tx: Db, type: string) => {
   const name = type.split('.')[0] ?? '';
 
   const [row] = await tx
@@ -32,10 +32,21 @@ export const pluginForAction = async (tx: Db, type: string) => {
     .where(eq(plugins.name, name))
     .limit(1);
 
-  if (row?.status !== 'active' || !row.manifest?.actions?.some((action) => action.type === type))
-    throw new Error(`No action ${type} (is its plugin installed?)`);
+  const action =
+    row?.status === 'active'
+      ? row.manifest?.actions?.find((item) => item.type === type)
+      : undefined;
 
-  return { name: row.name, manifest: row.manifest };
+  return row && action ? { plugin: { name: row.name, manifest: row.manifest }, action } : null;
+};
+
+/** The plugin that owns an action type (`<plugin>.<…>`), active in the organisation, or an error. */
+export const pluginForAction = async (tx: Db, type: string) => {
+  const found = await findPluginAction(tx, type);
+
+  if (!found) throw new Error(`No action ${type} (is its plugin installed?)`);
+
+  return found.plugin;
 };
 
 /**

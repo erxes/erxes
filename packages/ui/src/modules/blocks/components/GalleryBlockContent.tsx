@@ -10,8 +10,10 @@ import {
   parseGalleryImages,
   parseGalleryLayout,
   type GalleryImage as GalleryImageValue,
+  type GalleryImageText,
   type GalleryLayout,
 } from 'erxes-ui/modules/blocks/utils/galleryImages';
+import { imageAlt } from 'erxes-ui/modules/blocks/utils/imageAlt';
 import {
   GalleryColumnPicker,
   GalleryNoUploadHandler,
@@ -20,9 +22,11 @@ import {
 } from './GalleryBlockParts';
 import { GalleryLayoutPicker, GalleryView } from './GalleryLayouts';
 
-// An empty caption is no caption, so the saved HTML has no empty figcaption.
-const withCaption = ({ url }: GalleryImageValue, caption: string): GalleryImageValue =>
-  caption ? { url, caption } : { url };
+// An empty caption is no caption, so the saved HTML has no empty figcaption; so is an empty alt.
+const withText = (
+  { url }: GalleryImageValue,
+  { caption, alt }: GalleryImageText,
+): GalleryImageValue => ({ url, ...(caption && { caption }), ...(alt && { alt }) });
 
 // Upload and column controls under an editable gallery.
 const GalleryEditBar = ({
@@ -120,7 +124,7 @@ export const GalleryBlockContent = (props: GalleryRenderProps) => {
     <div className="w-full my-1 select-none" contentEditable={false}>
       {!isEmpty && (
         <AttachmentPreview
-          images={images.map((image) => ({ url: image.url, name: image.caption ?? '' }))}
+          images={images.map((image) => ({ url: image.url, name: imageAlt(image) }))}
           renderThumbnails={(openPreview) => (
             <GalleryView
               layout={layout}
@@ -129,13 +133,11 @@ export const GalleryBlockContent = (props: GalleryRenderProps) => {
               actions={{
                 count: images.length,
                 readonly,
-                captions: images.map((image) => image.caption ?? ''),
+                texts: images.map(({ caption = '', alt = '' }) => ({ caption, alt })),
                 onZoom: openPreview,
                 onMove: (index, by) => save(moveGalleryImage(images, index, by)),
-                onCaption: (index, caption) =>
-                  save(
-                    images.map((image, at) => (at === index ? withCaption(image, caption) : image)),
-                  ),
+                onText: (index, text) =>
+                  save(images.map((image, at) => (at === index ? withText(image, text) : image))),
                 onRemove: (index) => save(images.filter((_, at) => at !== index)),
               }}
             />

@@ -127,3 +127,28 @@ export const currencyOfCountry = (country: string): string | null =>
 export const currencyDigits = (currency: string): number =>
   new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
     .maximumFractionDigits ?? 2;
+
+const safeCurrencyDigits = (currency: string | null | undefined) => {
+  const code = currency?.trim().toUpperCase();
+
+  if (!code) return 2;
+
+  try {
+    return currencyDigits(code);
+  } catch {
+    return 2;
+  }
+};
+
+/**
+ * Formats an integer minor-unit amount for display without repeating the currency code:
+ * 3300000 MNT → "33,000.00", 1250 USD → "12.50", 500 JPY → "500", 12500 KWD → "12.500".
+ */
+export const formatMinorAmount = (minor: number, currency?: string | null): string => {
+  const digits = safeCurrencyDigits(currency);
+
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(minor / 10 ** digits);
+};

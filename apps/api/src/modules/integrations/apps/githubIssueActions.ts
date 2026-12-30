@@ -70,8 +70,8 @@ export const createIssue = appAction<GithubKeys, z.output<typeof CreateInput>>({
   description: 'Open an issue in a repository',
   fields: [
     ...REPO_FIELDS,
-    { key: 'title', label: 'Title', type: 'text', required: true },
-    { key: 'body', label: 'Text', type: 'longtext', required: false },
+    { key: 'title', label: 'Title', type: 'text', required: true, displayText: true },
+    { key: 'body', label: 'Text', type: 'longtext', required: false, displayText: true },
     { ...LABELS_FIELD, description: 'Comma separated; labels the repository has' },
     ASSIGNEES_FIELD,
   ],
@@ -116,8 +116,8 @@ export const editIssue = appAction<GithubKeys, z.output<typeof EditInput>>({
   fields: [
     ...REPO_FIELDS,
     ISSUE_NUMBER,
-    { key: 'title', label: 'Title', type: 'text', required: false },
-    { key: 'body', label: 'Text', type: 'longtext', required: false },
+    { key: 'title', label: 'Title', type: 'text', required: false, displayText: true },
+    { key: 'body', label: 'Text', type: 'longtext', required: false, displayText: true },
     choice('state', 'State', GITHUB_ISSUE_STATES, {
       open: 'Open',
       completed: 'Closed as completed',
@@ -234,7 +234,7 @@ export const addComment = appAction<GithubKeys, z.output<typeof CommentInput>>({
   fields: [
     ...REPO_FIELDS,
     THREAD_NUMBER,
-    { key: 'body', label: 'Comment', type: 'longtext', required: true },
+    { key: 'body', label: 'Comment', type: 'longtext', required: true, displayText: true },
   ],
   outputs: [...COMMENT_OUTPUTS],
   input: CommentInput,
@@ -268,7 +268,7 @@ export const editComment = appAction<GithubKeys, z.output<typeof EditCommentInpu
       required: true,
       description: 'The run’s comment, or one an earlier "Add a comment" step gave',
     },
-    { key: 'body', label: 'Comment', type: 'longtext', required: true },
+    { key: 'body', label: 'Comment', type: 'longtext', required: true, displayText: true },
   ],
   outputs: [...COMMENT_OUTPUTS],
   input: EditCommentInput,

@@ -1,3 +1,4 @@
+import type { z } from 'zod';
 import { CONTACT_EVENT_TYPES } from './contactEventTypes';
 import {
   APP_TRIGGER_FAILED_DATA,
@@ -14,6 +15,7 @@ import {
 } from './eventData';
 import { type CoreEventType, event } from './eventTypeInfo';
 import { LOYALTY_CHANGED_DATA } from './loyalty';
+import { type MoneySpec, moneySpecAt } from './payloadFields';
 
 /**
  * Events core publishes (plugins add theirs through their manifest). Webhooks
@@ -169,3 +171,16 @@ export const CORE_EVENT_TYPES = [
     ...INTEGRATION_CHANGED_DATA,
   },
 ] satisfies readonly CoreEventType[];
+
+const CORE_EVENT_PAYLOADS = new Map<string, z.ZodObject>(
+  CORE_EVENT_TYPES.flatMap((item) =>
+    'payload' in item ? [[item.type, item.payload] as const] : [],
+  ),
+);
+
+/** Returns the minor-unit money spec for a core event's payload path, or null if not money. */
+export const eventMoneySpec = (eventType: string, payloadPath: string): MoneySpec | null => {
+  const payload = CORE_EVENT_PAYLOADS.get(eventType);
+
+  return payload ? moneySpecAt(payload, payloadPath) : null;
+};

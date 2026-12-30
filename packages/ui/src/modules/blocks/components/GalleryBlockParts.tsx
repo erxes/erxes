@@ -8,6 +8,7 @@ import { Spinner } from 'erxes-ui/components/spinner';
 import { Switch } from 'erxes-ui/components/switch';
 import { ToggleGroup } from 'erxes-ui/components/toggle-group';
 import type { GalleryImage as GalleryImageValue } from 'erxes-ui/modules/blocks/utils/galleryImages';
+import { imageAlt } from 'erxes-ui/modules/blocks/utils/imageAlt';
 
 const COLUMN_OPTIONS = [2, 3, 4] as const;
 
@@ -34,7 +35,7 @@ export const GalleryImage = ({
   return (
     <img
       src={downloadUrl ?? image.url}
-      alt={image.caption ?? ''}
+      alt={imageAlt(image)}
       className={cn(
         'pointer-events-none block size-full',
         fit === 'cover' ? 'object-cover' : 'object-contain',

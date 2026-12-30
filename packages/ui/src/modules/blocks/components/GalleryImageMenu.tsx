@@ -9,17 +9,18 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'erxes-ui/components/button';
 import { DropdownMenu } from 'erxes-ui/components/dropdown-menu';
-import { GalleryCaptionDialog } from './GalleryCaptionDialog';
+import type { GalleryImageText } from 'erxes-ui/modules/blocks/utils/galleryImages';
+import { GalleryTextDialog } from './GalleryTextDialog';
 
 /** What a gallery's images can do, each by the image's place in the gallery. */
 export type GalleryImageActions = {
   count: number;
   readonly: boolean;
-  /** The caption of the image at each place; empty when it has none. */
-  captions: string[];
+  /** The caption and alt text of the image at each place. */
+  texts: GalleryImageText[];
   onZoom: (index: number) => void;
   onMove: (index: number, by: number) => void;
-  onCaption: (index: number, caption: string) => void;
+  onText: (index: number, text: GalleryImageText) => void;
   onRemove: (index: number) => void;
 };
 
@@ -39,8 +40,8 @@ export const GalleryImageMenu = ({
   children: ReactNode;
 }) => {
   const { t } = useTranslation('ui', { keyPrefix: 'editor' });
-  const { count, readonly, captions, onZoom, onMove, onCaption, onRemove } = actions;
-  const [editingCaption, setEditingCaption] = useState(false);
+  const { count, readonly, texts, onZoom, onMove, onText, onRemove } = actions;
+  const [editingText, setEditingText] = useState(false);
 
   if (readonly) {
     return (
@@ -70,9 +71,9 @@ export const GalleryImageMenu = ({
             <IconZoomIn />
             {t('zoom-image', 'Zoom')}
           </DropdownMenu.Item>
-          <DropdownMenu.Item onClick={() => setEditingCaption(true)}>
+          <DropdownMenu.Item onClick={() => setEditingText(true)}>
             <IconForms />
-            {t('edit-caption', 'Edit caption')}
+            {t('edit-image-text', 'Caption and alt text')}
           </DropdownMenu.Item>
           <DropdownMenu.Item disabled={index === 0} onClick={() => onMove(index, -1)}>
             <IconArrowLeft />
@@ -89,11 +90,11 @@ export const GalleryImageMenu = ({
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu>
-      <GalleryCaptionDialog
-        open={editingCaption}
-        caption={captions[index] ?? ''}
-        onOpenChange={setEditingCaption}
-        onSave={(caption) => onCaption(index, caption)}
+      <GalleryTextDialog
+        open={editingText}
+        text={texts[index] ?? { caption: '', alt: '' }}
+        onOpenChange={setEditingText}
+        onSave={(text) => onText(index, text)}
       />
     </>
   );
