@@ -1,4 +1,11 @@
-import { createContext, type ReactNode, use, useEffect, useEffectEvent, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useEffectEvent,
+  useLayoutEffect,
+  useState,
+} from 'react';
 import { DropOverlay } from '~/modules/assistant/ComposerAttachments';
 import { useFileDrop } from '~/modules/assistant/useFileDrop';
 
@@ -11,7 +18,8 @@ export const useDroppedFiles = (attach: Attach, enabled: boolean) => {
   const setTarget = use(DropTargetContext);
   const onFiles = useEffectEvent(attach);
 
-  useEffect(() => {
+  // Before the conversation is drawn, so files dropped the moment it shows are taken.
+  useLayoutEffect(() => {
     if (!enabled || !setTarget) return;
 
     setTarget((files) => onFiles(files));
