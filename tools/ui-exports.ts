@@ -67,10 +67,15 @@ const pages = [
   ['Cards or chart', 'DisplayMenu, useListDisplay, TListDisplayOption', ''],
   [
     'Record detail',
-    'PanelSection, PanelField, RecordTableInlineCell, RecordPage',
+    'PanelSection, PanelField, RecordFacts, RecordNextStep, RecordPage',
     'ui/src/modules/items/ItemPanel.tsx',
   ],
-  ['Create/edit form', 'PanelFormLayout, PanelFormRow', 'ui/src/modules/items/ItemPanel.tsx'],
+  [
+    'Create/edit form',
+    'PanelFormLayout, PanelFormRow, PanelFormColumns, PanelFormMore',
+    'ui/src/modules/items/ItemPanel.tsx',
+  ],
+  ['Action on a record', 'RecordNextStep, RecordActionForm', ''],
   ['Settings list', 'PageHeader, RecordTable', `${core}settings/tags/TagsSettingsPage.tsx`],
   ['Settings form', 'Form, Switch, ScrollArea', `${core}settings/profile/ProfileSettingsPage.tsx`],
   ['Filters', 'ListFilter, useListFilterParams', 'ui/src/modules/items/ItemsPage.tsx'],

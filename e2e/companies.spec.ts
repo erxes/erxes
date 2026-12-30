@@ -10,7 +10,7 @@ test('a member links a contact to a company', async ({ page, api }) => {
   await page.keyboard.type(`Analytical Engines ${suffix}`);
   await page.getByRole('option', { name: `Analytical Engines ${suffix}` }).click();
   // The person lists the company, and their timeline's link entry names it.
-  await expect(page.getByRole('button', { name: `Analytical Engines ${suffix}` })).toHaveCount(2);
+  await expect(page.getByRole('link', { name: `Analytical Engines ${suffix}` })).toHaveCount(2);
   await expectAccessible(page);
 
   await expect
@@ -21,6 +21,22 @@ test('a member links a contact to a company', async ({ page, api }) => {
 
   // The company lists the person too, and its timeline's link entry names them.
   await page.goto(`/contacts/companies/${company.id}`);
-  await expect(page.getByRole('button', { name: `Charles ${suffix}` })).toHaveCount(2);
+  await expect(page.getByRole('link', { name: `Charles ${suffix}` })).toHaveCount(2);
   await expectAccessible(page);
+
+  // One click on the name opens the person over the company; the company's name leads back.
+  await page.goto(`/contacts/companies?panel=/detail/core:company/${company.id}`);
+
+  const panel = page
+    .getByRole('complementary')
+    .filter({ has: page.getByRole('tab', { name: 'Detail' }) });
+
+  await panel
+    .getByRole('link', { name: `Charles ${suffix}` })
+    .first()
+    .click();
+  await expect(panel.getByRole('heading', { name: `Charles ${suffix}` })).toBeVisible();
+  await expectAccessible(page);
+  await panel.getByRole('button', { name: `Analytical Engines ${suffix}` }).click();
+  await expect(panel.getByRole('heading', { name: `Analytical Engines ${suffix}` })).toBeVisible();
 });

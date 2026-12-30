@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { IBlockEditor } from 'erxes-ui/modules/blocks/types/TextEditor';
-import { parseBlocks } from 'erxes-ui/modules/blocks/utils/parseBlocks';
+import { editorBlocks } from 'erxes-ui/modules/blocks/utils/editorBlocks';
 
 type EditorBlocks = Parameters<IBlockEditor['replaceBlocks']>[1];
 
@@ -34,7 +34,7 @@ export const useEditorValue = ({
       editor.replaceBlocks(editor.document, blocks);
     };
 
-    const parsed = parseBlocks(initialContent);
+    const parsed = editorBlocks(initialContent);
 
     if (parsed) {
       load(parsed);

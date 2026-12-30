@@ -150,7 +150,7 @@ export const DataPanel = ({
   return (
     <aside
       aria-label={t('data', 'Data')}
-      className="flex w-80 shrink-0 flex-col border-l bg-sidebar"
+      className="flex w-80 shrink-0 flex-col border-l bg-sidebar max-md:h-2/5 max-md:w-full max-md:border-t max-md:border-l-0"
     >
       <Header>
         <Input

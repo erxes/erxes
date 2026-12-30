@@ -1,5 +1,5 @@
-import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { IconFilterOff } from '@tabler/icons-react';
+import { useAutoAnimate } from 'erxes-ui/hooks/use-auto-animate';
 import { type ElementType, lazy, type ReactNode, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/button';
@@ -96,7 +96,7 @@ export const ListFilter = <const T extends string = string>({
   recordType,
   ...props
 }: TListFilterProps<T>) => {
-  const [barRef] = useAutoAnimate({ duration: 150 });
+  const barRef = useAutoAnimate(150);
   const host = useListViews();
   const status = props.status ?? (recordType && host && <host.Changes recordType={recordType} />);
 

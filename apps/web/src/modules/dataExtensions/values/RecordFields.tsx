@@ -1,5 +1,6 @@
 import type { AppliesTo, DataExtensionField, DataExtensionValues } from '@erxes/core-contract';
 import { groupApplies } from '@erxes/core-contract/common';
+import { isEmptyValue } from '@erxes/core-contract/dataExtensionConditions';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
@@ -70,10 +71,13 @@ export const RecordFields = ({ recordType, values, appliesTo, ...props }: Record
           key={JSON.stringify(values)}
           {...props}
           values={values}
-          // `values` leaves out the fields the member's role can't see.
+          // `values` leaves out the fields the member's role can't see. A read-only one with no
+          // value says nothing and can't be filled in.
           fields={formFields(data, false).filter(
             (field) =>
-              Object.hasOwn(values, field.key) && (!field.groupId || !skipped.has(field.groupId)),
+              Object.hasOwn(values, field.key) &&
+              !(field.settings.readOnly && isEmptyValue(values[field.key])) &&
+              (!field.groupId || !skipped.has(field.groupId)),
           )}
         />
       )}

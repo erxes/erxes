@@ -30,6 +30,24 @@ export const useItems = () => {
   );
 };
 
+/** Changes an item's fields. A refusal, such as a name already taken, says why. */
+export const useUpdateItem = () => {
+  const { t } = useTranslation('__id__');
+  const queryClient = useQueryClient();
+
+  return useMutation(
+    orpc.items.update.mutationOptions({
+      onError: (error) =>
+        toast({
+          variant: 'destructive',
+          title: t('save-failed', 'Could not save'),
+          description: error.message,
+        }),
+      onSettled: () => queryClient.invalidateQueries({ queryKey: orpc.items.key() }),
+    }),
+  );
+};
+
 /**
  * Deletes an item. It leaves every loaded list at once and comes back if the
  * API refuses; the lists refetch either way.

@@ -8,8 +8,8 @@ import type { IRecordSidePanelTab } from '~/modules/side-panel/recordSidePanelTy
 // Loads with the tab, with the loyalty screens' words, so a contact's panel carries neither.
 const PointsTab = lazyPanelView(async () => (await import('./PointsTab')).PointsTab);
 
-/** The Points tab of a customer's or company's record; none without loyalty.view. */
-export const usePointsTab = (
+/** The Points tab of a customer or company; none without loyalty.view. */
+export const usePointsRelation = (
   ownerType: LoyaltyOwnerType,
   ownerId: string,
 ): IRecordSidePanelTab[] => {

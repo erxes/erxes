@@ -12,8 +12,8 @@ export const findFirstField = (root: Element | null | undefined) =>
  * Puts the cursor in the first field under `ref` when the form opens. For a page or panel whose
  * one job is that form; it doesn't scroll the field into view.
  */
-export const useFocusFirstField = (ref: RefObject<HTMLElement | null>) => {
+export const useFocusFirstField = (ref: RefObject<HTMLElement | null>, enabled = true) => {
   useEffect(() => {
-    findFirstField(ref.current)?.focus({ preventScroll: true });
-  }, [ref]);
+    if (enabled) findFirstField(ref.current)?.focus({ preventScroll: true });
+  }, [ref, enabled]);
 };

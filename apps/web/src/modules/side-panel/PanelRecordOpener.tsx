@@ -1,5 +1,6 @@
 import { RecordOpenerProvider } from 'erxes-ui';
 import type { PropsWithChildren } from 'react';
+import { useRecordHref } from './panelRecordTypes';
 import { PanelOpenRecordContext } from './recordView';
 import { getSidePanelRecordPath, NEW_RECORD_ID, type TRelationEntity } from './sidePanelPaths';
 import { useSidePanel } from './useSidePanel';
@@ -15,6 +16,7 @@ export const PanelRecordOpener = ({
   children,
 }: PropsWithChildren<{ stack?: boolean }>) => {
   const { openRecord, openNewRecord, record, dismissPath } = useSidePanel();
+  const hrefOf = useRecordHref();
   const options = stack ? { stack } : undefined;
 
   return (
@@ -25,6 +27,7 @@ export const PanelRecordOpener = ({
       }
       current={record?.contentId === NEW_RECORD_ID ? null : record}
       dismiss={(entity) => dismissPath(getSidePanelRecordPath(entity))}
+      hrefOf={hrefOf}
     >
       <PanelOpenRecordContext value={(entity: TRelationEntity) => openRecord(entity)}>
         {children}

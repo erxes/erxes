@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 
 /** The next page of a list, as an infinite query has it. */
 export type NextPage = {
@@ -12,12 +12,11 @@ export type NextPage = {
  * element after the last row; it fires 200px early.
  */
 export const useLoadOnScroll = (pages: NextPage | undefined) => {
-  const sentinel = useRef<HTMLDivElement>(null);
+  // State, not a ref object: an end that comes back, such as after an error, is watched again.
+  const [node, sentinel] = useState<HTMLDivElement | null>(null);
   const { hasNextPage = false, isFetchingNextPage = false, fetchNextPage } = pages ?? {};
 
   useEffect(() => {
-    const node = sentinel.current;
-
     if (!node || !hasNextPage || !fetchNextPage) return;
 
     const observer = new IntersectionObserver(
@@ -30,7 +29,7 @@ export const useLoadOnScroll = (pages: NextPage | undefined) => {
     observer.observe(node);
 
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [node, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return sentinel;
 };

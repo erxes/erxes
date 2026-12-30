@@ -166,8 +166,9 @@ export type TFieldGroupLimit = {
 
 /**
  * A record type a plugin shows in core's side panel. Core draws the panel as it draws a
- * customer's: header with Back, expand and close, the tabs (Detail, the type's own `tabs`,
- * Fields, every allowed plugin's relation tabs for it, Activity), resizing, the address
+ * customer's: a bar with Back, the records it was opened from, expand and close; the heading
+ * (`Title`, `Subtitle`); the tabs (Detail, the type's own `tabs`, Fields, Activity, then every
+ * allowed plugin's relation tabs for it), resizing, the address
  * `?panel=/detail/<contentType>/<id>`, drafts. The plugin fills the slots. Open one with
  * `useOpenRecord().open({ contentType, contentId })`, a draft with `openNew(contentType)`.
  */
@@ -187,11 +188,25 @@ export type TPanelRecordType = {
    * under its `path`, that renders `<RecordPage contentType contentId />`.
    */
   detailPath: (contentId: string) => string;
-  /** The header's title: the record's name, editable in place if the plugin wants. */
+  /** The record's name, large under the header, editable in place if the plugin wants. */
   Title: React.ComponentType<TRecordSlotProps>;
+  /**
+   * The line under the name: the status, changed in place, and whom the record is for, as a
+   * `ContactLink`, so a click reaches the customer.
+   */
+  Subtitle?: React.ComponentType<TRecordSlotProps>;
+  /**
+   * What leads the record, above its fields: `RecordFacts` (two to four key figures) and
+   * `RecordNextStep` (what to do now), which a `RecordActionForm` replaces while an action asks
+   * something. Core spaces what it renders; render nothing when there is nothing to say.
+   */
+  Summary?: React.ComponentType<TRecordSlotProps>;
   /** The header's own actions (a "more" menu), before expand and close. */
   Actions?: React.ComponentType<TRecordSlotProps>;
-  /** The Detail tab: `PanelSection`s of `PanelField` rows. */
+  /**
+   * The Detail tab: what the record is made of (an order's lines, a description) first, then
+   * `PanelSection`s of `PanelField` rows, the empty ones marked `empty`.
+   */
   Detail: React.ComponentType<TRecordSlotProps>;
   tabs?: TRecordTab[];
   /**
@@ -219,8 +234,10 @@ export type TPanelRecordType = {
 export type TRelationTabProps = TRecordSlotProps & TRecordContacts;
 
 /**
- * A plugin's tab on other records' panels, listing its own records.
+ * A plugin's list of its own records on other records' panels.
  * It lists the plugin's own records of the same customers and companies: a customer's deals.
+ * Core shows `component` as a tab after the record's own; the member drags them into order, and
+ * those a narrow row has no room for wait behind "+N More".
  * Shown on the record types `hosts` names: core's customers or companies (their contacts are
  * themselves), and plugin record types that give `contacts` (a task's deals). A record clicked in it opens
  * on top in the same panel (`useOpenRecord().open`), and Back returns. `core:agent` adds it as a

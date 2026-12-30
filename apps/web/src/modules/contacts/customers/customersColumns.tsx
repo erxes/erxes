@@ -115,7 +115,9 @@ const identityColumns = (t: (key: string) => string): RecordTableColumnDef<Custo
   {
     id: 'avatar',
     accessorKey: 'avatarUrl',
-    header: () => <RecordTable.InlineHead icon={IconUser} label="" />,
+    header: () => (
+      <RecordTable.InlineHead iconOnly icon={IconUser} label={t('customer.add.picture')} />
+    ),
     cell: ({ row }) => {
       const { avatarUrl, firstName, lastName } = row.original;
 

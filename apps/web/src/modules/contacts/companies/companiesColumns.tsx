@@ -114,7 +114,9 @@ const identityColumns = (t: (key: string) => string): RecordTableColumnDef<Compa
   {
     id: 'avatar',
     accessorKey: 'avatarUrl',
-    header: () => <RecordTable.InlineHead icon={IconBuilding} label="" />,
+    header: () => (
+      <RecordTable.InlineHead iconOnly icon={IconBuilding} label={t('field.picture')} />
+    ),
     cell: ({ row }) => (
       <div className="flex h-8 items-center justify-center">
         <Avatar>

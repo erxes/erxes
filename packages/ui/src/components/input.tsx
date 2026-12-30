@@ -31,6 +31,8 @@ export const inputVariants = cva(
         file: 'file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground',
         search:
           '[&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none [&::-webkit-search-results-button]:appearance-none [&::-webkit-search-results-decoration]:appearance-none',
+        // The calendar icon sits at the end, as a picker's arrow does.
+        date: '[&::-webkit-calendar-picker-indicator]:ml-auto',
         default: '',
         number:
           '[&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
@@ -60,6 +62,13 @@ export type InputProps = React.InputHTMLAttributes<HTMLInputElement> &
   Except<VariantProps<typeof inputVariants>, 'type'>;
 
 const PICKER_TYPES = new Set(['date', 'datetime-local', 'month', 'week', 'time']);
+
+/** The `inputVariants` type an input's `type` takes. */
+const inputLook = (type?: string) => {
+  if (type === 'file' || type === 'search') return type;
+
+  return type && PICKER_TYPES.has(type) ? 'date' : 'default';
+};
 
 /**
  * Opens a date or time input's picker on a click anywhere in it: Chrome opens it only from the
@@ -96,7 +105,7 @@ const InputMain = ({
       autoComplete="off"
       className={cn(
         inputVariants({
-          type: type === 'file' ? 'file' : type === 'search' ? 'search' : 'default',
+          type: inputLook(type),
           variant,
           text,
         }),

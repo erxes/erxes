@@ -17,12 +17,13 @@ const cellTriggerVariants = cva(
         // A value beside its label in a side panel: rounded on hover, regular weight.
         field: 'rounded-sm font-normal',
         // The record's name at the top of a side panel.
-        title: 'rounded-sm px-1',
-        // A standalone field: the drop shadow of an input.
-        input: 'rounded-sm shadow-xs',
+        title:
+          'h-auto min-h-9 rounded-sm px-1 py-1 text-lg leading-6 font-semibold whitespace-normal',
+        // A standalone field: the drop shadow of an input, and a form's edge and height in one.
+        input: 'min-h-(--control-height) rounded-sm shadow-xs',
       },
-      // Shows a placeholder, not a value.
-      empty: { true: 'text-muted-foreground' },
+      // Shows a placeholder, not a value; dark enough to read on the ground a hover gives it.
+      empty: { true: 'text-muted-foreground hover:text-foreground' },
       /** `highlight` marks a value to fill in on a pale yellow ground (3.x's counted quantities). */
       tint: { none: '', highlight: 'bg-tint-highlight' },
     },

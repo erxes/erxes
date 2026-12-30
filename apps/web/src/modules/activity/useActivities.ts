@@ -113,9 +113,9 @@ const entryPages = (query: UseInfiniteQueryResult<InfiniteData<{ data: Activity[
   retry: () => void query.refetch(),
   /** Showing older results while a filter's arrive. */
   updating: query.isPlaceholderData,
-  hasMore: query.hasNextPage,
-  loadingMore: query.isFetchingNextPage,
-  loadMore: () => void query.fetchNextPage(),
+  hasNextPage: query.hasNextPage,
+  isFetchingNextPage: query.isFetchingNextPage,
+  fetchNextPage: query.fetchNextPage,
 });
 
 export type TimelinePages = ReturnType<typeof entryPages>;

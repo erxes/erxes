@@ -35,12 +35,15 @@ Only what something uses:
   through TanStack query options, so erxes-ui imports nothing from core.
 - core's records in `src/modules/records`: `ContactLink` (a customer or company by id, read
   through `contactQueries` from `@erxes/core-contract/client`) and `useOpenRecord`, which open a
-  record or a draft in web's side panel through the `RecordOpenerProvider` web mounts, and
-  `RecordPage`, a record on its own page.
-- the record panel's rows in `src/modules/record-panel`, which web's side panel and the slots
-  of a plugin's record types (`IUIConfig.recordTypes`) both fill it with: `PanelSection`,
-  `PanelField`, `PanelFormRow`, `PanelFormLayout`, `PanelLabel`, the description field and
-  editor, and `usePanelExpanded`. The panel itself (header, tabs, resize) is web's.
+  record or a draft in web's side panel through the `RecordOpenerProvider` web mounts,
+  `RecordLink` and `RecordChip`, a name that is a link to its record, `MemberLink`, whose name
+  opens the member's card, and `RecordPage`, a record on its own page.
+- the record panel's parts in `src/modules/record-panel`, which web's records and the slots
+  of a plugin's record types (`IUIConfig.recordTypes`) are both made of: `RecordFacts`,
+  `RecordNextStep` and `RecordActionForm` first, then `PanelSection`, `PanelField`,
+  `PanelLabel`, the description field and editor, the form's `PanelFormLayout`,
+  `PanelFormRow`, `PanelFormColumns` and `PanelFormMore`, and `usePanelExpanded`. The frame
+  itself (header bar, heading, tabs, columns, resize) is web's.
 - a list's bar in `src/modules/list`: `ViewBar`, `DisplayMenu` with `useListDisplay`, and
   `ListFilter` with `useListFilterParams` and its empty state `ListFilterEmpty`. `ListFilter` draws core's filter bar itself, with or
   without web: its `member` fields pick from `members` (`memberQueries` from
@@ -49,8 +52,8 @@ Only what something uses:
   same bar and the condition editor under its advanced filter (`ConditionsEditor`,
   `src/modules/conditions`).
 - what the host app provides at startup, rendered through `hostComponent`
-  (`src/utils/host-component.tsx`): `setRecordTimeline` and `setRecordPage`. Outside erxes they
-  render nothing.
+  (`src/utils/host-component.tsx`): `setRecordTimeline`, `setRecordPage`, `setMemberCard` and
+  the other `set…` exports. Outside erxes they render nothing.
 
 Anything else is removed, not kept "in case". Before you remove an export, check the HR plugin
 UI and `.agents/skills/plugin-contract/SKILL.md`.

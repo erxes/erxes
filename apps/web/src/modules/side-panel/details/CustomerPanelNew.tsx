@@ -1,17 +1,6 @@
 import { CustomerSex } from '@erxes/core-contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  type Icon,
-  IconBriefcase,
-  IconBuilding,
-  IconCalendar,
-  IconGenderBigender,
-  IconHash,
-  IconMail,
-  IconPhone,
-  IconUser,
-} from '@tabler/icons-react';
-import {
   ContactRelationInput,
   DatePicker,
   Form,
@@ -21,6 +10,8 @@ import {
   useSexLabels,
   useToast,
   toIsoDay,
+  PanelFormColumns,
+  PanelFormMore,
   PanelFormRow,
 } from 'erxes-ui';
 import { useState } from 'react';
@@ -97,16 +88,6 @@ type TTextCode =
   | 'code'
   | 'position';
 
-const TEXT_FIELD_ICONS: Record<TTextCode, Icon> = {
-  firstName: IconUser,
-  middleName: IconUser,
-  lastName: IconUser,
-  primaryEmail: IconMail,
-  primaryPhone: IconPhone,
-  code: IconHash,
-  position: IconBriefcase,
-};
-
 // The keyboard and the browser's checks each field gets; the contact's, not the member's, so no autofill.
 const TEXT_FIELD_TYPES: Partial<Record<TTextCode, 'email' | 'tel'>> = {
   primaryEmail: 'email',
@@ -120,18 +101,8 @@ const TextRow = ({ code, label }: { code: TTextCode; label: string }) => {
   const { register, formState } = useFormContext<TCustomerForm>();
 
   return (
-    <PanelFormRow
-      icon={TEXT_FIELD_ICONS[code]}
-      label={label}
-      error={formState.errors[code]?.message}
-    >
-      <Input
-        {...register(code)}
-        type={TEXT_FIELD_TYPES[code]}
-        placeholder={label}
-        variant="bordered"
-        text="sm"
-      />
+    <PanelFormRow label={label} error={formState.errors[code]?.message}>
+      <Input {...register(code)} type={TEXT_FIELD_TYPES[code]} variant="bordered" text="sm" />
     </PanelFormRow>
   );
 };
@@ -142,7 +113,7 @@ const SexRow = () => {
   const labels = useSexLabels();
 
   return (
-    <PanelFormRow icon={IconGenderBigender} label={t('pronoun', 'Pronoun')}>
+    <PanelFormRow label={t('pronoun', 'Pronoun')}>
       <Form.Field
         control={control}
         name="sex"
@@ -173,11 +144,7 @@ const BirthDateRow = () => {
   const { control, formState } = useFormContext<TCustomerForm>();
 
   return (
-    <PanelFormRow
-      icon={IconCalendar}
-      label={t('birth-date', 'Birth date')}
-      error={formState.errors.birthDate?.message}
-    >
+    <PanelFormRow label={t('birth-date', 'Birth date')} error={formState.errors.birthDate?.message}>
       <Form.Field
         control={control}
         name="birthDate"
@@ -254,9 +221,9 @@ const useCustomerSave = (
 };
 
 /**
- * A customer (or lead, `defaults.state`) not created yet, drawn like its
- * Detail tab: nothing saved until Save. The customer then replaces the
- * draft; Cancel leaves nothing behind.
+ * A customer (or lead, `defaults.state`) not created yet: who they are and how to reach them,
+ * the rest behind "More details". Nothing is saved until Save; the customer then replaces the
+ * draft. Cancel leaves nothing behind.
  */
 export const CustomerPanelNew = () => {
   const { t } = useTranslation('contact', { keyPrefix: 'customer' });
@@ -292,11 +259,15 @@ export const CustomerPanelNew = () => {
       saving={saving}
       saveLabel={isLead ? addT('create-lead', 'Create lead') : addT('create', 'Create customer')}
     >
-      <ContactAvatarRow label={addT('picture', 'Picture')} />
-      <TextRow code="firstName" label={addT('first-name', 'First name')} />
-      <TextRow code="middleName" label={addT('middle-name', 'Middle name')} />
-      <TextRow code="lastName" label={addT('last-name', 'Last name')} />
-      <PanelFormRow icon={IconBuilding} label={t('company', 'Company')}>
+      <PanelFormColumns>
+        <TextRow code="firstName" label={addT('first-name', 'First name')} />
+        <TextRow code="lastName" label={addT('last-name', 'Last name')} />
+      </PanelFormColumns>
+      <PanelFormColumns>
+        <TextRow code="primaryPhone" label={addT('phone', 'Phone')} />
+        <TextRow code="primaryEmail" label={addT('email', 'Email')} />
+      </PanelFormColumns>
+      <PanelFormRow label={t('company', 'Company')}>
         <ContactRelationInput
           kind="company"
           value={companyIds}
@@ -307,18 +278,22 @@ export const CustomerPanelNew = () => {
           disabled={saving}
         />
       </PanelFormRow>
-      <TextRow code="primaryEmail" label={addT('email', 'Email')} />
-      <TextRow code="primaryPhone" label={addT('phone', 'Phone')} />
       <ContactOwnerRow label={t('owner', 'Owner')} />
-      <TextRow code="code" label={addT('code', 'Code')} />
-      <TextRow code="position" label={t('position', 'Position')} />
-      <SexRow />
-      <BirthDateRow />
-      <ContactDescriptionRow
-        label={addT('description', 'Description')}
-        scope="side-panel-customer-new.description"
-      />
       <CreateValues asked={data.asked} draft={data.draft} disabled={saving} />
+      <PanelFormMore>
+        <ContactAvatarRow label={addT('picture', 'Picture')} />
+        <PanelFormColumns>
+          <TextRow code="middleName" label={addT('middle-name', 'Middle name')} />
+          <TextRow code="code" label={addT('code', 'Code')} />
+          <SexRow />
+          <BirthDateRow />
+        </PanelFormColumns>
+        <TextRow code="position" label={t('position', 'Position')} />
+        <ContactDescriptionRow
+          label={addT('description', 'Description')}
+          scope="side-panel-customer-new.description"
+        />
+      </PanelFormMore>
     </NewContactForm>
   );
 };

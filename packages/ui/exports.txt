@@ -33,6 +33,7 @@ type FileStorageAdapter
 type IUIConfig
 type IntegrationLogoProps
 type Member
+type MemberCardProps
 type MemberQueries
 type MultiSelectOption
 type NextPage
@@ -91,11 +92,13 @@ type TRecordDraftProps
 type TRecordExtension
 type TRecordExtensionContacts
 type TRecordExtensionProps
+type TRecordFact
 type TRecordSection
 type TRecordSectionProps
 type TRecordSlotProps
 type TRecordTab
 type TRecordTableSort
+type TRecordTone
 type TRelationTab
 type TRelationTabProps
 type TViewTabsProps
@@ -200,7 +203,9 @@ value PanelDescriptionField
 value PanelExpansionContext
 value PanelField
 value PanelFieldTrigger
+value PanelFormColumns
 value PanelFormLayout
+value PanelFormMore
 value PanelFormRow
 value PanelLabel
 value PanelSection
@@ -213,10 +218,14 @@ value PrintProductLabels
 value ProductsInline
 value RadioGroup
 value ReceiptPrintSettings
+value RecordActionForm
 value RecordCardExtensions
 value RecordChip
 value RecordExtensions
+value RecordFacts
+value RecordLink
 value RecordList
+value RecordNextStep
 value RecordOpenerProvider
 value RecordPage
 value RecordPanelProvider
@@ -307,6 +316,7 @@ value setConnectionPicker
 value setDraftExtensions
 value setFileStorage
 value setIntegrationLogo
+value setMemberCard
 value setPluginRuntime
 value setPrintProductLabels
 value setReceiptPrintSettings

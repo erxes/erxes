@@ -31,6 +31,34 @@ vi.mock('~/modules/auth/session', async () => {
 
 const CREATED = '2026-11-01T00:00:00.000Z';
 
+/** The browser's scroll watcher; what it returns brings every watched list end into view. */
+const watchScroll = () => {
+  const reports = new Set<() => void>();
+
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      private readonly inView: () => void;
+
+      constructor(report: (entries: { isIntersecting: boolean }[]) => void) {
+        this.inView = () => report([{ isIntersecting: true }]);
+      }
+
+      observe() {
+        reports.add(this.inView);
+      }
+
+      disconnect() {
+        reports.delete(this.inView);
+      }
+    },
+  );
+
+  return () => {
+    for (const report of reports) report();
+  };
+};
+
 /** What a customer and a company have alike. */
 const record = {
   avatarUrl: null,
@@ -261,7 +289,9 @@ describe('the Points tab', { timeout: 20_000 }, () => {
     expect([asked?.get('ownerType'), asked?.get('ownerId')]).toEqual(['customer', BAT_ID]);
   });
 
-  it('loads older changes on demand', async () => {
+  it('loads older changes as the list scrolls to its end', async () => {
+    const reachEnd = watchScroll();
+
     serve();
     answers.set('GET /loyalty/programs', () => ({ data: [CLUB] }));
     answers.set('GET /loyalty/balance', () => ({ data: [balance()] }));
@@ -272,15 +302,14 @@ describe('the Points tab', { timeout: 20_000 }, () => {
     );
 
     await tab('Club points');
-    await vi.waitFor(() => expect(control('Show older')).toBeDefined());
-    expect(document.body.textContent).toContain('+20');
+    await shows('+20');
     expect(document.body.textContent).not.toContain('Expired');
 
-    await click(control('Show older'));
-
-    await shows('Expired');
+    await vi.waitFor(() => {
+      reachEnd();
+      expect(document.body.textContent).toContain('Expired');
+    });
     expect(callsTo('GET', '/loyalty/entries')[1]?.query.get('cursor')).toBe('page-2');
-    expect(control('Show older')).toBeUndefined();
   });
 
   it('points a member who manages programmes to the first, when there is none', async () => {

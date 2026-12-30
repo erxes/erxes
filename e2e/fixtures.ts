@@ -3,7 +3,13 @@ import { CORE_API_PREFIX, coreContract } from '@erxes/core-contract';
 import { createORPCClient } from '@orpc/client';
 import type { ContractRouterClient } from '@orpc/contract';
 import { OpenAPILink } from '@orpc/openapi-client/fetch';
-import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  test as base,
+  expect,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 
@@ -88,6 +94,15 @@ export const expectAccessibleInBothThemes = async (page: Page) => {
   await showTheme('dark');
   await expectAccessible(page);
   await showTheme('light');
+};
+
+/** Opens every section's empty fields, which wait behind "Show N empty fields". */
+export const showEmptyFields = async (scope: Page | Locator) => {
+  const folded = scope.getByRole('button', { name: /^Show \d+ empty fields?$/u });
+
+  await expect(folded.first()).toBeVisible();
+
+  while ((await folded.count()) > 0) await folded.first().click();
 };
 
 export const test = base.extend<{ api: ReturnType<typeof coreClient>; closesContexts: void }>({

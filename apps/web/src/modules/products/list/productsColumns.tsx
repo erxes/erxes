@@ -163,7 +163,9 @@ const createColumns = (t: Translate): RecordTableColumnDef<Product>[] => [
   RecordTable.checkboxColumnOf<Product>(),
   {
     id: 'image',
-    header: () => <RecordTable.InlineHead icon={IconPhoto} label="" />,
+    header: () => (
+      <RecordTable.InlineHead iconOnly icon={IconPhoto} label={t('fields.images', 'Images')} />
+    ),
     cell: ({ row }) => <ImageCell product={row.original} />,
     size: 34,
   },

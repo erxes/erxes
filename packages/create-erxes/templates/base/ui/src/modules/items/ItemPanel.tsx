@@ -1,74 +1,60 @@
+import { memberQueries } from '@erxes/core-contract/client';
 import { isDefinedError } from '@orpc/client';
-import { IconAlignLeft, IconLetterCase } from '@tabler/icons-react';
+import { IconAlignLeft, IconTag } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Input,
+  MemberLink,
+  PanelField,
   PanelFormLayout,
   PanelFormRow,
   PanelSection,
   Skeleton,
   Spinner,
   Textarea,
+  TextField,
   type TRecordDraftProps,
   type TRecordSlotProps,
+  useFormat,
 } from 'erxes-ui';
-import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { orpc } from '~/orpc.ts';
-import type { Item } from './useItems.ts';
+import { useUpdateItem } from './useItems.ts';
 
 const textOf = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : '');
 
 /**
- * An item's fields in core's form rows: a new one (`item` undefined) or a change to one.
- * Nothing saves until Save; ITEM_NAME_TAKEN shows under the name.
+ * A new item in core's side panel, under its "New item" header. Nothing saves until Save, which
+ * puts the item in its place; ITEM_NAME_TAKEN shows under the name.
  */
-const ItemForm = ({
-  item,
-  onSaved,
-  onCancel,
-}: {
-  item?: Item;
-  onSaved?: (item: Item) => void;
-  /** Without it, Cancel puts the fields back. */
-  onCancel?: () => void;
-}) => {
+export const ItemNew = ({ onCreated, onCancel }: TRecordDraftProps) => {
   const { t } = useTranslation('__id__');
   const queryClient = useQueryClient();
-  const formRef = useRef<HTMLFormElement>(null);
 
-  const onSuccess = (saved: Item) => {
-    void queryClient.invalidateQueries({ queryKey: orpc.items.key() });
-    onSaved?.(saved);
-  };
-
-  const create = useMutation(orpc.items.create.mutationOptions({ onSuccess }));
-  const update = useMutation(orpc.items.update.mutationOptions({ onSuccess }));
-  const { error, isPending } = item ? update : create;
+  const { mutate, error, isPending } = useMutation(
+    orpc.items.create.mutationOptions({
+      onSuccess: (item) => {
+        void queryClient.invalidateQueries({ queryKey: orpc.items.key() });
+        onCreated(item.id);
+      },
+    }),
+  );
 
   const takenName =
     isDefinedError(error) && error.code === 'ITEM_NAME_TAKEN' ? error.data.name : null;
 
-  const save = (form: FormData) => {
-    const fields = {
-      name: textOf(form.get('name')),
-      description: textOf(form.get('description')),
-    };
-
-    if (item) update.mutate({ id: item.id, ...fields });
-    else create.mutate(fields);
-  };
+  const save = (form: FormData) =>
+    mutate({ name: textOf(form.get('name')), description: textOf(form.get('description')) });
 
   return (
-    <form ref={formRef} action={save} className="flex min-h-0 flex-1 flex-col">
+    <form action={save} className="flex min-h-0 flex-1 flex-col">
       <PanelFormLayout
-        onCancel={onCancel ?? (() => formRef.current?.reset())}
+        onCancel={onCancel}
         saving={isPending}
-        saveLabel={item ? t('save', 'Save') : t('create', 'Create item')}
+        saveLabel={t('create', 'Create item')}
       >
         <PanelFormRow
           label={t('name', 'Name')}
-          icon={IconLetterCase}
           required
           error={
             takenName === null
@@ -76,21 +62,13 @@ const ItemForm = ({
               : t('name-taken', 'Another item is already called {{name}}.', { name: takenName })
           }
         >
-          <Input
-            name="name"
-            required
-            defaultValue={item?.name}
-            placeholder={t('name', 'Name')}
-            aria-invalid={takenName !== null}
-            variant="bordered"
-            text="sm"
-          />
+          <Input name="name" required />
         </PanelFormRow>
-        <PanelFormRow label={t('description', 'Description')} icon={IconAlignLeft}>
-          <Textarea name="description" defaultValue={item?.description} />
+        <PanelFormRow label={t('description', 'Description')}>
+          <Textarea name="description" />
         </PanelFormRow>
         {error && !isDefinedError(error) && (
-          <p role="alert" className="text-xs text-destructive">
+          <p role="alert" className="text-sm text-destructive">
             {error.message}
           </p>
         )}
@@ -99,42 +77,70 @@ const ItemForm = ({
   );
 };
 
-/** A new item in core's side panel, under its "New item" header; Save puts the item in its place. */
-export const ItemNew = ({ onCreated, onCancel }: TRecordDraftProps) => (
-  <ItemForm onSaved={(item) => onCreated(item.id)} onCancel={onCancel} />
-);
-
 /** The item the panel shows; its slots share this one query. */
 const useItem = (contentId: string) =>
   useQuery(orpc.items.get.queryOptions({ input: { id: contentId } }));
 
-/** The panel header's title: the item's name. */
+/** The record's heading: the item's name. */
 export const ItemTitle = ({ contentId }: TRecordSlotProps) => {
   const item = useItem(contentId);
 
-  if (item.isPending) return <Skeleton className="h-4 w-32" />;
+  if (item.isPending) return <Skeleton className="h-5 w-40" />;
 
-  return <span className="truncate">{item.data?.name ?? item.error?.message}</span>;
+  return item.data?.name ?? item.error?.message;
 };
 
-/** The Detail tab: the item's fields, changed in place and saved with Save. */
+/** The line under the name: who added the item, whose name opens their card, and when. */
+export const ItemSubtitle = ({ contentId }: TRecordSlotProps) => {
+  const item = useItem(contentId).data;
+  const format = useFormat();
+
+  if (!item) return null;
+
+  return (
+    <>
+      <MemberLink memberId={item.createdBy} members={memberQueries} />
+      <span className="text-muted-foreground">{format.dateTime(item.updatedAt)}</span>
+    </>
+  );
+};
+
+/** The Detail tab: the item's fields, each changed in place. An empty one waits behind a line. */
 export const ItemDetail = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('__id__');
   const item = useItem(contentId);
+  const update = useUpdateItem();
 
   if (item.isPending) return <Spinner area="lg" />;
 
   if (item.isError) {
     return (
-      <p role="alert" className="p-3 text-xs text-destructive">
+      <p role="alert" className="p-4 text-sm text-destructive">
         {item.error.message}
       </p>
     );
   }
 
+  const { id, name, description } = item.data;
+
   return (
     <PanelSection title={t('item', 'Item')}>
-      <ItemForm item={item.data} />
+      <PanelField icon={IconTag} label={t('name', 'Name')}>
+        <TextField
+          variant="field"
+          value={name}
+          onSave={(next) => update.mutate({ id, name: next })}
+        />
+      </PanelField>
+      <PanelField icon={IconAlignLeft} label={t('description', 'Description')} empty={!description}>
+        <TextField
+          multiline
+          variant="field"
+          value={description}
+          placeholder={t('empty', 'Empty')}
+          onSave={(next) => update.mutate({ id, description: next })}
+        />
+      </PanelField>
     </PanelSection>
   );
 };

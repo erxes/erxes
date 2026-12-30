@@ -69,8 +69,8 @@ const selectTriggerVariants = cva(
         flush: 'rounded-none shadow-none',
         // Rounded with no drop shadow: a picker inside a cell's editor popover.
         flat: 'shadow-none',
-        // A value beside its label in a side panel row: small regular text, a ground on hover.
-        field: 'rounded-sm px-2 text-xs font-normal shadow-none hover:bg-accent',
+        // A value beside its label in a side panel row: regular weight, a ground on hover.
+        field: 'h-8 rounded-sm px-2 font-normal shadow-none hover:bg-accent',
       },
     },
     defaultVariants: { variant: 'default' },

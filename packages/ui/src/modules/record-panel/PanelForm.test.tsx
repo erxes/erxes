@@ -7,7 +7,7 @@ import { Popover } from '../../components/popover';
 import { Select } from '../../components/select';
 import { setupDomRender } from '../../lib/render-in-dom';
 import { Editor } from '../blocks/components/Editor';
-import { PanelFormLayout, PanelFormRow } from './PanelForm';
+import { PanelFormLayout, PanelFormMore, PanelFormRow } from './PanelForm';
 import { PanelExpansionContext } from './panelExpansion';
 
 const render = setupDomRender();
@@ -180,9 +180,65 @@ describe('PanelFormRow', () => {
   });
 });
 
-const layout = (onCancel: () => void) => (
+/** A form whose size, under "More details", is wrong each time it is saved. */
+const SizeForm = ({ readOnly }: { readOnly?: boolean }) => {
+  const [error, setError] = useState<string>();
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        setError('Enter a number');
+      }}
+    >
+      <PanelFormLayout readOnly={readOnly} onCancel={() => undefined}>
+        <PanelFormMore>
+          <PanelFormRow label="Size" error={error}>
+            <Input />
+          </PanelFormRow>
+        </PanelFormMore>
+      </PanelFormLayout>
+    </form>
+  );
+};
+
+const more = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>('[role=button][aria-expanded]');
+
+const isOpen = (container: HTMLElement) => more(container)?.getAttribute('aria-expanded');
+
+const save = (container: HTMLElement) =>
+  act(async () => container.querySelector('form')?.requestSubmit());
+
+describe('PanelFormMore', () => {
+  it('opens on an error inside it, and again when saved with the same error', async () => {
+    const container = render(<SizeForm />);
+
+    expect(isOpen(container)).toBe('false');
+
+    await save(container);
+    expect(isOpen(container)).toBe('true');
+
+    act(() => more(container)?.click());
+    expect(isOpen(container)).toBe('false');
+
+    await save(container);
+    expect(isOpen(container)).toBe('true');
+  });
+
+  it('opens for a member who may only look', () => {
+    const container = render(<SizeForm readOnly />);
+
+    expect(more(container)?.matches(':disabled')).toBe(false);
+
+    act(() => more(container)?.click());
+    expect(isOpen(container)).toBe('true');
+  });
+});
+
+const layout = (onCancel: () => void, focusFirst?: boolean) => (
   <form>
-    <PanelFormLayout onCancel={onCancel}>
+    <PanelFormLayout onCancel={onCancel} focusFirst={focusFirst}>
       <PanelFormRow label="Picture">
         <button type="button">Upload</button>
       </PanelFormRow>
@@ -198,6 +254,25 @@ describe('PanelFormLayout', () => {
     const container = render(layout(() => undefined));
 
     expect(document.activeElement).toBe(container.querySelector('input'));
+  });
+
+  it('leaves the cursor alone in a saved record’s form', () => {
+    const container = render(layout(() => undefined, false));
+
+    expect(document.activeElement).not.toBe(container.querySelector('input'));
+  });
+
+  it('shows its rows without the buttons, and disabled, to a member who may only look', () => {
+    const container = render(
+      <PanelFormLayout readOnly onCancel={() => undefined}>
+        <PanelFormRow label="Name" htmlFor="name">
+          <Input id="name" defaultValue="News" />
+        </PanelFormRow>
+      </PanelFormLayout>,
+    );
+
+    expect(container.querySelector('input')?.closest('fieldset')?.disabled).toBe(true);
+    expect(container.querySelector('button')).toBeNull();
   });
 
   it('leaves on Escape while nothing was typed', () => {

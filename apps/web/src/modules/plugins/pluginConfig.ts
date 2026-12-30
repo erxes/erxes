@@ -226,6 +226,8 @@ const recordTypeSchema = (name: string, bases: string[]) =>
         `does not give a page under ${bases.join('/ or ')}/`,
       ),
     Title: component<TRecordSlotProps>(),
+    Subtitle: component<TRecordSlotProps>().optional(),
+    Summary: component<TRecordSlotProps>().optional(),
     Actions: component<TRecordSlotProps>().optional(),
     Detail: component<TRecordSlotProps>(),
     tabs: z.array(RecordTab).optional(),

@@ -1,4 +1,3 @@
-import { IconAlignLeft, IconPhoto, IconUserCircle } from '@tabler/icons-react';
 import { Editor, Form, SelectMember, useToast, PanelFormLayout, PanelFormRow } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -87,7 +86,7 @@ export const ContactAvatarRow = ({ label }: { label: string }) => {
   const { control } = useFormContext<ContactFormFields>();
 
   return (
-    <PanelFormRow icon={IconPhoto} label={label}>
+    <PanelFormRow label={label}>
       <Form.Field
         control={control}
         name="avatarUrl"
@@ -101,14 +100,13 @@ export const ContactOwnerRow = ({ label }: { label: string }) => {
   const { control } = useFormContext<ContactFormFields>();
 
   return (
-    <PanelFormRow icon={IconUserCircle} label={label}>
+    <PanelFormRow label={label}>
       <Form.Field
         control={control}
         name="ownerId"
         render={({ field }) => (
           <Form.Control>
             <SelectMember.Field
-              placeholder={label}
               value={field.value}
               members={memberQueries}
               onValueChange={(value) => field.onChange(value ?? '')}
@@ -140,27 +138,16 @@ export type ContactDescription = ReturnType<typeof useContactDescription>;
 /** The description editor under a new contact's rows, with its error. */
 export const ContactDescriptionRow = ({ label, scope }: { label: string; scope: string }) => {
   const { control, formState } = useFormContext<ContactFormFields>();
-  const error = formState.errors.description?.message;
 
   return (
-    <div className="flex flex-col gap-1.5 pt-2">
-      <span className="flex items-center gap-1.5 text-xs font-medium text-accent-foreground">
-        <IconAlignLeft className="size-3.5" aria-hidden="true" />
-        {label}
-      </span>
+    <PanelFormRow label={label} error={formState.errors.description?.message}>
       <Form.Field
         control={control}
         name="description"
         render={({ field }) => (
-          <Editor
-            initialContent={field.value}
-            onChange={field.onChange}
-            scope={scope}
-            label={label}
-          />
+          <Editor initialContent={field.value} onChange={field.onChange} scope={scope} />
         )}
       />
-      {error && <span className="text-xs text-destructive-text">{error}</span>}
-    </div>
+    </PanelFormRow>
   );
 };

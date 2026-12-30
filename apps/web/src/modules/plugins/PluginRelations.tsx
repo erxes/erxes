@@ -1,7 +1,7 @@
-import { Spinner, type TRecordContacts, type TRelationTab } from 'erxes-ui';
+import { Spinner, type TRecordContacts, type TRelationTab, type TRelationTabProps } from 'erxes-ui';
 import { Suspense } from 'react';
 import { ContactDetailScroll } from '~/modules/side-panel/details/ContactDetailFields';
-import type { IRecordSidePanelTab } from '~/modules/side-panel/RecordSidePanel';
+import type { IRecordSidePanelTab } from '~/modules/side-panel/recordSidePanelTypes';
 import { useRelationTabOrder } from '~/modules/side-panel/relationTabOrder';
 import { PluginBoundary } from './PluginBoundary';
 import { usePluginText } from './pluginText';
@@ -19,43 +19,30 @@ const CONTACT_TYPES = ['core:customer', 'core:company'];
 const showsOn = (tab: TRelationTab, contentType: string) =>
   (tab.hosts ?? CONTACT_TYPES).includes(contentType);
 
-/** One plugin's relation tab: its list, kept apart if it crashes. */
-const RelationTabContent = ({
+/** One plugin's whole list, kept apart if it crashes. */
+const RelationContent = ({
   plugin,
-  tab,
-  contentType,
-  contentId,
-  contacts,
+  tab: { component: Content },
+  host,
 }: {
   plugin: string;
   tab: TRelationTab;
-  contentType: string;
-  contentId: string;
-  contacts: TRecordContacts;
-}) => {
-  const Content = tab.component;
-
-  return (
-    <ContactDetailScroll>
-      <PluginBoundary name={plugin} compact resetKey={contentId}>
-        <Suspense fallback={<Spinner area="lg" />}>
-          <Content
-            contentType={contentType}
-            contentId={contentId}
-            customerIds={contacts.customerIds}
-            companyIds={contacts.companyIds}
-          />
-        </Suspense>
-      </PluginBoundary>
-    </ContactDetailScroll>
-  );
-};
+  host: TRelationTabProps;
+}) => (
+  <ContactDetailScroll>
+    <PluginBoundary name={plugin} compact resetKey={host.contentId}>
+      <Suspense fallback={<Spinner area="lg" />}>
+        <Content {...host} />
+      </Suspense>
+    </PluginBoundary>
+  </ContactDetailScroll>
+);
 
 /**
- * The tabs installed plugins the member may use add to a record (`relationTabs` in their
+ * The lists installed plugins the member may use have for a record (`relationTabs` in their
  * `CONFIG`): a customer's deals, a task's deals. None until the record's contacts are known.
  */
-export const usePluginRelationTabs = ({
+export const usePluginRelations = ({
   contentType,
   contentId,
   contacts,
@@ -69,23 +56,22 @@ export const usePluginRelationTabs = ({
 
   if (!contacts) return [];
 
-  const tabs = shown.map(({ value, label, plugin, tab }) => ({
+  const host: TRelationTabProps = {
+    contentType,
+    contentId,
+    customerIds: contacts.customerIds,
+    companyIds: contacts.companyIds,
+  };
+
+  const relations = shown.map(({ value, label, plugin, tab }): IRecordSidePanelTab => ({
     value,
     label,
     icon: tab.icon,
     sortable: true,
-    content: (
-      <RelationTabContent
-        plugin={plugin}
-        tab={tab}
-        contentType={contentType}
-        contentId={contentId}
-        contacts={contacts}
-      />
-    ),
+    content: <RelationContent plugin={plugin} tab={tab} host={host} />,
   }));
 
-  return order.sort(tabs, (tab) => tab.value);
+  return order.sort(relations, (relation) => relation.value);
 };
 
 export const usePluginTabsOn = (contentType: string) => {

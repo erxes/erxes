@@ -38,7 +38,7 @@ type RecordTableColumn = Column<RecordTableFeatures, RowData>;
 const getColumnLabel = (column: RecordTableColumn, table: RecordTableInstance) => {
   const { header } = column.columnDef;
 
-  if (typeof header === 'string') return header;
+  if (typeof header === 'string') return header || column.id;
 
   if (typeof header !== 'function') return column.id;
 
@@ -53,7 +53,7 @@ const getColumnLabel = (column: RecordTableColumn, table: RecordTableInstance) =
     if (isValidElement<{ label?: unknown }>(headerNode)) {
       const { label } = headerNode.props;
 
-      if (typeof label === 'string') return label;
+      if (typeof label === 'string' && label) return label;
     }
   } catch {
     // A header that needs its context renders no label here.
@@ -131,6 +131,7 @@ const SortableColumnItem = ({
       <div
         {...attributes}
         {...listeners}
+        aria-label={t('move-column', 'Move {{column}}', { column: label })}
         className={`text-muted-foreground flex-none flex items-center ${
           pinned ? 'cursor-default opacity-30' : 'cursor-grab'
         }`}

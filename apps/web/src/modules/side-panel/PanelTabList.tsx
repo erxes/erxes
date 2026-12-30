@@ -1,15 +1,6 @@
 import { closestCenter, DndContext, type DragEndEvent } from '@dnd-kit/core';
-import {
-  restrictToHorizontalAxis,
-  restrictToParentElement,
-  restrictToVerticalAxis,
-} from '@dnd-kit/modifiers';
-import {
-  horizontalListSortingStrategy,
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
+import { restrictToHorizontalAxis, restrictToParentElement } from '@dnd-kit/modifiers';
+import { horizontalListSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { cn, Tabs, useSortList } from 'erxes-ui';
 import { usePointerSortSensors } from '~/lib/sortSensors';
@@ -17,17 +8,7 @@ import type { IRecordSidePanelTab } from './recordSidePanelTypes';
 import { useRelationTabOrder } from './relationTabOrder';
 
 /** One tab's trigger; a plugin's relation tab drags. Full row height, so the underline lands on the row's border. */
-const PanelTabTrigger = ({
-  tab,
-  sidebar,
-  compact,
-  expanded,
-}: {
-  tab: IRecordSidePanelTab;
-  sidebar: boolean;
-  compact: boolean;
-  expanded: boolean;
-}) => {
+const PanelTabTrigger = ({ tab, compact }: { tab: IRecordSidePanelTab; compact: boolean }) => {
   const { isDragging, listeners, setNodeRef, transform, transition } = useSortable({
     id: tab.value,
     disabled: !tab.sortable,
@@ -48,36 +29,28 @@ const PanelTabTrigger = ({
       <Tabs.Trigger
         value={tab.value}
         data-panel-tab={tab.value}
-        title={expanded ? tab.label : undefined}
-        size="sm"
+        size={compact ? 'compact' : 'default'}
       >
-        <tab.icon
-          className={cn('size-4 shrink-0', compact && !sidebar && 'hidden')}
-          aria-hidden="true"
-        />
-        <span className={sidebar ? 'sr-only sm:not-sr-only' : undefined}>{tab.label}</span>
+        <tab.icon className={cn('size-4 shrink-0', compact && 'hidden')} aria-hidden="true" />
+        <span>{tab.label}</span>
       </Tabs.Trigger>
     </div>
   );
 };
 
 /**
- * The shown tabs. Plugin relation tabs drag among themselves; Detail, Properties and Activity
- * stay where core puts them. The order is the member's, on every record. The drag's live region
- * sits beside the tab list, as a tablist may only hold tabs.
+ * The shown tabs. Plugin relation tabs drag among themselves; Detail, Fields and Activity stay
+ * where core puts them. The order is the member's, on every record. The drag's live region sits
+ * beside the tab list, as a tablist may only hold tabs.
  */
 export const PanelTabList = ({
   label,
   tabs,
-  sidebar,
   compact,
-  expanded,
 }: {
   label: string;
   tabs: IRecordSidePanelTab[];
-  sidebar: boolean;
   compact: boolean;
-  expanded: boolean;
 }) => {
   const order = useRelationTabOrder();
   const sensors = usePointerSortSensors();
@@ -96,30 +69,14 @@ export const PanelTabList = ({
       {...sortList}
       autoScroll={false}
       collisionDetection={closestCenter}
-      modifiers={[
-        sidebar ? restrictToVerticalAxis : restrictToHorizontalAxis,
-        restrictToParentElement,
-      ]}
+      modifiers={[restrictToHorizontalAxis, restrictToParentElement]}
       sensors={sensors}
       onDragEnd={handleDragEnd}
     >
-      <SortableContext
-        items={sortable}
-        strategy={sidebar ? verticalListSortingStrategy : horizontalListSortingStrategy}
-      >
-        <Tabs.List
-          aria-label={label}
-          variant={sidebar ? 'vertical' : 'flush'}
-          className={cn('min-w-0', !sidebar && 'h-full')}
-        >
+      <SortableContext items={sortable} strategy={horizontalListSortingStrategy}>
+        <Tabs.List aria-label={label} variant="flush" className="h-full min-w-0">
           {tabs.map((tab) => (
-            <PanelTabTrigger
-              key={tab.value}
-              tab={tab}
-              sidebar={sidebar}
-              compact={compact}
-              expanded={expanded}
-            />
+            <PanelTabTrigger key={tab.value} tab={tab} compact={compact} />
           ))}
         </Tabs.List>
       </SortableContext>

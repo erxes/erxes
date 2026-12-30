@@ -64,7 +64,7 @@ const Breakdown = ({ rows }: { rows: StockBalance[] }) => {
   return (
     <ul className="divide-y border-t">
       {rows.map((row) => (
-        <li key={row.lotId ?? ''} className="flex items-center gap-2 px-3 py-1.5 text-xs">
+        <li key={row.lotId ?? ''} className="flex items-center gap-2 px-3 py-2 text-sm">
           <span className="min-w-0 flex-1 truncate">{row.lotNumber ?? t('tab.no-lot')}</span>
           {row.heldAt && (
             <Badge variant="warning" size="sm">
@@ -108,7 +108,7 @@ const PlaceStock = ({
         {detailed && (
           <>
             <Collapsible.Trigger className="flex w-full">
-              <span className="flex w-full items-center gap-1 border-t px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
+              <span className="flex w-full items-center gap-1 border-t px-3 py-2 text-sm text-muted-foreground hover:text-foreground">
                 <Collapsible.TriggerIcon className="size-2.5" />
                 {t('tab.lots')}
               </span>

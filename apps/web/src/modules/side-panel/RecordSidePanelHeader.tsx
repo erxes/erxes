@@ -7,7 +7,6 @@ import type { RecordSidePanelHeaderProps } from './recordSidePanelTypes';
 /** Renders record navigation, actions, and the button switching to the record's own page. */
 export const RecordSidePanelHeader = ({
   className,
-  variant = 'panel',
   avatar,
   title,
   heading = true,
@@ -23,8 +22,7 @@ export const RecordSidePanelHeader = ({
     // Lines up with a page's breadcrumb row: h-10 plus its 1px rule.
     <div
       className={cn(
-        'box-content flex items-center gap-1 h-10 border-b flex-none',
-        variant === 'page' ? 'px-3 bg-background' : 'px-2 bg-sidebar',
+        'box-content flex items-center gap-1 h-10 border-b flex-none px-2 bg-sidebar',
         className,
       )}
     >

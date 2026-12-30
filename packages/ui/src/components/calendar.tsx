@@ -11,6 +11,7 @@ import {
 } from '@tabler/icons-react';
 
 import { buttonVariants } from './button';
+import { calendarLocale } from './calendar-locale';
 import { Select } from './select';
 import { useFormat } from '../lib/format';
 import { cn } from '../lib/utils';
@@ -130,7 +131,7 @@ export const Calendar = ({ className, classNames, ...props }: CalendarProps) => 
 
   return (
     <DayPicker
-      locale={fmt.locale}
+      locale={calendarLocale(fmt.locale.code)}
       className={cn('p-3', className)}
       classNames={getBaseClassNames({
         // Months side by side; the previous and next buttons sit over the outer ends.

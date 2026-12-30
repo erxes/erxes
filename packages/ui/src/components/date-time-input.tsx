@@ -29,7 +29,7 @@ const NativeInput = ({
         onClick?.(event);
       }}
       type={type}
-      className={cn(inputVariants(), className)}
+      className={cn(inputVariants({ type: 'date' }), className)}
       {...props}
     />
   );

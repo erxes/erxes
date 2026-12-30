@@ -68,7 +68,7 @@ describe('a plugin record in core’s side panel', () => {
     await vi.waitFor(() => expect(address(container)).toBe(list));
   });
 
-  it('shows another plugin’s relation tab where it names the type; a record opened there stacks, and Back returns', async () => {
+  it('shows another plugin’s relation tab where it names the type; a record opened there stacks, and the trail and Back return', async () => {
     const container = await render('/tasks?panel=/detail/tasks:task/t1');
 
     // Fields (the plugin keeps the type's Data Extensions values) comes before relation tabs.
@@ -82,6 +82,19 @@ describe('a plugin record in core’s side panel', () => {
     await vi.waitFor(() => expect(address(container)).toContain('panel=/detail/sales:deal/d1'));
     await vi.waitFor(() => expect(panel(container)).toContain('d1 in the panel'));
 
+    // The task stays mounted behind the deal, hidden, with a trail of its own.
+    const trail = () =>
+      [...container.querySelectorAll('nav[aria-label="Opened from"] button')].find(
+        (step) => !step.closest('[hidden]'),
+      );
+
+    expect(trail()?.textContent).toBe('Task t1');
+    await click(trail());
+
+    await vi.waitFor(() => expect(address(container)).toContain('panel=/detail/tasks:task/t1'));
+    await vi.waitFor(() => expect(button(container, 'Deal d1 of c1')).toBeDefined());
+    await click(button(container, 'Deal d1 of c1'));
+    await vi.waitFor(() => expect(panel(container)).toContain('d1 in the panel'));
     await click(container.querySelector('[data-record-side-panel] button[aria-label="Back"]'));
 
     await vi.waitFor(() => expect(address(container)).toContain('panel=/detail/tasks:task/t1'));

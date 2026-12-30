@@ -36,8 +36,6 @@ export type RecordSidePanelRootProps = {
 
 export type RecordSidePanelHeaderProps = {
   className?: string;
-  /** `page`: the header of a record's own page, on the page's background. */
-  variant?: 'panel' | 'page';
   // Shown when the panel came here from another record.
   onBack?: () => void;
   avatar?: ReactNode;
@@ -52,22 +50,4 @@ export type RecordSidePanelHeaderProps = {
   // Without it there is no close button: a record's own page has nothing to
   // close back to.
   onClose?: () => void;
-};
-
-export type RecordSidePanelTabsProps = {
-  // Page-owned portals explicitly share the host expansion state.
-  expanded?: boolean;
-  tabs: IRecordSidePanelTab[];
-  value: string;
-  onValueChange: (value: string) => void;
-  visibleCount?: number;
-  overviewTab?: string;
-  // Tops the expanded overview column, level with the tab row beside it.
-  overviewHeader?: ReactNode;
-  expandedDefaultTab?: string;
-};
-
-export type RecordSidePanelLayoutProps = RecordSidePanelTabsProps & {
-  header?: ReactNode;
-  profile?: ReactNode;
 };

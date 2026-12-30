@@ -57,12 +57,14 @@ and renders `./__id__` (the `__Pascal__` export) under `/__id__/*`.
   (`recordType={ITEM_TYPE}`): in erxes the bar then shows the member's saved
   views as tabs, and the filter offers to save one, as on core's customers.
 - Records open in core's side panel, like a customer: core draws the panel and
-  `CONFIG.recordTypes` (`src/config.tsx`) fills its slots, the item's `Title`,
-  `Detail` and `New` (`src/modules/items/ItemPanel.tsx`). `useOpenRecord()`
-  opens them, and `/__id__/:id` renders erxes-ui's `RecordPage` for the expanded
-  record; its `listPath` is the list a deleted or closed record goes back to, when
-  that isn't the plugin's first page. A plugin's records of other records' customers are `relationTabs`
-  (the `ui-patterns` skill). A settings page is a route of the plugin's
+  `CONFIG.recordTypes` (`src/config.tsx`) fills its slots, the item's `Title`, `Subtitle`,
+  `Detail` and `New` (`src/modules/items/ItemPanel.tsx`), and `Summary` for key figures and the
+  next step. A name is a `RecordLink` (`NameCell` in `src/modules/items/ItemsPage.tsx`),
+  `useOpenRecord()` opens a record from any other control, and `/__id__/:id` renders erxes-ui's
+  `RecordPage` for the expanded record; its `listPath` is the list a deleted or closed record
+  goes back to, when that isn't the plugin's first page. A plugin's records of other records'
+  customers are `relationTabs`, a tab of those records (the
+  `ui-patterns` skill). A settings page is a route of the plugin's
   (`/__id__/settings/<page>`) that `CONFIG.settings` lists (`{ path, label, icon }`),
   drawn in the plugin's own layout and opened from an `AppLayoutFooterLink` in the
   plugin sidebar's `footer`; a plugin with several pages lists them in its own
@@ -79,8 +81,9 @@ and renders `./__id__` (the `__Pascal__` export) under `/__id__/*`.
   `size` and a `lazy` `component`, which core draws as the tile's body under the
   title. A tile or list that leads to one part of a record opens it on that tab:
   `useOpenRecord().open({ contentType, contentId, tab: 'leave' })`. Forms are core's
-  `PanelFormRow` rows with Cancel and Save at the bottom; nothing saves until
-  Save. Dialogs are for confirmations, not forms.
+  `PanelFormRow` rows, the label above the control, with Cancel and Save at the bottom; nothing
+  saves until Save. An action's questions are a `RecordActionForm` in the record. Dialogs are
+  for confirmations, not forms.
 - An agent the API runs (the manifest's `agents`, `api/src/modules/helper`) talks in core's
   one assistant chat, never a chat of the plugin's. `CONFIG.assistantAgents` gives each its
   `icon` and a `Card` about what the conversation is about (`instance`), which core pins above

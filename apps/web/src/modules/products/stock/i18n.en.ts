@@ -29,7 +29,6 @@ export const en = {
     'title-in': 'Moves in {{place}}',
     'all-places': 'All places',
     empty: 'No moves yet.',
-    older: 'Show older',
     reserved: 'reserved {{count}}',
     coming: 'coming {{count}}',
     // What a move's document is, by its `docType`.

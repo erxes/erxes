@@ -67,7 +67,7 @@ export const PluginRecordFields = ({
 
   return (
     <ScrollArea className="flex-1 min-h-0" fitWidth>
-      <div className="p-3">
+      <div className="px-4 pt-1 pb-4">
         <QueryState query={query}>
           {(data) =>
             appliesTo ? (

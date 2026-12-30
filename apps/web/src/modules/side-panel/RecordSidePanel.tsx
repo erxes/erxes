@@ -2,12 +2,9 @@ import { cn, PanelExpansionContext } from 'erxes-ui';
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { RecordSidePanelHeader } from './RecordSidePanelHeader';
 import { RecordSidePanelResizeHandle } from './RecordSidePanelResizeHandle';
-import { RecordSidePanelTabs } from './RecordSidePanelTabs';
-import type { RecordSidePanelLayoutProps, RecordSidePanelRootProps } from './recordSidePanelTypes';
+import type { RecordSidePanelRootProps } from './recordSidePanelTypes';
 import { clampWidth } from './resizeDrag';
 import { SIDE_PANEL_WIDTH } from './sidePanelPaths';
-
-export type { IRecordSidePanelTab } from './recordSidePanelTypes';
 
 /** Animates the panel growing or shrinking when it expands or collapses (not on mount). */
 const useExpandMotion = (panelRef: RefObject<HTMLElement | null>, expanded: boolean) => {
@@ -39,7 +36,7 @@ const useExpandMotion = (panelRef: RefObject<HTMLElement | null>, expanded: bool
   }, [panelRef, expanded]);
 };
 
-/** A record shown beside its list, the list staying usable: a header and tabs. */
+/** A record shown beside its list, the list staying usable. */
 const RecordSidePanelRoot = ({
   className,
   id,
@@ -121,32 +118,6 @@ const RecordSidePanelRoot = ({
   );
 };
 
-/** Shares the customer record layout across core and plugin-owned records. */
-const RecordSidePanelLayout = ({
-  header,
-  profile,
-  overviewTab,
-  expandedDefaultTab,
-  ...props
-}: RecordSidePanelLayoutProps) => {
-  const detailTab =
-    overviewTab ??
-    props.tabs.find((tab) => tab.value === 'detail' || tab.value === 'overview')?.value;
-
-  const activityTab =
-    expandedDefaultTab ?? props.tabs.find((tab) => tab.value === 'activity')?.value;
-
-  return (
-    <>
-      {header}
-      {profile}
-      <RecordSidePanelTabs {...props} overviewTab={detailTab} expandedDefaultTab={activityTab} />
-    </>
-  );
-};
-
 export const RecordSidePanel = Object.assign(RecordSidePanelRoot, {
   Header: RecordSidePanelHeader,
-  Layout: RecordSidePanelLayout,
-  Tabs: RecordSidePanelTabs,
 });

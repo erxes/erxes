@@ -1,16 +1,15 @@
-import { IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { type ComponentProps, type ComponentRef, type RefAttributes, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Avatar, type AvatarProps } from '../../components/avatar';
 import { Badge } from '../../components/badge';
-import { Button } from '../../components/button';
 import { Combobox } from '../../components/combobox';
 import { Popover } from '../../components/popover';
 import { cn } from '../../lib/utils';
 import { readImage } from '../../utils/core';
 import { PopoverScoped } from '../hotkey/components/PopoverScoped';
 import { RecordTableInlineCell } from '../record-table/components/RecordTableCellInline';
+import { LinkedRow } from '../records/LinkedRow';
 import { MemberLink } from '../records/MemberLink';
 import { AiMark, isAiMember } from './AiMark';
 import { EntityPicker } from './EntityPicker';
@@ -220,8 +219,9 @@ const SelectMemberField = ({
 };
 
 /**
- * A record panel's member row: the member as a chip that opens them in core's side panel, and a
- * button, shown on hover, to pick another; with none, "+ Add". Read-only without `onValueChange`.
+ * A record panel's member row: the member's name shows who they are, with Message and Open
+ * profile, and the rest of the row picks another; with none, "+ Add". Read-only without
+ * `onValueChange`.
  */
 const SelectMemberLinked = ({
   value,
@@ -235,65 +235,39 @@ const SelectMemberLinked = ({
 }: Omit<SelectMemberProps, 'onValueChange' | 'placeholder'> & {
   onValueChange?: (id: string | null) => void;
   scope?: string;
-  /** The button's words while no member is picked. */
+  /** The row's words while no member is picked. */
   addLabel?: string;
-  /** The hover button's name for screen readers once one is. */
+  /** Names the rest of the row for screen readers once one is. */
   changeLabel?: string;
   /** Read-only and empty. */
   emptyLabel?: string;
 }) => {
   const { t } = useTranslation('ui', { keyPrefix: 'member' });
   const [open, setOpen] = useState(false);
-  const add = addLabel ?? t('add', 'Add');
-  const change = changeLabel ?? t('change', 'Change');
 
   return (
-    <div className="group/relations flex min-h-7 min-w-0 items-center gap-1 px-1">
-      {value && (
-        <div className="flex min-w-0 overflow-hidden">
-          <MemberLink memberId={value} members={members} />
-        </div>
-      )}
-      {!value && !onValueChange && (
-        <span className="px-1 text-xs text-muted-foreground">
-          {emptyLabel ?? t('none', 'Not specified')}
-        </span>
-      )}
-      {onValueChange && (
-        <PopoverScoped scope={scope} open={open} onOpenChange={setOpen}>
-          <Popover.Trigger
-            render={
-              <Button
-                variant="ghost"
-                size="xs"
-                tone="muted"
-                data-panel-inline=""
-                aria-label={value ? change : add}
-                className={cn(
-                  'shrink-0 [&>svg]:size-3.5',
-                  value &&
-                    'opacity-0 group-hover/relations:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100',
-                )}
-              />
-            }
-          >
-            <IconPlus aria-hidden="true" />
-            {!value && <span className="font-normal">{add}</span>}
-          </Popover.Trigger>
-          <Combobox.Content>
-            <MemberList
-              value={value}
-              members={members}
-              noneLabel={noneLabel}
-              onPick={(next) => {
-                onValueChange(next);
-                setOpen(false);
-              }}
-            />
-          </Combobox.Content>
-        </PopoverScoped>
-      )}
-    </div>
+    <LinkedRow
+      link={value ? <MemberLink memberId={value} members={members} /> : null}
+      addLabel={addLabel ?? t('add', 'Add')}
+      changeLabel={changeLabel ?? t('change', 'Change')}
+      emptyLabel={emptyLabel ?? t('none', 'Not specified')}
+      scope={scope}
+      open={open}
+      onOpenChange={setOpen}
+      picker={
+        onValueChange && (
+          <MemberList
+            value={value}
+            members={members}
+            noneLabel={noneLabel}
+            onPick={(next) => {
+              onValueChange(next);
+              setOpen(false);
+            }}
+          />
+        )
+      }
+    />
   );
 };
 

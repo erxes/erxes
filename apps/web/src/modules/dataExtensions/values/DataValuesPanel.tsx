@@ -25,7 +25,7 @@ export const DataValuesPanel = ({
 
   return (
     <ScrollArea className="flex-1 min-h-0" fitWidth>
-      <div className="flex flex-col gap-4 p-3">
+      <div className="flex flex-col gap-4 p-4">
         <p className="text-xs text-muted-foreground">
           {t(
             'keptByPlugin',

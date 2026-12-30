@@ -6,9 +6,9 @@ import {
   IconLetterCase,
   IconPackage,
   IconPlug,
-  IconPlus,
   IconRuler,
   IconTag,
+  IconTags,
 } from '@tabler/icons-react';
 import {
   Combobox,
@@ -21,7 +21,7 @@ import {
 } from 'erxes-ui';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ContactTextField, useEmptyText } from '~/modules/side-panel/details/ContactDetailFields';
+import { ContactTextField } from '~/modules/side-panel/details/ContactDetailFields';
 import { TagsSelect } from '~/modules/tags/TagsSelect';
 import { CategoryPicker } from '../categories/CategoryPicker';
 import { PluginsSelect } from '../PluginsSelect';
@@ -48,7 +48,7 @@ export const ProductFieldset = ({ children }: { children: ReactNode }) => {
   );
 };
 
-/** Edits the product's name in place, in the panel's top bar. */
+/** Edits the product's name in place, where it heads the record. */
 export const ProductPanelName = ({ product }: { product: Product }) => {
   const { t } = useTranslation('product');
   const edit = useProductEdit();
@@ -173,7 +173,7 @@ export const ProductStockTrackingRow = ({ product }: { product: Product }) => {
         labelOf={labelOf}
         onPick={(stockTracking) => edit.mutate({ id: product.id, stockTracking })}
       />
-      <p className="px-1 pb-1 text-xs text-muted-foreground">
+      <p className="pb-1 text-xs text-muted-foreground">
         {t(
           'stock-tracking.help',
           'Lots keep an expiry and sell the first to expire; a serial number is one unit.',
@@ -206,7 +206,6 @@ export const ProductTextRow = ({
   action?: ReactNode;
 }) => {
   const edit = useProductEdit();
-  const empty = useEmptyText();
 
   const save = (next: string | null) => {
     if (code === 'name' || code === 'unit') {
@@ -222,14 +221,12 @@ export const ProductTextRow = ({
     <ContactTextField
       scope={`${PRODUCT_PANEL_SCOPE}.${product.id}.${code}`}
       value={product[code] ?? ''}
-      placeholder={empty}
-      icon={TEXT_FIELD_ICONS[code]}
       onSave={save}
     />
   );
 
   return (
-    <PanelField icon={TEXT_FIELD_ICONS[code]} label={label}>
+    <PanelField icon={TEXT_FIELD_ICONS[code]} label={label} empty={!product[code]}>
       {action ? (
         <div className="flex min-w-0 items-center gap-1">
           <div className="min-w-0 flex-1">{field}</div>
@@ -267,21 +264,19 @@ export const ProductTagsRow = ({ product }: { product: Product }) => {
   const edit = useProductEdit();
 
   return (
-    <TagsSelect.InlineCell
-      type="product"
-      scope={`${PRODUCT_PANEL_SCOPE}.${product.id}.tags`}
-      value={product.tagIds}
-      onValueChange={(tagIds) => edit.mutate({ id: product.id, tagIds })}
-      maxVisible={3}
-      className="rounded-sm"
-      label={t('fields.tags', 'Tags')}
-      placeholder={
-        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <IconPlus className="size-3.5" aria-hidden="true" />
-          {t('form.add-tags', 'Add tags')}
-        </span>
-      }
-    />
+    <PanelField icon={IconTags} label={t('fields.tags', 'Tags')}>
+      <TagsSelect.InlineCell
+        type="product"
+        scope={`${PRODUCT_PANEL_SCOPE}.${product.id}.tags`}
+        value={product.tagIds}
+        onValueChange={(tagIds) => edit.mutate({ id: product.id, tagIds })}
+        maxVisible={3}
+        variant="field"
+        placeholder={
+          <span className="text-muted-foreground">{t('form.add-tags', 'Add tags')}</span>
+        }
+      />
+    </PanelField>
   );
 };
 

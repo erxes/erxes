@@ -1,5 +1,4 @@
 import type { DataExtensionField, DataExtensionValues } from '@erxes/core-contract';
-import { useTranslation } from 'react-i18next';
 import { useFields } from '../dataQueries';
 import { fieldState, formFields } from '../values';
 import { type ValuesDraft, useValuesDraft } from './useValuesDraft';
@@ -36,7 +35,7 @@ export const useCreateValues = (recordType: string) => {
   return { asked, draft, values: valuesToSend(asked, draft.draft), failed: draft.failed };
 };
 
-/** The inputs of `useCreateValues`, under a section of their own; nothing when none is asked. */
+/** The inputs of `useCreateValues`, among the form's own rows; nothing when none is asked. */
 export const CreateValues = ({
   asked,
   draft,
@@ -45,17 +44,13 @@ export const CreateValues = ({
   asked: DataExtensionField[];
   draft: ValuesDraft;
   disabled?: boolean;
-}) => {
-  const { t } = useTranslation('data', { keyPrefix: 'values' });
-
-  return asked.length ? (
+}) =>
+  asked.length ? (
     <ValuesForm
       fields={asked}
       values={draft.draft}
       onChange={draft.set}
       errors={draft.errors}
       disabled={disabled}
-      ungroupedTitle={t('section', 'Fields')}
     />
   ) : null;
-};

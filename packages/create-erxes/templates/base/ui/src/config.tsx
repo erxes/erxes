@@ -8,6 +8,7 @@ import { PLUGIN } from '~/orpc.ts';
 // Loaded when an item first opens: web loads `./config` for every page.
 const panel = () => import('@/items/ItemPanel.tsx');
 const ItemTitle = lazy(async () => ({ default: (await panel()).ItemTitle }));
+const ItemSubtitle = lazy(async () => ({ default: (await panel()).ItemSubtitle }));
 const ItemDetail = lazy(async () => ({ default: (await panel()).ItemDetail }));
 const ItemNew = lazy(async () => ({ default: (await panel()).ItemNew }));
 const helper = () => import('@/helper/Helper.tsx');
@@ -32,6 +33,7 @@ export const CONFIG: IUIConfig = {
       icon: IconBox,
       detailPath: (id) => `/${PLUGIN}/${encodeURIComponent(id)}`,
       Title: ItemTitle,
+      Subtitle: ItemSubtitle,
       Actions: AskHelper,
       Detail: ItemDetail,
       New: ItemNew,

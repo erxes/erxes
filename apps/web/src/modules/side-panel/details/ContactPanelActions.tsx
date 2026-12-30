@@ -50,23 +50,6 @@ export const ContactPanelWebsiteLink = ({ website }: { website?: string | null }
   );
 };
 
-/** Names the contact in the row above the fields of an expanded record. */
-export const ContactPanelIdentity = ({
-  title,
-  avatar,
-  website,
-}: {
-  title: ReactNode;
-  avatar?: ReactNode;
-  website?: string | null;
-}) => (
-  <>
-    {avatar && <div className="shrink-0">{avatar}</div>}
-    <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
-    <ContactPanelWebsiteLink website={website} />
-  </>
-);
-
 /**
  * Deletes the contact once confirmed, takes it out of the panel and leaves its
  * own page for the list.

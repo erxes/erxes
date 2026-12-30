@@ -3,7 +3,8 @@ import type { z } from 'zod';
 import { orpc } from '@erxes/core-contract/client';
 import { IconX } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Button, cn, PanelSection, Spinner, useFormat } from 'erxes-ui';
+import { Button, cn, PanelSection, useFormat } from 'erxes-ui';
+import { ListEnd } from '~/components/ListEnd';
 import { QueryState } from '~/components/QueryState';
 import { forwardPaging } from '~/lib/cursorList';
 import { pluginTitle, useInstalledPlugins } from '../useCatalogContext';
@@ -38,7 +39,7 @@ const MoveRow = ({ move, onOpen }: { move: StockMove; onOpen?: () => void }) => 
   const where = [placeName(move), move.lotNumber].filter(Boolean).join(' · ');
 
   return (
-    <li className="flex flex-col gap-0.5 py-2 text-xs">
+    <li className="flex flex-col gap-0.5 py-2 text-sm">
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate font-medium">
           {move.source === 'core' ? 'erxes' : pluginTitle(plugins, move.source)}
@@ -75,7 +76,7 @@ type MovesFilter = Pick<
 >;
 
 /**
- * The moves `filter` picks, newest first; older ones load on demand. `onOpen` runs before a
+ * The moves `filter` picks, newest first; older ones load as the list scrolls. `onOpen` runs before a
  * move's document opens beside the page, for a sheet that would cover it.
  */
 export const MovesList = ({ filter, onOpen }: { filter: MovesFilter; onOpen?: () => void }) => {
@@ -94,27 +95,16 @@ export const MovesList = ({ filter, onOpen }: { filter: MovesFilter; onOpen?: ()
     <QueryState
       query={moves}
       isEmpty={() => !rows.length}
-      empty={<p className="px-1 py-2 text-xs text-muted-foreground">{t('moves.empty')}</p>}
+      empty={<p className="py-2 text-sm text-muted-foreground">{t('moves.empty')}</p>}
     >
       {() => (
         <>
-          <ul className="divide-y px-1">
+          <ul className="divide-y">
             {rows.map((move) => (
               <MoveRow key={move.id} move={move} onOpen={onOpen} />
             ))}
           </ul>
-          {moves.hasNextPage && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="self-center"
-              disabled={moves.isFetchingNextPage}
-              onClick={() => void moves.fetchNextPage()}
-            >
-              {moves.isFetchingNextPage && <Spinner size="sm" />}
-              {t('moves.older')}
-            </Button>
-          )}
+          <ListEnd pages={moves} />
         </>
       )}
     </QueryState>

@@ -171,7 +171,8 @@ const PopoverTrigger = ({ ref, ...props }: PopoverTriggerProps) => {
 };
 
 const popoverContentVariants = cva(
-  'w-72 rounded-md bg-background text-sm shadow-lg outline-hidden data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0',
+  // Never wider than the phone it opens on.
+  'w-72 max-w-(--available-width) rounded-md bg-background text-sm shadow-lg outline-hidden data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0',
   {
     variants: {
       variant: {

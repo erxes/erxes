@@ -120,7 +120,7 @@ export default defineConfig({
       {
         root: 'apps/web',
         resolve: { tsconfigPaths: true },
-        test: { name: 'web', include: ['src/**/*.test.ts'], environment: 'node' },
+        test: { name: 'web', include: ['src/**/*.test.{ts,tsx}'], environment: 'node' },
       },
       {
         root: 'packages/ui',

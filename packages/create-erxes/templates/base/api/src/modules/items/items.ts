@@ -45,9 +45,9 @@ const itemErrors = {
 
 /** The one place Postgres's 23505 on the name index becomes ITEM_NAME_TAKEN. */
 const nameTaken =
-  (errors: ORPCErrorConstructorMap<typeof itemErrors>, name: string) =>
+  (errors: ORPCErrorConstructorMap<typeof itemErrors>, name: string | undefined) =>
   (error: unknown): never => {
-    if (uniqueViolation(error) === ITEM_NAME_INDEX)
+    if (name !== undefined && uniqueViolation(error) === ITEM_NAME_INDEX)
       throw errors.ITEM_NAME_TAKEN({ data: { name } });
 
     throw error;
@@ -127,7 +127,14 @@ const create = writes(PERMISSIONS.manage)
 const update = writes(PERMISSIONS.manage)
   .route({ summary: 'Rename an item or change its description' })
   .errors(itemErrors)
-  .input(z.object({ id: z.string(), name: Name, description: Description.optional() }))
+  // Only the fields sent change, so two edits at once don't undo each other.
+  .input(
+    z
+      .object({ id: z.string(), name: Name.optional(), description: Description.optional() })
+      .refine(({ name, description }) => name !== undefined || description !== undefined, {
+        error: 'Send a field to change',
+      }),
+  )
   .output(Item)
   .handler(async ({ input: { id, ...fields }, context: { tx }, errors }) => {
     const [item] = await tx
