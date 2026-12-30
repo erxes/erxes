@@ -333,6 +333,63 @@
   }
 }
 
+/* The email editor lays an email out as mail apps do: the column grows past maily's 600px to hold a
+   wider table and stays centred, a long word in the text breaks instead of widening it, and blocks
+   keep the browser's own spacing, which Tailwind resets. Where the table still has to scroll, text
+   stops at the visible width (100cqi is EmailEditor's frame), so it reads without scrolling. */
+[data-mly-editor-root] [data-mly-editor-content] [data-node-type='container'] {
+  min-width: min-content;
+  overflow-wrap: anywhere;
+}
+
+[data-mly-editor-content] [data-node-type='container'] > :is(p, h1, h2, h3, ul, ol) {
+  max-width: calc(100cqi - 2 * var(--email-gutter, 0rem));
+}
+
+[data-mly-editor-content] :where(td, th) {
+  overflow-wrap: break-word;
+}
+
+[data-mly-editor-content] :where(p, h1, h2, h3, ul, ol, blockquote) {
+  margin: revert;
+  padding: revert;
+  list-style: revert;
+}
+
+/* Expanded, the email is a page centred on a muted ground, with room beside it for the drag handle. */
+[data-mly-editor-body][data-expanded] {
+  --email-gutter: 1rem;
+
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 1rem;
+  overflow-y: auto;
+
+  @media (width >= 40rem) {
+    --email-gutter: 3rem;
+  }
+
+  & [data-mly-editor-content] {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    min-width: min-content;
+  }
+
+  & .ProseMirror {
+    flex-grow: 1;
+    width: 100%;
+    min-width: min-content;
+    max-width: calc(var(--mly-container-max-width) + 2 * var(--email-gutter));
+    margin-inline: auto;
+    padding: 1.5rem var(--email-gutter);
+    border-radius: var(--radius);
+    background: var(--background);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+}
+
 /* The broadcast email editor (maily) in dark mode: its palette mapped to the app's. Selectors
    outrank maily's own `:root` and `[data-mly-editor-root]`, which load later. */
 :root.dark {
