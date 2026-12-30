@@ -10,6 +10,7 @@ import { enforceKeyAccess } from '~/http/access';
 import { fail, notFound } from '~/http/errors';
 import { randomUUID } from '~/lib/crypto';
 import { recordAudit } from '~/modules/audit/audit.service';
+import { MAX_IMAGE_WIDTH } from './cloudflare';
 import { downloadUrlOf, readyFile } from './files.service';
 import { contentDisposition, localPath, readGrant } from './storage';
 
@@ -179,9 +180,13 @@ signedFilesRouter.get('/:token', async (req, res, next) => {
 /**
  * `GET /core/v1/files/:id/download` for signed-in members and plugins: a
  * stable address (for `<img src>`, links) that checks access, then redirects
- * to a short-lived storage link. `?download=1` saves instead of showing.
+ * to a short-lived storage link. `?download=1` saves instead of showing;
+ * `?width=320` shows an image that small where the storage resizes, else in full.
  */
 export const downloadRouter = Router();
+
+/** The width asked for; one that isn't a number in range shows the image in full. */
+const Width = z.coerce.number().int().min(1).max(MAX_IMAGE_WIDTH);
 
 downloadRouter.get('/files/:id/download', async (req, res) => {
   await enforceKeyAccess('files.get');
@@ -189,7 +194,8 @@ downloadRouter.get('/files/:id/download', async (req, res) => {
   const url = await withOrg(requestOrgId(), async (tx) => {
     const row = await readyFile(tx, req.params.id);
     const saving = req.query.download === '1';
-    const address = await downloadUrlOf(tx, row, saving);
+    const width = saving ? undefined : Width.safeParse(req.query.width).data;
+    const address = await downloadUrlOf(tx, row, saving, width);
 
     // Saving a copy is audited; showing a picture inline (avatars, previews) is not.
     if (saving) {

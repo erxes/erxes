@@ -193,12 +193,18 @@ export const getFile = async (client: Db, id: string) => {
   return { ...row, downloadUrl: await linkFor(client, await downloadUrlOf(client, row, false)) };
 };
 
-export const downloadUrlOf = async (client: Db, row: FileRow, forceDownload: boolean) =>
+export const downloadUrlOf = async (
+  client: Db,
+  row: FileRow,
+  forceDownload: boolean,
+  width?: number,
+) =>
   (await storeOf(client, row.storage)).downloadUrl(row.key, {
     name: row.name,
     contentType: row.contentType,
     inline: !forceDownload && canShowInline(row.contentType),
     expiresIn: config.files.linkTtlSeconds,
+    width,
   });
 
 /** For `GET /files/:id/download`: the ready file in the caller's organisation. */

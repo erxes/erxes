@@ -15,9 +15,9 @@
 (*                                                                         *)
 (* Both drivers are explored (driver is picked in Init):                   *)
 (*  - s3: a PUT replaces the upload object; promote copies only the version*)
-(*    stat saw (CopySourceIfMatch, storage.ts:328-339).                    *)
-(*  - local: the link writes once (hard link, files.http.ts:67-72);        *)
-(*    promote hard-links and never replaces the target (storage.ts:225-235)*)
+(*    stat saw (CopySourceIfMatch, storage.ts:330-341).                    *)
+(*  - local: the link writes once (hard link, files.http.ts:68-73);        *)
+(*    promote hard-links and never replaces the target (storage.ts:227-237)*)
 (* An organisation's own bucket (bucket.ts) is the s3 driver. A file keeps *)
 (* the store it started in (core_files.storage), and the bucket can't move *)
 (* while files are in it (bucketSettings.ts, a race in concurrency.test), *)
@@ -37,7 +37,7 @@
 (*                                                                         *)
 (* Left out: storeServerFile (ready at once, no link), the size-mismatch   *)
 (* branch of completeUpload (both drivers refuse a body of another length, *)
-(* files.http.ts:53-64 and storage.ts:290-299), audit rows, several files, *)
+(* files.http.ts:54-65 and storage.ts:292-301), audit rows, several files, *)
 (* and time (any pending row counts as old enough for the prune).          *)
 (***************************************************************************)
 EXTENDS Naturals
@@ -107,7 +107,7 @@ Init ==
 Release(c) == /\ lock' = "none"
               /\ pc' = [pc EXCEPT ![c] = "idle"]
 
-\* The client PUTs to its link (files.http.ts:23-92 local; S3 presigned PUT).
+\* The client PUTs to its link (files.http.ts:24-93 local; S3 presigned PUT).
 Put ==
   /\ puts < MaxPuts
   /\ driver = "s3" \/ store["upload"] = 0
@@ -142,7 +142,7 @@ CStat(c) ==
   /\ UNCHANGED <<driver, row, rowKey, store, puts, checked, rpc, ppc, pkey, served, cdn, mpc>>
 
 \* The first half of storage().promote (155): S3 CopyObject with
-\* CopySourceIfMatch (storage.ts:329-337), local link() (storage.ts:226-233).
+\* CopySourceIfMatch (storage.ts:331-339), local link() (storage.ts:228-235).
 \* A refusal is 409 UPLOAD_CHANGED (156-162) and rolls back.
 CopyOk(c) ==
   /\ store["upload"] # 0
@@ -158,8 +158,8 @@ CCopy(c) ==
        ELSE Release(c) /\ UNCHANGED store
   /\ UNCHANGED <<driver, row, rowKey, puts, seen, checked, rpc, ppc, pkey, served, cdn, mpc>>
 
-\* The second half of promote: DeleteObject on the upload key (storage.ts:338)
-\* or unlink (storage.ts:234).
+\* The second half of promote: DeleteObject on the upload key (storage.ts:340)
+\* or unlink (storage.ts:236).
 CDrop(c) ==
   /\ pc[c] = "copied"
   /\ store' = [store EXCEPT !["upload"] = 0]
@@ -252,7 +252,7 @@ PurgeDelete ==
   /\ ppc' = "idle"
   /\ UNCHANGED <<driver, rowKey, store, puts, lock, pc, seen, checked, rpc, pkey, served, cdn, mpc>>
 
-\* GET /files/:id/download (files.http.ts:134-157) and getFile (184-194): a
+\* GET /files/:id/download (files.http.ts:122-146) and getFile (184-194): a
 \* link only for a ready row (readyFile, 205-213), to the row's key.
 Download ==
   /\ row = "ready" \/ ("download_pending" \in Broken /\ row = "pending")
