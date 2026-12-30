@@ -14,8 +14,8 @@ import { findHookSubject, noHookSubject } from './hookSubject';
 import { armConditions } from './steps';
 import { subjectOf } from './subjects';
 import { render } from './templates';
+import { loadTestEvent, triggerEventType } from './testEvents';
 import { triggerConditions } from './conditions';
-import { triggerKey } from './triggerKey';
 
 /** The most steps a dry run follows (a loop guard). */
 const MAX_DRY_STEPS = 200;
@@ -36,6 +36,7 @@ interface Probe {
   outcome: string;
   next: Cursor | null;
   input?: unknown;
+  html?: string | null;
   problem?: string | null;
   output?: unknown;
 }
@@ -46,10 +47,11 @@ const labelled = (index: number, label: string | null | undefined) =>
 const probeAction = async (step: Extract<AutomationStep, { type: 'action' }>, dry: DryRun) => {
   const action = dry.actions.find((item) => item.type === step.action);
   let input: unknown = null;
+  let html: string | null = null;
   let problem: string | null = null;
 
   try {
-    ({ input } = await savepoint((tx) => renderActionInput(tx, step, dry.context)));
+    ({ input, html } = await savepoint((tx) => renderActionInput(tx, step, dry.context)));
   } catch (error) {
     problem = error instanceof Error ? error.message : String(error);
   }
@@ -58,7 +60,7 @@ const probeAction = async (step: Extract<AutomationStep, { type: 'action' }>, dr
   else if (action.subject && !dry.hasSubject)
     problem = 'Needs a customer or company: pick one to test with';
 
-  return { outcome: `Would run “${action?.label ?? step.action}”`, input, problem };
+  return { outcome: `Would run “${action?.label ?? step.action}”`, input, html, problem };
 };
 
 const probeWait = (step: AutomationStep, dry: DryRun) => {
@@ -187,6 +189,7 @@ const trace = async (dry: DryRun, checker: ConditionChecker, subject: SubjectRef
         type: 'goal',
         outcome: 'The goal is met: the record leaves here',
         input: null,
+        html: null,
         problem: null,
       });
 
@@ -202,6 +205,7 @@ const trace = async (dry: DryRun, checker: ConditionChecker, subject: SubjectRef
       type: step.type === 'action' ? step.action : step.type,
       outcome: probe.outcome,
       input: probe.input ?? null,
+      html: probe.html ?? null,
       problem: probe.problem ?? null,
     });
 
@@ -217,26 +221,55 @@ interface TestInput {
   definition?: AutomationDefinition;
   subjectType?: ContentType;
   subjectId?: string;
+  eventId?: string;
   payload?: Record<string, unknown>;
   assumeEventHappens: boolean;
 }
 
-const testEvent = (trigger: AutomationDefinition['trigger'], input: TestInput) => {
+const testEvent = async (
+  client: Db,
+  trigger: AutomationDefinition['trigger'],
+  input: TestInput,
+) => {
+  if (input.eventId) {
+    const row = await loadTestEvent(client, trigger, input.eventId);
+
+    return {
+      event: {
+        id: row.id,
+        type: row.type,
+        occurredAt: row.occurredAt.toISOString(),
+        actorType: row.actorType,
+        actorId: row.actorId,
+        entityType: row.entityType,
+        entityId: row.entityId,
+        summary: row.summary,
+        payload: input.payload ?? row.payload,
+      },
+      defaultSubject: { subjectType: row.subjectType, subjectId: row.subjectId },
+    };
+  }
+
   const occurredAt = new Date().toISOString();
 
   if (trigger.kind !== 'webhook')
     return {
-      type:
-        trigger.kind === 'event' || trigger.kind === 'app' ? triggerKey({ trigger }) : trigger.kind,
-      occurredAt,
-      payload: input.payload ?? {},
+      event: {
+        type: triggerEventType(trigger) ?? trigger.kind,
+        occurredAt,
+        payload: input.payload ?? {},
+      },
+      defaultSubject: { subjectType: null, subjectId: null },
     };
 
   const request = HookRequest.safeParse(input.payload ?? {});
 
   if (!request.success) throw invalidInput(request.error);
 
-  return hookEvent(request.data);
+  return {
+    event: hookEvent(request.data),
+    defaultSubject: { subjectType: null, subjectId: null },
+  };
 };
 
 const testSubject = async (
@@ -244,10 +277,15 @@ const testSubject = async (
   trigger: AutomationDefinition['trigger'],
   input: TestInput,
   event: Record<string, unknown>,
+  defaultSubject: { subjectType: ContentType | null; subjectId: string | null },
 ) => {
   const { subjectType = null, subjectId = null } = input;
 
   if (!subjectId) {
+    if (defaultSubject.subjectType && defaultSubject.subjectId) {
+      return subjectOf(client, defaultSubject.subjectType, defaultSubject.subjectId);
+    }
+
     if ((trigger.kind !== 'webhook' && trigger.kind !== 'app') || !trigger.subject) return null;
 
     const found = await findHookSubject(client, trigger.subject, { event });
@@ -278,8 +316,8 @@ export const testAutomation = async (client: Db, id: string, input: TestInput) =
   const definition = input.definition ?? row.definition;
   const { trigger } = definition;
 
-  const event = testEvent(trigger, input);
-  const subject = await testSubject(client, trigger, input, event);
+  const { event, defaultSubject } = await testEvent(client, trigger, input);
+  const subject = await testSubject(client, trigger, input, event, defaultSubject);
   const subjectType = subject?.type ?? null;
   const subjectId = subject?.id ?? null;
 

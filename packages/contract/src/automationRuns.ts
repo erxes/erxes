@@ -8,7 +8,7 @@ import {
   RUN_STATUSES,
 } from '@erxes/core-db/enums';
 import { dataPath } from '@erxes/core-db/automationDefinition';
-import { automationRunSteps, automationRuns } from '@erxes/core-db/schema';
+import { automationRunSteps, automationRuns, events } from '@erxes/core-db/schema';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { Id, isoDate } from './common';
@@ -257,12 +257,36 @@ export const RunStep = createSelectSchema(automationRunSteps, {
 
 export type RunStep = z.infer<typeof RunStep>;
 
+/** One recent event matching an automation trigger that a dry run can replay. */
+export const TestEvent = createSelectSchema(events, {
+  id: Id,
+  occurredAt: isoDate,
+  payload: () => z.record(z.string(), z.unknown()),
+})
+  .pick({
+    id: true,
+    type: true,
+    occurredAt: true,
+    subjectType: true,
+    subjectId: true,
+    summary: true,
+    payload: true,
+  })
+  .extend({
+    /** The customer's or company's name now; null when none or deleted. */
+    subjectName: z.string().nullable(),
+  });
+
+export type TestEvent = z.infer<typeof TestEvent>;
+
 /** One step of a dry run: what it would do, and what would stop it. */
 export const DryRunStep = z.object({
   stepId: z.string(),
   type: z.string(),
   outcome: z.string(),
   input: z.unknown().nullable(),
+  /** Rendered HTML preview when the step sends a rich email; null for other steps. */
+  html: z.string().nullable().optional(),
   problem: z.string().nullable(),
 });
 

@@ -8,8 +8,9 @@ import { AutomationStatus, DecisionProvider } from './values';
 import { AutomationDefinition } from '@erxes/core-db/automationDefinition';
 import { automationBase as base } from './automationBase';
 import { automationRunRoutes } from './automationRunRoutes';
-import { ActionInfo, AutomationFieldPath, DataField, DryRun } from './automationRuns';
+import { ActionInfo, AutomationFieldPath, DataField, DryRun, TestEvent } from './automationRuns';
 import { Id, isoDate, listOf, readsByPost } from './common';
+import { EventType } from './platform';
 
 export const CatalogSearch = z.object({
   search: z.string().trim().max(200).optional(),
@@ -173,6 +174,11 @@ export const automationsContract = {
           subjectType: z.enum(CONTENT_TYPES).optional(),
           subjectId: Id.optional(),
           /**
+           * A recent event of this trigger's type to replay: fills event metadata, default
+           * payload, and default subject (unless overridden by `payload` or `subjectId`).
+           */
+          eventId: Id.optional(),
+          /**
            * Event fields for the trigger (type, payload); defaults to the trigger's event. For a
            * webhook trigger, the sample request: `{ method, query, headers, body }`.
            */
@@ -186,6 +192,22 @@ export const automationsContract = {
         }),
     )
     .output(DryRun),
+  testEvents: base
+    .route({
+      method: 'GET',
+      path: '/automations/{id}/test-events',
+      summary: 'List recent events for testing',
+      description:
+        'Recent events matching the automation trigger (or a draft trigger event for editors), newest first. 403 NOT_ALLOWED when passing event without automations.manage; 404 NOT_FOUND when the automation does not exist',
+    })
+    .input(
+      z.object({
+        id: Id,
+        event: EventType.optional(),
+        limit: z.coerce.number().int().min(1).max(20).default(10),
+      }),
+    )
+    .output(listOf(TestEvent)),
   saveSample: base
     .route({
       method: 'PUT',

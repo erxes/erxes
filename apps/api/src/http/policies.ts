@@ -271,6 +271,7 @@ export const ACCESS = {
   'automations.remove': needs('automations.manage'),
   'automations.start': needs('automations.manage'),
   'automations.test': needs('automations.view'),
+  'automations.testEvents': needs('automations.view'),
   'automations.saveSample': needs('automations.manage'),
   'automations.outputs': needs('automations.view'),
   'automations.stats': needs('automations.view'),

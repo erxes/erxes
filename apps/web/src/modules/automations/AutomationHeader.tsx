@@ -33,6 +33,7 @@ const EditorActions = ({
   draft,
   mutations,
   problemCount,
+  editable,
   onTest,
   onSettings,
 }: {
@@ -40,6 +41,7 @@ const EditorActions = ({
   draft: ReturnType<typeof useAutomationDraft>;
   mutations: AutomationMutations;
   problemCount: number;
+  editable: boolean;
   onTest: () => void;
   onSettings: () => void;
 }) => {
@@ -61,32 +63,36 @@ const EditorActions = ({
         <IconFlask />
         {t('test', 'Test')}
       </Button>
-      <Button
-        variant={isOn ? 'default' : 'outline'}
-        disabled={save.isPending || !draft.dirty}
-        onClick={() => save.mutate(draft.input)}
-        title={isOn ? t('save-live', 'Changes apply at once while it is on') : '⌘S'}
-      >
-        <IconDeviceFloppy />
-        {t('save', 'Save')}
-      </Button>
-      {!isOn && (
-        <span title={blocked ? t('fix-first', 'Fix the marked steps first') : undefined}>
+      {editable && (
+        <>
           <Button
-            disabled={activate.isPending || blocked}
-            onClick={() => activate.mutate(draft.input)}
+            variant={isOn ? 'default' : 'outline'}
+            disabled={save.isPending || !draft.dirty}
+            onClick={() => save.mutate(draft.input)}
+            title={isOn ? t('save-live', 'Changes apply at once while it is on') : '⌘S'}
           >
-            <IconPlayerPlay />
-            {t('activate', 'Turn on')}
+            <IconDeviceFloppy />
+            {t('save', 'Save')}
           </Button>
-        </span>
+          {!isOn && (
+            <span title={blocked ? t('fix-first', 'Fix the marked steps first') : undefined}>
+              <Button
+                disabled={activate.isPending || blocked}
+                onClick={() => activate.mutate(draft.input)}
+              >
+                <IconPlayerPlay />
+                {t('activate', 'Turn on')}
+              </Button>
+            </span>
+          )}
+          <MoreMenu
+            automation={automation}
+            remove={remove}
+            onSettings={onSettings}
+            onPause={isOn && !pause.isPending ? () => pause.mutate(id) : undefined}
+          />
+        </>
       )}
-      <MoreMenu
-        automation={automation}
-        remove={remove}
-        onSettings={onSettings}
-        onPause={isOn && !pause.isPending ? () => pause.mutate(id) : undefined}
-      />
     </PageHeader.End>
   );
 };
@@ -224,14 +230,11 @@ const useCrumbs = (automation: Automation) => {
 };
 
 /** Breadcrumb, status and unsaved marker; for editors, the save and lifecycle actions. */
-export const AutomationHeader = ({
-  editable,
-  ...props
-}: Parameters<typeof EditorActions>[0] & { editable: boolean }) => {
+export const AutomationHeader = (props: Parameters<typeof EditorActions>[0]) => {
   const { t } = useTranslation('automations');
   const { relative } = useFormat();
   const crumbs = useCrumbs(props.automation);
-  const { draft } = props;
+  const { draft, editable } = props;
 
   return (
     <PageHeader>
@@ -255,7 +258,7 @@ export const AutomationHeader = ({
         )}
         {draft.stale && editable && <StaleDraft draft={draft} />}
       </PageHeader.Start>
-      {editable && <EditorActions {...props} />}
+      <EditorActions {...props} />
     </PageHeader>
   );
 };

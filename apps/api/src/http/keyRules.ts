@@ -136,6 +136,7 @@ const PROCEDURE_RULES: Partial<Record<ProcedurePath, KeyNeed['area'] | null>> = 
   'automations.remove': null,
   'automations.cancelRun': null,
   'automations.test': null,
+  'automations.testEvents': null,
   // An app's pages, repositories or sheets: a key reads them for the apps it opens (`listable`).
   'integrations.records': 'lookup',
   'files.settings': 'settings',
