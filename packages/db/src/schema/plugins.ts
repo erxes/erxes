@@ -19,13 +19,17 @@ const timestamptz = () => timestamp({ withTimezone: true, mode: 'date' });
 
 export type PluginStatus = (typeof PLUGIN_STATUSES)[number];
 
-/** A value an event carries or an action answers, for later automation steps. */
-interface StoredDataField {
+interface StoredNamedValue {
   key: string;
   label: string;
   type: (typeof AUTOMATION_FIELD_TYPES)[number];
+  money?: { currencyField: string } | { currency: string };
+}
+
+/** A value an event carries or an action answers, for later automation steps. */
+interface StoredDataField extends StoredNamedValue {
   recordType?: string;
-  items?: { key: string; label: string; type: (typeof AUTOMATION_FIELD_TYPES)[number] }[];
+  items?: StoredNamedValue[];
 }
 
 /** A relation of a plugin's manifest (`PluginRelation` in the contract). */

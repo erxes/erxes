@@ -119,6 +119,7 @@ describe('automation data fields', () => {
       key: 'paidAmount',
       label: 'Paid amount',
       type: 'number',
+      money: { currencyField: 'currency' },
     });
     expect(actions.find((item) => item.type === 'hr.leave.extend')?.fields[1]).toMatchObject({
       multiple: true,

@@ -34,16 +34,16 @@ const RecordType = z.string().min(1);
 
 const RefersTo = z.enum(CORE_RECORD_REFERENCES);
 
-const MoneyMeta = z.union([
+/** Where a minor-unit money payload field gets its currency: from a payload path or a fixed code. */
+export const MoneySpec = z.union([
   z.object({ currencyField: z.string().min(1) }),
   z.object({ currency: z.string().min(1) }),
 ]);
 
-/** Where a minor-unit money payload field gets its currency: from a payload path or a fixed code. */
-export type MoneySpec = z.infer<typeof MoneyMeta>;
+export type MoneySpec = z.infer<typeof MoneySpec>;
 
 const readMoneyMeta = (schema: z.core.$ZodType): MoneySpec | null => {
-  const direct = MoneyMeta.safeParse(z.globalRegistry.get(schema)?.money);
+  const direct = MoneySpec.safeParse(z.globalRegistry.get(schema)?.money);
 
   if (direct.success) return direct.data;
 
@@ -51,7 +51,7 @@ const readMoneyMeta = (schema: z.core.$ZodType): MoneySpec | null => {
 
   if (inner === schema) return null;
 
-  return MoneyMeta.safeParse(z.globalRegistry.get(inner)?.money).data ?? null;
+  return MoneySpec.safeParse(z.globalRegistry.get(inner)?.money).data ?? null;
 };
 
 /**
@@ -101,8 +101,9 @@ const itemFields = (list: z.core.$ZodType): DataField['items'] => {
   const items = Object.entries<z.core.$ZodType>(item.shape).flatMap(([key, value]) => {
     const label = z.globalRegistry.get(value)?.title;
     const type = fieldType(unwrapped(value));
+    const money = readMoneyMeta(value);
 
-    return label && type ? [{ key, label, type }] : [];
+    return label && type ? [{ key, label, type, ...(money && { money }) }] : [];
   });
 
   return items.length ? items : undefined;
@@ -120,6 +121,7 @@ export const payloadFields = (payload: z.ZodObject, prefix = ''): DataField[] =>
     const type = FieldType.safeParse(meta?.fieldType).data ?? fieldType(inner);
     const recordType = RecordType.safeParse(meta?.recordType).data;
     const refersTo = RefersTo.safeParse(meta?.refersTo).data;
+    const money = readMoneyMeta(value);
     const items = itemFields(inner);
 
     return type
@@ -130,6 +132,7 @@ export const payloadFields = (payload: z.ZodObject, prefix = ''): DataField[] =>
             type,
             ...(recordType && { recordType }),
             ...(refersTo && { refersTo }),
+            ...(money && { money }),
             ...(items && { items }),
           },
         ]

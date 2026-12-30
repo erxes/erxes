@@ -86,9 +86,11 @@ export const TestPanel = ({
     state.selectedEvent?.subjectType && state.selectedEvent.subjectId,
   );
 
+  // A real event brings its own person or company, unless that record is gone.
+  const picksRecord = !state.webhook && subject !== null && !state.selectedEvent?.subjectName;
+
   const blocked =
-    (state.parsed !== null && !state.parsed.ok) ||
-    (!state.webhook && subject !== null && !recordId && !eventHasSubject);
+    (state.parsed !== null && !state.parsed.ok) || (picksRecord && !recordId && !eventHasSubject);
 
   const test = () => {
     if (state.parsed && !state.parsed.ok) return;
@@ -100,9 +102,7 @@ export const TestPanel = ({
       ...(state.parsed?.ok && (!state.selectedEvent || state.edited)
         ? { payload: state.parsed.value }
         : {}),
-      ...(!state.webhook && subject && recordId
-        ? { subjectType: subject, subjectId: recordId }
-        : {}),
+      ...(picksRecord && recordId ? { subjectType: subject, subjectId: recordId } : {}),
       assumeEventHappens: assume,
     });
   };
@@ -115,10 +115,8 @@ export const TestPanel = ({
           'Shows what each step would do, unsaved changes included. Nothing is sent or changed.',
         )}
       </p>
-      {!state.webhook && subject && (
-        <RecordPick subject={subject} value={recordId} onChange={setRecordId} />
-      )}
-      <TestPayloadFields state={state} />
+      {picksRecord && <RecordPick subject={subject} value={recordId} onChange={setRecordId} />}
+      <TestPayloadFields state={state} definition={activeDefinition} />
       {waitsForEvents(activeDefinition.steps) && (
         <div className="flex items-center gap-2 text-sm">
           <Switch id={`${id}-assume`} checked={assume} onCheckedChange={setAssume} />

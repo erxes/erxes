@@ -1,12 +1,13 @@
 import type { AutomationTrigger, DataField } from '@erxes/core-contract';
 import { describe, expect, it } from 'vite-plus/test';
 import {
-  describeTestEvent,
   parseJsonObject,
   synthesizeTriggerPayload,
   synthesizeWebhookPayload,
   triggerIdentity,
 } from '../testSample';
+
+const WORDS = { currency: 'MNT', labelOf: (label: string) => label };
 
 describe('automation test sample helpers', () => {
   it('parses JSON objects and rejects arrays, primitives, and invalid JSON', () => {
@@ -44,7 +45,7 @@ describe('automation test sample helpers', () => {
       },
     };
 
-    const sample = synthesizeTriggerPayload(trigger, fields);
+    const sample = synthesizeTriggerPayload(trigger, fields, WORDS);
 
     expect(sample).toEqual({
       amount: 50_001,
@@ -86,31 +87,34 @@ describe('automation test sample helpers', () => {
     });
   });
 
-  it('describes recent events preferring summary, then subjectName, then short id', () => {
-    const when = '2026-01-15T00:00:00.000Z';
+  it('fills example amounts, currency and rows, and leaves records to be picked', () => {
+    const currencyField = { currencyField: 'currency' };
 
-    expect(
-      describeTestEvent(
-        { id: 'evt_123456789', summary: 'Paid #42', subjectName: 'Ada', occurredAt: when },
-        () => '2m ago',
-      ),
-    ).toBe('Paid #42 · 2m ago');
-    expect(
-      describeTestEvent({
-        id: 'evt_123456789',
-        summary: null,
-        subjectName: 'Ada',
-        occurredAt: when,
-      }),
-    ).toBe('Ada');
-    expect(
-      describeTestEvent({
-        id: 'evt_123456789',
-        summary: null,
-        subjectName: null,
-        occurredAt: when,
-      }),
-    ).toBe('evt_1234');
+    const sample = synthesizeTriggerPayload(
+      { kind: 'event', event: 'core.payment.paid' },
+      [
+        { key: 'amount', label: 'Amount', type: 'number', money: currencyField },
+        { key: 'currency', label: 'Currency', type: 'text' },
+        { key: 'ownerId', label: 'Owner', type: 'member' },
+        {
+          key: 'lines',
+          label: 'Lines',
+          type: 'list',
+          items: [
+            { key: 'name', label: 'Product', type: 'text' },
+            { key: 'amount', label: 'Amount', type: 'number', money: currencyField },
+          ],
+        },
+      ],
+      WORDS,
+    );
+
+    expect(sample).toEqual({
+      amount: 1_000_000,
+      currency: 'MNT',
+      ownerId: null,
+      lines: [{ name: 'Product', amount: 1_000_000 }],
+    });
   });
 
   it('builds stable trigger identities independent of app param key order', () => {

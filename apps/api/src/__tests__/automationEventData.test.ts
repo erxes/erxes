@@ -182,8 +182,18 @@ describe('automation data learned from events', () => {
           items: [
             { key: 'name', label: 'Product', type: 'text' },
             { key: 'quantity', label: 'Quantity', type: 'number' },
-            { key: 'unitPrice', label: 'Unit price', type: 'number' },
-            { key: 'amount', label: 'Amount', type: 'number' },
+            {
+              key: 'unitPrice',
+              label: 'Unit price',
+              type: 'number',
+              money: { currencyField: 'currency' },
+            },
+            {
+              key: 'amount',
+              label: 'Amount',
+              type: 'number',
+              money: { currencyField: 'currency' },
+            },
           ],
         },
         { key: 'metadata.roomNumber', label: 'Metadata room number', type: 'text' },
@@ -197,7 +207,7 @@ describe('automation data learned from events', () => {
     expect((await triggerOf(t.owner(), 'core.product.created'))?.fields).toEqual(
       expect.arrayContaining([
         { key: 'name', label: 'Name', type: 'text' },
-        { key: 'price', label: 'Price', type: 'number' },
+        { key: 'price', label: 'Price', type: 'number', money: { currencyField: 'currency' } },
         { key: 'changed', label: 'Changed fields', type: 'list' },
       ]),
     );

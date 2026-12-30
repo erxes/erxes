@@ -2,7 +2,7 @@ import type { Automation, AutomationDefinition, DataField, TestEvent } from '@er
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { useCan } from '~/modules/auth/session';
+import { useCan, useSession } from '~/modules/auth/session';
 import { startingEventType } from './builder/AppTriggerSettings';
 import {
   parseJsonObject,
@@ -10,17 +10,30 @@ import {
   synthesizeWebhookPayload,
   triggerIdentity,
 } from './testSample';
+import type { TestPayload } from './testData';
+import { useDataLabel } from './useDataLabel';
 
 const EMPTY_EVENTS: TestEvent[] = [];
 
+const jsonText = (payload: TestPayload) => JSON.stringify(payload, null, 2);
+
 interface PayloadChoice {
-  scope: string;
   source: string;
   pinned: TestEvent | null;
   text: string | null;
 }
 
-const INITIAL_CHOICE: PayloadChoice = { scope: '', source: 'auto', pinned: null, text: null };
+const INITIAL_CHOICE: PayloadChoice = { source: 'auto', pinned: null, text: null };
+
+/** The event picked and the edits made, forgotten once the trigger (`scope`) changes. */
+const usePayloadChoice = (scope: string) => {
+  const [made, setMade] = useState({ scope, choice: INITIAL_CHOICE });
+
+  return [
+    made.scope === scope ? made.choice : INITIAL_CHOICE,
+    (choice: PayloadChoice) => setMade({ scope, choice }),
+  ] as const;
+};
 
 interface UseTestPayloadProps {
   automation: Automation;
@@ -71,13 +84,17 @@ const defaultTestPayload = ({
   selectedEvent,
   eventType,
   triggerFields,
+  currency,
+  labelOf,
 }: {
   sample: Automation['hookSample'];
   trigger: AutomationDefinition['trigger'];
   selectedEvent: TestEvent | null;
   eventType: string | null;
   triggerFields: readonly DataField[];
-}) => {
+  currency: string;
+  labelOf: (label: string) => string;
+}): TestPayload | null => {
   if (trigger.kind === 'webhook') {
     return sample
       ? { method: 'POST', body: sample.body, query: sample.query }
@@ -86,7 +103,7 @@ const defaultTestPayload = ({
 
   if (selectedEvent) return selectedEvent.payload;
 
-  return eventType ? synthesizeTriggerPayload(trigger, triggerFields) : null;
+  return eventType ? synthesizeTriggerPayload(trigger, triggerFields, { currency, labelOf }) : null;
 };
 
 const useRecentTestEvents = ({
@@ -134,8 +151,8 @@ export const useTestPayload = ({
   sendDraft,
   triggerFields,
 }: UseTestPayloadProps) => {
-  const [choice, setChoice] = useState<PayloadChoice>(INITIAL_CHOICE);
   const canViewEvents = useCan()('events.view');
+  const { currency } = useSession().organization;
   const webhook = trigger.kind === 'webhook';
   const sample = automation.hookSample;
 
@@ -145,6 +162,7 @@ export const useTestPayload = ({
     sendDraft,
   );
 
+  const [choice, setChoice] = usePayloadChoice(scope);
   const allowRecent = Boolean(eventType) && canViewEvents && !draftAppChanged;
 
   const { recentEvents, eventsError, retryEvents } = useRecentTestEvents({
@@ -155,20 +173,15 @@ export const useTestPayload = ({
     enabled: allowRecent,
   });
 
-  const inScope = choice.scope === scope;
-  const activeSource = inScope ? choice.source : 'auto';
-  const activePinned = inScope ? choice.pinned : null;
-  const activeText = inScope ? choice.text : null;
-
   const selectedEvent = useMemo(
     () =>
       resolveSelectedEvent(
         allowRecent ? eventType : null,
-        activeSource,
-        activePinned,
+        choice.source,
+        choice.pinned,
         recentEvents,
       ),
-    [allowRecent, eventType, activeSource, activePinned, recentEvents],
+    [allowRecent, eventType, choice.source, choice.pinned, recentEvents],
   );
 
   const pickerEvents = useMemo(
@@ -179,41 +192,46 @@ export const useTestPayload = ({
     [recentEvents, selectedEvent],
   );
 
-  const defaultPayload = useMemo(
-    () => defaultTestPayload({ sample, trigger, selectedEvent, eventType, triggerFields }),
-    [sample, trigger, selectedEvent, eventType, triggerFields],
-  );
+  const defaultPayload = defaultTestPayload({
+    sample,
+    trigger,
+    selectedEvent,
+    eventType,
+    triggerFields,
+    currency,
+    labelOf: useDataLabel(),
+  });
 
-  const text = activeText ?? (defaultPayload ? JSON.stringify(defaultPayload, null, 2) : '');
+  const text = choice.text ?? (defaultPayload ? jsonText(defaultPayload) : '');
   const parsed = defaultPayload !== null ? parseJsonObject(text) : null;
+
+  const editText = (next: string) =>
+    setChoice(
+      choice.source === 'auto'
+        ? { source: selectedEvent?.id ?? 'custom', pinned: selectedEvent, text: next }
+        : { ...choice, text: next },
+    );
 
   return {
     webhook,
     sample,
-    eventType,
     pickerEvents,
     selectedEvent,
     eventsError,
     retryEvents,
     hasPayload: defaultPayload !== null,
     text,
-    edited: activeText !== null,
+    edited: choice.text !== null,
     parsed,
     selectSource: (source: string) =>
       setChoice({
-        scope,
         source,
         pinned: source === 'custom' ? null : (pickerEvents.find((e) => e.id === source) ?? null),
         text: null,
       }),
-    editText: (next: string) =>
-      setChoice({
-        scope,
-        source: activeSource === 'auto' ? (selectedEvent?.id ?? 'custom') : activeSource,
-        pinned: activeSource === 'auto' ? selectedEvent : activePinned,
-        text: next,
-      }),
-    resetText: () => setChoice({ scope, source: activeSource, pinned: activePinned, text: null }),
+    editText,
+    editPayload: (next: TestPayload) => editText(jsonText(next)),
+    resetText: () => setChoice({ ...choice, text: null }),
   };
 };
 

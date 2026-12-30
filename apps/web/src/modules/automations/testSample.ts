@@ -3,13 +3,12 @@ import type {
   ConditionGroup,
   ConditionRule,
   DataField,
-  TestEvent,
 } from '@erxes/core-contract';
+import { safeCurrencyDigits } from '@erxes/core-contract';
 import { z } from 'zod';
+import { setAt, type TestPayload, valueAt } from './testData';
 
 const JsonRecord = z.record(z.string(), z.unknown());
-
-const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export type ParsedJson =
   | { ok: true; value: Record<string, unknown> }
@@ -31,53 +30,28 @@ export const parseJsonObject = (raw: string): ParsedJson => {
   }
 };
 
-const setNested = (target: Record<string, unknown>, segments: string[], value: unknown) => {
-  let cursor = target;
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-  for (let i = 0; i < segments.length; i += 1) {
-    const key = segments[i];
+type SampleField = NonNullable<DataField['items']>[number] & Partial<DataField>;
 
-    if (!key || UNSAFE_KEYS.has(key)) return;
+type SampleWords = { currency: string; labelOf: (label: string) => string };
 
-    if (i === segments.length - 1) {
-      cursor[key] = value;
+const sampleForField = (field: SampleField, words: SampleWords): unknown => {
+  // Only a real record's id can stand here: the form picks one.
+  if (field.refersTo || field.recordType || field.type === 'member') return null;
 
-      return;
-    }
+  if (field.money) {
+    const code = 'currency' in field.money ? field.money.currency : words.currency;
 
-    const existing = cursor[key];
-    const next = JsonRecord.safeParse(existing);
-
-    if (next.success && !Array.isArray(existing)) {
-      cursor[key] = next.data;
-      cursor = next.data;
-    } else {
-      const created: Record<string, unknown> = {};
-
-      cursor[key] = created;
-      cursor = created;
-    }
-  }
-};
-
-const getNested = (target: Record<string, unknown>, segments: string[]): unknown => {
-  let cursor: unknown = target;
-
-  for (const key of segments) {
-    const checked = JsonRecord.safeParse(cursor);
-
-    if (!checked.success || Array.isArray(cursor) || UNSAFE_KEYS.has(key)) return undefined;
-
-    cursor = checked.data[key];
+    return 10_000 * 10 ** safeCurrencyDigits(code);
   }
 
-  return cursor;
-};
+  if (field.items)
+    return [Object.fromEntries(field.items.map((item) => [item.key, sampleForField(item, words)]))];
 
-const sampleForField = (field: DataField): unknown => {
   switch (field.type) {
     case 'number':
-      return 100;
+      return 1;
     case 'boolean':
       return true;
     case 'date':
@@ -86,7 +60,7 @@ const sampleForField = (field: DataField): unknown => {
     case 'tags':
       return [];
     default:
-      return field.label;
+      return words.labelOf(field.label);
   }
 };
 
@@ -138,78 +112,70 @@ const valueForRule = (rule: ConditionRule, current: unknown): { set: boolean; va
   }
 };
 
-const applyConditionRules = (
-  target: Record<string, unknown>,
+const withConditions = (
+  payload: TestPayload,
   conditions: ConditionGroup | undefined,
   prefix: string,
-) => {
-  for (const rule of collectRules(conditions)) {
-    if (!rule.path.startsWith(prefix)) continue;
+) =>
+  collectRules(conditions).reduce((current, rule) => {
+    const path = rule.path.startsWith(prefix)
+      ? rule.path.slice(prefix.length).split('.').filter(Boolean)
+      : [];
 
-    const segments = rule.path.slice(prefix.length).split('.').filter(Boolean);
+    if (!path.length || path.some((key) => UNSAFE_KEYS.has(key))) return current;
 
-    if (!segments.length) continue;
+    const next = valueForRule(rule, valueAt(current, path));
 
-    const next = valueForRule(rule, getNested(target, segments));
-
-    if (next.set) setNested(target, segments, next.value);
-  }
-};
+    return next.set ? setAt(current, path, next.value) : current;
+  }, payload);
 
 /**
  * Synthesizes an editable sample payload for an event or app trigger from its catalog fields
  * and `Only if` conditions so dry runs can be exercised before any real event has occurred.
+ * Amounts are in `currency`, the organisation's, and texts read as their field's label.
  */
 export const synthesizeTriggerPayload = (
   trigger: AutomationTrigger,
   fields: readonly DataField[],
-): Record<string, unknown> => {
-  const payload: Record<string, unknown> = {};
+  words: SampleWords,
+): TestPayload => {
+  const currencyKeys = new Set(
+    fields.flatMap(({ money }) => (money && 'currencyField' in money ? [money.currencyField] : [])),
+  );
 
-  for (const field of fields) {
-    const segments = field.key.split('.').filter(Boolean);
+  const payload = fields.reduce<TestPayload>(
+    (current, field) =>
+      setAt(
+        current,
+        field.key.split('.'),
+        currencyKeys.has(field.key) ? words.currency : sampleForField(field, words),
+      ),
+    {},
+  );
 
-    if (segments.length) setNested(payload, segments, sampleForField(field));
-  }
-
-  const conditions = 'conditions' in trigger ? trigger.conditions : undefined;
-
-  applyConditionRules(payload, conditions, 'event.payload.');
-
-  return payload;
+  return withConditions(
+    payload,
+    'conditions' in trigger ? trigger.conditions : undefined,
+    'event.payload.',
+  );
 };
 
 /** Synthesizes an editable webhook test request `{ method, body, query }` from trigger settings. */
 export const synthesizeWebhookPayload = (
   trigger: Extract<AutomationTrigger, { kind: 'webhook' }>,
-): Record<string, unknown> => {
-  const body: Record<string, unknown> = {};
-  const query: Record<string, unknown> = {};
-
+): TestPayload => {
   const lookup = trigger.subject;
-  const placeholder = lookup?.by === 'primaryEmail' ? 'sample@example.com' : 'sample';
+  const request: TestPayload = { method: 'POST', body: {}, query: {} };
 
-  if (lookup?.field.startsWith('body.')) {
-    setNested(body, lookup.field.slice('body.'.length).split('.').filter(Boolean), placeholder);
-  } else if (lookup?.field.startsWith('query.')) {
-    setNested(query, lookup.field.slice('query.'.length).split('.').filter(Boolean), placeholder);
-  }
+  const found = lookup
+    ? setAt(
+        request,
+        lookup.field.split('.'),
+        lookup.by === 'primaryEmail' ? 'sample@example.com' : 'sample',
+      )
+    : request;
 
-  applyConditionRules(body, trigger.conditions, 'event.payload.body.');
-  applyConditionRules(query, trigger.conditions, 'event.payload.query.');
-
-  return { method: 'POST', body, query };
-};
-
-/** Concise label for a recent event option in the test picker. */
-export const describeTestEvent = (
-  event: Pick<TestEvent, 'id' | 'summary' | 'subjectName' | 'occurredAt'>,
-  formatWhen?: (iso: string) => string,
-) => {
-  const primary = event.summary?.trim() || event.subjectName?.trim() || event.id.slice(0, 8);
-  const stamp = formatWhen ? formatWhen(event.occurredAt) : '';
-
-  return stamp ? `${primary} · ${stamp}` : primary;
+  return withConditions(found, trigger.conditions, 'event.payload.');
 };
 
 const canonical = (value: unknown): unknown => {

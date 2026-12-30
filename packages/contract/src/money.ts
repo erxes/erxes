@@ -128,7 +128,8 @@ export const currencyDigits = (currency: string): number =>
   new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
     .maximumFractionDigits ?? 2;
 
-const safeCurrencyDigits = (currency: string | null | undefined) => {
+/** `currencyDigits`, or 2 for a missing or unknown code. */
+export const safeCurrencyDigits = (currency: string | null | undefined) => {
   const code = currency?.trim().toUpperCase();
 
   if (!code) return 2;
