@@ -7,13 +7,14 @@ import { liveOptions } from '~/lib/live';
  * A field conditions and placeholders can use: the record's or the event's (from the API), an
  * event's own value or an earlier step's output. One that holds a plugin's record id names its
  * `recordType` and the plugin (`source`) that lists those records; one that holds a core app's
- * (a Facebook page), the app (`integration`).
+ * (a Facebook page), the app (`integration`). A list of objects names what each holds (`items`).
  */
 export type FieldInfo = AutomationFieldPath & {
   recordType?: string;
   source?: string;
   integration?: string;
   refersTo?: DataField['refersTo'];
+  items?: DataField['items'];
 };
 
 /**

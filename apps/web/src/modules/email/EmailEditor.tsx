@@ -40,7 +40,7 @@ import { useTranslation } from 'react-i18next';
 import { uploadErrorMessage, uploadFile } from '~/lib/files';
 import { editorDocument, type EmailField, type EmailNode } from './emailDocument';
 import { EmailDarkInk } from './emailDarkInk';
-import { EmailTableStyle, tableBlock } from './emailTable';
+import { EmailTableStyle, insertTable, tableBlock } from './emailTable';
 import { EmailTableToolbar } from './EmailTableToolbar';
 import { useEditorDialogFocus } from './useEditorDialogFocus';
 
@@ -84,6 +84,7 @@ const toVariable = ({ id, label }: EmailField) => ({ id, label, isDefaultEditabl
 
 export type EmailEditorHandle = {
   insertField: (field: EmailField, at?: Range | null) => void;
+  insertTable: (table: EmailNode, at?: Range | null) => void;
 };
 
 /** Built once: a new list each render would make the editor reconfigure. */
@@ -133,24 +134,31 @@ const useEditorHandle = (
   ref: Ref<EmailEditorHandle> | undefined,
   root: RefObject<Editor.Root.Handle | null>,
 ) =>
-  useImperativeHandle(
-    ref,
-    () => ({
-      insertField: (field, at) => {
-        const editor = root.current?.getEditor();
+  useImperativeHandle(ref, () => {
+    const editorAt = (at?: Range | null) => {
+      const editor = root.current?.getEditor();
 
-        if (!editor) return;
+      if (!editor) return null;
 
-        const place =
-          at && editor.view.dom.contains(at.startContainer)
-            ? editor.view.posAtDOM(at.startContainer, at.startOffset)
-            : undefined;
+      const place =
+        at && editor.view.dom.contains(at.startContainer)
+          ? editor.view.posAtDOM(at.startContainer, at.startOffset)
+          : undefined;
 
-        editor.chain().focus(place).insertVariable(toVariable(field)).run();
+      editor.commands.focus(place);
+
+      return editor;
+    };
+
+    return {
+      insertField: (field, at) => editorAt(at)?.commands.insertVariable(toVariable(field)),
+      insertTable: (table, at) => {
+        const editor = editorAt(at);
+
+        if (editor) insertTable(editor, table);
       },
-    }),
-    [root],
-  );
+    };
+  }, [root]);
 
 const ExpandToggle = ({
   buttonRef,

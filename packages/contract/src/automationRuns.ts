@@ -26,15 +26,18 @@ export const RecordType = z
   .string()
   .regex(/^[a-z][a-z0-9_-]{0,59}$/, 'lower case letters, digits, _ and -');
 
+const NamedValue = z.object({
+  key: z.string().regex(dataPath(3), 'no braces or |; a dot reaches inside an object'),
+  label: z.string().trim().min(1).max(100),
+  type: z.enum(AUTOMATION_FIELD_TYPES),
+});
+
 /**
  * A value later steps can use: one an event carries (`{{event.payload.<key>}}`) or an
  * action answers (`{{steps.<step id>.output.<key>}}`). The builder lists them in
  * "Insert data" and in conditions, by `label`.
  */
-export const DataField = z.object({
-  key: z.string().regex(dataPath(3), 'no braces or |; a dot reaches inside an object'),
-  label: z.string().trim().min(1).max(100),
-  type: z.enum(AUTOMATION_FIELD_TYPES),
+export const DataField = NamedValue.extend({
   /**
    * The value is the id of one of the plugin's records (`stage`): conditions pick it from
    * `GET <api.url>/automations/records/<recordType>` (no `parent`: all of them), as a
@@ -43,6 +46,11 @@ export const DataField = z.object({
    */
   recordType: RecordType.optional(),
   refersTo: z.enum(CORE_RECORD_REFERENCES).optional(),
+  /**
+   * What each item of a list of objects holds, in order: an email inserts the list as a table with
+   * these columns, its row repeated for every item (`{{event.payload.<key>.*.<item key>}}`).
+   */
+  items: z.array(NamedValue).min(1).max(20).optional(),
 });
 
 export type DataField = z.infer<typeof DataField>;

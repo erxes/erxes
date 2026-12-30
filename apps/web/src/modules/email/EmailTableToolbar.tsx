@@ -20,7 +20,7 @@ import type { Command } from '@tiptap/pm/state';
 import { useCurrentEditor, useEditorState } from '@tiptap/react';
 import { Button, IconTip } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { cellBackground } from './emailTable';
+import { cellBackground, isRepeatedRow } from './emailTable';
 import { TableBackground } from './TableBackground';
 
 const useActions = () => {
@@ -56,6 +56,11 @@ export const EmailTableToolbar = () => {
     selector: ({ editor: current }) => (current?.isEditable ? cellBackground(current.state) : null),
   });
 
+  const repeated = useEditorState({
+    editor,
+    selector: ({ editor: current }) => current !== null && isRepeatedRow(current.state),
+  });
+
   if (!editor || background === null) return null;
 
   const run = (command: Command) => {
@@ -85,6 +90,11 @@ export const EmailTableToolbar = () => {
           </IconTip>
         ))}
         <TableBackground value={background} run={run} />
+        {repeated && (
+          <p className="w-full px-2 pb-1 text-center text-xs text-muted-foreground">
+            {t('repeats', 'This row repeats for every item in the list')}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -136,6 +136,7 @@ export const eventDataFields = (event: EventFields | undefined): FieldInfo[] =>
     groupLabel: event?.label,
     recordType: field.recordType,
     refersTo: field.refersTo,
+    items: field.items,
     ...pickedFrom(event),
   }));
 
@@ -165,6 +166,7 @@ const outputsOfStep = (step: AutomationStep, context: OutputContext): FieldInfo[
       label: `${title}: ${output.label}`,
       type: output.type,
       refersTo: output.refersTo,
+      items: output.items,
       ...(output.recordType && action
         ? {
             recordType: output.recordType,
