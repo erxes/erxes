@@ -120,6 +120,7 @@ const PickerPopover = ({
     >
       <div
         ref={anchorRef}
+        data-date-picker
         className="relative inline-block w-full"
         // The calendar's code loads on its first use; start it before the click that opens it.
         onPointerEnter={() => void preloadCalendar()}

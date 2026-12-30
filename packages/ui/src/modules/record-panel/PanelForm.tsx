@@ -64,11 +64,11 @@ export const PanelFormRow = ({
           )}
         </PanelLabel>
       </LabelTag>
-      {/* A form's own controls are 36px, alone or in one box, as an amount and its currency are.
+      {/* A form's own controls are 36px, alone, in one box as an amount and its currency are, or as a date.
         `data-panel-inline` keeps a smaller control's height, and a row's composite control (a
         rich text editor, a table) lays out its own. `form-edges` gives every control the
         edge of a `bordered` one. */}
-      <div className="form-edges relative flex min-h-9 min-w-0 flex-col justify-center text-sm [&>button:not([role=switch],[role=checkbox],[data-panel-inline])]:min-h-9 [&>div:has(>input:not([type=checkbox],[type=radio]))]:h-auto [&>div>[role=combobox]]:min-h-9 [&>div>input:not([type=checkbox],[type=radio])]:min-h-9 [&>input:not([type=checkbox],[type=radio])]:min-h-9">
+      <div className="form-edges relative flex min-h-9 min-w-0 flex-col justify-center text-sm [&>button:not([role=switch],[role=checkbox],[data-panel-inline])]:min-h-9 [&>div:has(>input:not([type=checkbox],[type=radio]))]:h-auto [&>div>[role=combobox]]:min-h-9 [&_[data-date-picker]>button]:min-h-9 [&_[data-date-picker]>div]:h-auto [&_[data-date-picker]_input]:min-h-9 [&>div>input:not([type=checkbox],[type=radio])]:min-h-9 [&>input:not([type=checkbox],[type=radio])]:min-h-9">
         {/* Pickers in the row are named by the label, then their value ("Category No category"). */}
         <RecordTableInlineCell.LabelledBy value={labelId}>
           <FieldControlContext value={field}>{children}</FieldControlContext>

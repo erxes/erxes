@@ -27,7 +27,7 @@ const AccordionTrigger = ({ className, children, ...props }: AccordionPrimitive.
 
 const AccordionPanel = ({ className, children, ...props }: AccordionPrimitive.Panel.Props) => (
   <AccordionPrimitive.Panel
-    className="overflow-y-clip text-sm transition-all data-closed:animate-accordion-up data-open:animate-accordion-down"
+    className="overflow-y-clip text-sm data-closed:animate-accordion-up data-open:animate-accordion-down"
     {...props}
   >
     <div className={cn('pb-4 pt-0', className)}>{children}</div>
