@@ -154,7 +154,10 @@ export const RecordActionForm = ({
 
   useFocusFirstField(fieldsRef);
 
-  useEffect(() => fieldsRef.current?.closest('form')?.scrollIntoView({ block: 'nearest' }), []);
+  // In braces: Chrome's scrollIntoView returns a promise, which is no clean-up.
+  useEffect(() => {
+    fieldsRef.current?.closest('form')?.scrollIntoView({ block: 'nearest' });
+  }, []);
 
   const formRef = useHotkeys<HTMLFormElement>(
     'esc',

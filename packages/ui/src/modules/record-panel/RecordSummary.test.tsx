@@ -48,6 +48,25 @@ describe('RecordActionForm', () => {
     expect(document.activeElement).toBe(container.querySelector('input'));
   });
 
+  it('opens and closes where scrollIntoView answers with a promise, as in Chrome', () => {
+    const scroll = vi.fn<() => Promise<void>>(() => Promise.resolve());
+
+    // Over Element's own, which is back once this one is deleted.
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scroll,
+    });
+
+    const onError = vi.spyOn(console, 'error');
+    const container = render(payment({ onSubmit: nothing, onCancel: nothing }));
+
+    expect(container.querySelector('form')).not.toBeNull();
+    expect(scroll).toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  });
+
   it('submits once, and not again while it saves', () => {
     const onSubmit = vi.fn<() => void>();
     const container = render(payment({ onSubmit, onCancel: nothing }));
