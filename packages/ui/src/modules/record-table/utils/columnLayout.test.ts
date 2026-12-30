@@ -74,3 +74,18 @@ describe('fitLayout', () => {
     expect(fitted.columnPinning.start).toEqual([]);
   });
 });
+
+it('adds leading columns without disturbing a saved reorder', () => {
+  const saved = ['email', 'name'];
+  expect(mergeColumnOrder(saved, ['id', 'status', 'name', 'email'])).toEqual([
+    'id',
+    'status',
+    'email',
+    'name',
+  ]);
+  expect(saved).toEqual(['email', 'name']);
+});
+
+it('drops a stale column even when no replacement was added', () => {
+  expect(mergeColumnOrder(['email', 'old', 'name'], ['name', 'email'])).toEqual(['email', 'name']);
+});
