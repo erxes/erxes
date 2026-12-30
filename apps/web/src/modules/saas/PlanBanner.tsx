@@ -1,31 +1,52 @@
 import { paths } from '~/lib/paths';
-import { useFormat } from 'erxes-ui';
+import type { SubscriptionInfo } from '@erxes/core-contract';
+import { stored, useFormat } from 'erxes-ui';
+import { useAtom } from 'jotai';
 import { BANNER_LINK, PageBanner } from '~/components/PageBanner';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { z } from 'zod';
 import { useMinuteClock } from '~/lib/useMinuteClock';
 import { usePlan } from './usePlan';
+
+/** The plugins whose leaving the plan the member hid with "Don't show again", kept per browser. */
+const hiddenState = stored({
+  key: 'erxes:plan:hidden-read-only',
+  schema: z.array(z.string()),
+  initial: [],
+});
+
+/** One time a plugin left the plan: leaving again ends on another date, so it shows again. */
+const departureOf = ({ code, readOnlyUntil }: SubscriptionInfo['plugins'][number]) =>
+  `${code}:${readOnlyUntil}`;
 
 /**
  * One line above every page when the subscription needs attention: the
  * workspace disabled on erxes.io (red), a plugin read-only after leaving the
- * plan (red), a payment retrying (amber). Nothing otherwise, never self-hosted.
+ * plan (red, until the member hides it), a payment retrying (amber). Nothing otherwise, never
+ * self-hosted.
  */
 export const PlanBanner = () => {
   const { t } = useTranslation('workspace', { keyPrefix: 'plan' });
   const fmt = useFormat();
   const { data } = usePlan();
   const now = useMinuteClock();
+  const [hidden, setHidden] = useAtom(hiddenState);
 
   if (!data?.saas) return null;
 
-  const readOnly = data.plugins.filter((plugin) => plugin.access === 'read_only');
+  const disabled = data.organizationStatus !== 'active';
+
+  const readOnly = data.plugins.filter(
+    (plugin) => plugin.access === 'read_only' && !hidden.includes(departureOf(plugin)),
+  );
+
   const [firstReadOnly] = readOnly;
   const retrying = data.plugins.filter((plugin) => plugin.status === 'past_due');
   let severe = true;
   let message: string;
 
-  if (data.organizationStatus !== 'active') {
+  if (disabled) {
     message = t('banner-disabled', 'This workspace is disabled on erxes.io.');
   } else if (firstReadOnly) {
     message = t(
@@ -58,6 +79,15 @@ export const PlanBanner = () => {
         <a href={data.manageUrl} target="_blank" rel="noreferrer" className={BANNER_LINK}>
           {t('manage', 'Manage on erxes.io')}
         </a>
+      )}
+      {!disabled && firstReadOnly && (
+        <button
+          type="button"
+          className={BANNER_LINK}
+          onClick={() => setHidden([...hidden, ...readOnly.map(departureOf)])}
+        >
+          {t('hide', "Don't show again")}
+        </button>
       )}
     </PageBanner>
   );
