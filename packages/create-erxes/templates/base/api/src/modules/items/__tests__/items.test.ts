@@ -45,8 +45,13 @@ describe('items', () => {
     ).rejects.toMatchObject({ status: 400 });
 
     await expect(
-      client.items.update({ id: first.id, name: 'First', description: 'Changed' }),
+      client.items.update({ id: first.id, description: 'Changed' }),
     ).resolves.toMatchObject({ name: 'First', description: 'Changed' });
+    await expect(client.items.update({ id: first.id, name: 'Best' })).resolves.toMatchObject({
+      name: 'Best',
+      description: 'Changed',
+    });
+    await expect(client.items.update({ id: first.id })).rejects.toMatchObject({ status: 400 });
     await expect(client.items.remove({ id: first.id })).resolves.toEqual({ id: first.id });
     await expect(client.items.list({})).resolves.toMatchObject({ items: [{ id: second.id }] });
   });

@@ -53,7 +53,7 @@ const getColumnLabel = (column: RecordTableColumn, table: RecordTableInstance) =
     if (isValidElement<{ label?: unknown }>(headerNode)) {
       const { label } = headerNode.props;
 
-      if (typeof label === 'string') return label;
+      if (typeof label === 'string' && label) return label;
     }
   } catch {
     // A header that needs its context renders no label here.

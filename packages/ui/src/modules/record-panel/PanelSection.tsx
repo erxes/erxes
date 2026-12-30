@@ -78,7 +78,10 @@ export const PanelSection = ({
       >
         <PanelSectionContext value={fields}>{children}</PanelSectionContext>
         {emptyCount > 0 && (
+          // Not a native button, which a read-only record's fieldset would disable.
           <Button
+            nativeButton={false}
+            render={<div />}
             variant="ghost"
             tone="muted"
             aria-expanded={showEmpty}

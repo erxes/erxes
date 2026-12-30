@@ -33,7 +33,7 @@ test("a long line in a record's panel doesn't widen its fields or their editors"
   await showEmptyFields(panel);
   await panel.getByRole('button', { name: 'Code' }).click();
 
-  const editor = page.getByRole('textbox', { name: 'Empty' });
+  const editor = page.getByRole('textbox', { name: 'Code' });
 
   await expect(editor).toBeFocused();
   expect((await editor.boundingBox())?.width ?? Infinity).toBeLessThanOrEqual(panelWidth);

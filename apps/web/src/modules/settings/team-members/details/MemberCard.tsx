@@ -1,3 +1,5 @@
+import type { User } from '@erxes/core-contract';
+import { isApiError } from '@erxes/core-contract/client';
 import { IconMail, IconMessage, IconPhone, IconUser } from '@tabler/icons-react';
 import {
   Button,
@@ -8,6 +10,7 @@ import {
   usePhoneFormatter,
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { QueryState } from '~/components/QueryState';
 import { useSession } from '~/modules/auth/session';
 import { useMessageMember } from '~/modules/chat/useMessageMember';
 import { useRoleAccess } from '../../roles/useRoles';
@@ -17,18 +20,26 @@ import { useTeamMember } from '../useTeamMembers';
 /** What a member's name opens anywhere in erxes: who they are, Message and Open profile. */
 export const MemberCard = ({ memberId, onClose }: MemberCardProps) => {
   const { t } = useTranslation('common', { keyPrefix: 'member-card' });
-  const { data: member, isPending } = useTeamMember(memberId);
+  const query = useTeamMember(memberId);
+
+  if (isApiError(query.error, 'NOT_FOUND')) {
+    return <p className="text-sm text-muted-foreground">{t('not-found', 'Member not found')}</p>;
+  }
+
+  return (
+    <QueryState query={query} loading={<Skeleton className="h-24 w-full" />}>
+      {(member) => <MemberFacts member={member} onClose={onClose} />}
+    </QueryState>
+  );
+};
+
+const MemberFacts = ({ member, onClose }: { member: User; onClose: () => void }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'member-card' });
   const { open } = useOpenRecord();
   const { roleName } = useRoleAccess();
   const message = useMessageMember();
   const formatPhone = usePhoneFormatter();
   const { user: me } = useSession();
-
-  if (isPending) return <Skeleton className="h-24 w-full" />;
-
-  if (!member) {
-    return <p className="text-sm text-muted-foreground">{t('not-found', 'Member not found')}</p>;
-  }
 
   return (
     <div className="flex flex-col gap-3">

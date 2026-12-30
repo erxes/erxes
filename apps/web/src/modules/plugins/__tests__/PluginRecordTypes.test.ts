@@ -82,7 +82,11 @@ describe('a plugin record in core’s side panel', () => {
     await vi.waitFor(() => expect(address(container)).toContain('panel=/detail/sales:deal/d1'));
     await vi.waitFor(() => expect(panel(container)).toContain('d1 in the panel'));
 
-    const trail = () => container.querySelector('nav[aria-label="Opened from"] button');
+    // The task stays mounted behind the deal, hidden, with a trail of its own.
+    const trail = () =>
+      [...container.querySelectorAll('nav[aria-label="Opened from"] button')].find(
+        (step) => !step.closest('[hidden]'),
+      );
 
     expect(trail()?.textContent).toBe('Task t1');
     await click(trail());

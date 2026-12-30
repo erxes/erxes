@@ -153,7 +153,7 @@ describe('PanelFormMore', () => {
 
     act(() => root.render(more()));
 
-    const trigger = container.querySelector('button');
+    const trigger = container.querySelector('[role=button]');
 
     expect(trigger?.getAttribute('aria-expanded')).toBe('false');
 

@@ -6,32 +6,42 @@ import { upgradeImageProps } from './parseImageElement';
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** The ids blocks, and those inside them, already have. */
+const idsOf = (blocks: unknown[]): unknown[] =>
+  blocks
+    .filter(isRecord)
+    .flatMap(({ id, children }) => [id, ...(Array.isArray(children) ? idsOf(children) : [])]);
+
+/** `path`, or one after it that no block has yet. */
+const freeId = (path: string, taken: ReadonlySet<unknown>): string =>
+  taken.has(path) ? freeId(`${path}-`, taken) : path;
+
 /**
  * A stored block, and those inside it, with an image's older props read as today's. BlockNote
  * drops props its schema lacks, so an old `imageStyle` would otherwise lose its float. A block
  * written through the API may have no id or children: it gets an id from its `path` in the text.
  */
-const upgradeBlock = (value: unknown, path: string): unknown => {
+const upgradeBlock = (value: unknown, path: string, taken: ReadonlySet<unknown>): unknown => {
   if (!isRecord(value)) return value;
 
   const { id, type, props, children } = value;
 
   return {
     ...value,
-    id: id ?? path,
+    id: id ?? freeId(path, taken),
     ...(type === 'image' && isRecord(props) ? { props: upgradeImageProps(props) } : {}),
-    children: Array.isArray(children) ? upgradeBlocks(children, path) : [],
+    children: Array.isArray(children) ? upgradeBlocks(children, path, taken) : [],
   };
 };
 
-const upgradeBlocks = (blocks: unknown[], path: string): unknown[] =>
-  blocks.map((block, index) => upgradeBlock(block, `${path}-${index}`));
+const upgradeBlocks = (blocks: unknown[], path: string, taken: ReadonlySet<unknown>): unknown[] =>
+  blocks.map((block, index) => upgradeBlock(block, `${path}-${index}`, taken));
 
-/** BlockNote checks the rest of a block when it loads it; here only that each has a type. */
+/** The editor checks the rest of a block when it loads it; here only that each has a type. */
 const blockSchema = z.custom<Block>((block) => isRecord(block) && 'type' in block);
 
 const blocksSchema = z.preprocess(
-  (value) => (Array.isArray(value) ? upgradeBlocks(value, 'block') : value),
+  (value) => (Array.isArray(value) ? upgradeBlocks(value, 'block', new Set(idsOf(value))) : value),
   z.array(blockSchema).min(1),
 );
 

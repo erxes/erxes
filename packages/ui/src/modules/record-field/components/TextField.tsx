@@ -1,8 +1,9 @@
 import { Input } from 'erxes-ui/components/input';
 import { TextOverflowTooltip } from 'erxes-ui/components/text-overflow';
+import { Textarea } from 'erxes-ui/components/textarea';
 import { PopoverScoped } from 'erxes-ui/modules/hotkey/components/PopoverScoped';
 import { RecordTableInlineCell } from 'erxes-ui/modules/record-table/components/RecordTableCellInline';
-import React, { useState } from 'react';
+import React, { use, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 type TextFieldProps = React.ComponentProps<typeof RecordTableInlineCell.Trigger> & {
@@ -13,6 +14,8 @@ type TextFieldProps = React.ComponentProps<typeof RecordTableInlineCell.Trigger>
   onSave?: (value: string) => void;
   // Starts with the editor open, e.g. the first field of a new record.
   defaultOpen?: boolean;
+  /** Text of several lines: Enter starts a new one, and Ctrl or ⌘ Enter saves. */
+  multiline?: boolean;
 };
 
 /**
@@ -27,6 +30,7 @@ export const TextField = ({
   onSave,
   onValueChange,
   defaultOpen = false,
+  multiline = false,
   variant = 'input',
   children,
   ...props
@@ -47,11 +51,24 @@ export const TextField = ({
 
   /** Submits on Enter; Escape is handled by the popover before dismissal. */
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    // Enter while an IME composes picks a candidate.
-    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      handleAction();
-    }
+    // Enter while an IME composes picks a candidate; over several lines it starts the next one.
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+
+    if (multiline && !e.ctrlKey && !e.metaKey) return;
+
+    e.preventDefault();
+    handleAction();
+  };
+
+  const editor = {
+    'aria-labelledby': use(RecordTableInlineCell.LabelledBy),
+    placeholder,
+    value: editingValue,
+    onChange: ({ target }: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setEditingValue(target.value);
+      onValueChange?.(target.value);
+    },
+    onKeyDown: handleKeyDown,
   };
 
   return (
@@ -87,15 +104,7 @@ export const TextField = ({
         )}
       </RecordTableInlineCell.Trigger>
       <RecordTableInlineCell.Content render={<form onSubmit={handleAction} />}>
-        <Input
-          placeholder={placeholder}
-          value={editingValue}
-          onChange={(e) => {
-            setEditingValue(e.target.value);
-            onValueChange?.(e.target.value);
-          }}
-          onKeyDown={handleKeyDown}
-        />
+        {multiline ? <Textarea variant="ghost" {...editor} /> : <Input {...editor} />}
         <button type="submit" className="sr-only">
           {t('save', 'Save')}
         </button>

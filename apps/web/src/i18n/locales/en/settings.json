@@ -1738,6 +1738,7 @@
     }
   },
   "team-member": {
+    "picture": "Picture",
     "choose-role": "Choose a role",
     "no-roles": "You have no roles you can assign. Ask an owner for access.",
     "_": "Team Member",

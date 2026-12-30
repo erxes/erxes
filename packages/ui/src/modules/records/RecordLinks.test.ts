@@ -219,18 +219,20 @@ describe('MemberLink', () => {
       inHost(() => undefined, createElement(MemberLink, { memberId: 'u1', members })),
     );
 
-    const name = container.querySelector('button');
+    // Opening replaces the button, so it is looked up each time.
+    const name = () => container.querySelector('button');
 
-    expect(name?.textContent).toContain('Saraa Bat');
+    expect(name()?.textContent).toContain('Saraa Bat');
 
-    await act(async () => name?.click());
+    await act(async () => name()?.click());
 
     const card = document.querySelector<HTMLButtonElement>('#card');
 
     expect(card?.textContent).toBe('Card of u1');
+    expect(name()?.getAttribute('aria-expanded')).toBe('true');
 
     await act(async () => card?.click());
-    await vi.waitFor(() => expect(name?.getAttribute('aria-expanded')).toBe('false'));
+    await vi.waitFor(() => expect(name()?.getAttribute('aria-expanded')).toBe('false'));
   });
 
   it('is only the name outside erxes', async () => {

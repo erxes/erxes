@@ -118,7 +118,7 @@ export const teamMemberColumns = (t: TFunction): RecordTableColumnDef<User>[] =>
   {
     id: 'avatar',
     accessorKey: 'avatarUrl',
-    header: () => <RecordTable.InlineHead icon={IconUser} label="" />,
+    header: () => <RecordTable.InlineHead iconOnly icon={IconUser} label={t('picture')} />,
     cell: ({ cell }) => (
       <div className="flex items-center justify-center h-8">
         <MemberAvatar user={cell.row.original} />

@@ -16,7 +16,18 @@ describe('parseBlocks', () => {
 
     const ids = blocks.flatMap((block) => [block.id, ...block.children.map((child) => child.id)]);
 
+    expect(ids.filter((id) => typeof id === 'string' && id !== '')).toHaveLength(3);
     expect(new Set(ids).size).toBe(3);
+  });
+
+  it('gives a block without an id one that no other block has', () => {
+    const blocks = parseBlocks([{ id: 'block-1', ...paragraph('First') }, paragraph('Next')]);
+
+    if (!blocks) throw new Error('not read');
+
+    expect(blocks[0]?.id).toBe('block-1');
+    expect(blocks[1]?.id).toMatch(/./);
+    expect(blocks[1]?.id).not.toBe('block-1');
   });
 
   it('keeps the ids blocks have', () => {

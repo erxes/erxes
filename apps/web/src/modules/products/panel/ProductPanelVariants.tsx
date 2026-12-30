@@ -71,10 +71,10 @@ const VariantOf = ({ product, parentId }: { product: Product; parentId: string }
       <PanelField icon={IconPackage} label={t('variants.of', 'Variant of')} cell={false}>
         <RecordChip
           record={{ contentType: 'core:product', contentId: parentId }}
-          name={item.data?.name ?? ''}
+          name={item.data?.name ?? t('load-failed', 'Could not load the product')}
           avatarUrl={null}
-          loading={!item.data}
-          failed={false}
+          loading={item.isPending}
+          failed={!item.data}
         />
       </PanelField>
       <PanelField icon={IconAdjustments} label={t('variants.options', 'Options')}>

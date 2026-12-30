@@ -1,11 +1,30 @@
 import type { Company, Customer } from '@erxes/core-contract';
-import { RecordChip } from 'erxes-ui';
+import { messageOf } from '@erxes/core-contract/client';
+import { Button, RecordChip } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
 import { type ContactSide, useContactLinks } from '~/modules/contacts/components/useContactLinks';
 import { LeadStagePicker } from '~/modules/leads/LeadStagePicker';
 
 /** The contact's main company or person, a click away; nothing while none is linked. */
 const MainLink = ({ side, id }: { side: ContactSide; id: string }) => {
-  const links = useContactLinks(side, id).query.data?.filter(({ link }) => !link.endedAt) ?? [];
+  const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
+  const { query } = useContactLinks(side, id);
+
+  if (query.isError) {
+    return (
+      <Button
+        variant="ghost"
+        tone="destructive"
+        size="sm"
+        title={messageOf(query.error)}
+        onClick={() => void query.refetch()}
+      >
+        {t('links-failed', 'Links didn’t load · Retry')}
+      </Button>
+    );
+  }
+
+  const links = query.data?.filter(({ link }) => !link.endedAt) ?? [];
   const main = links.find(({ link }) => link.isPrimaryContact) ?? links[0];
 
   if (!main) return null;

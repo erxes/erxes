@@ -357,6 +357,7 @@
   },
   "side-panel": {
     "title": "Side panel",
+    "links-failed": "Links didn’t load · Retry",
     "close": "Close",
     "cancel": "Cancel",
     "save": "Save",

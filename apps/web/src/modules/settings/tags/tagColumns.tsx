@@ -164,7 +164,7 @@ export const tagColumns = (manager: boolean): RecordTableColumnDef<Tag>[] => [
   {
     id: 'color',
     accessorKey: 'colorCode',
-    header: () => <RecordTable.InlineHead icon={IconPalette} label="" />,
+    header: () => <RecordTable.InlineHead iconOnly icon={IconPalette} label="Color" />,
     cell: ({ row }) => <ColorCell tag={row.original} />,
     size: 40,
   },

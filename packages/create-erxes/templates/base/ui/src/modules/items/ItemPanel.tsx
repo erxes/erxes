@@ -134,10 +134,11 @@ export const ItemDetail = ({ contentId }: TRecordSlotProps) => {
       </PanelField>
       <PanelField icon={IconAlignLeft} label={t('description', 'Description')} empty={!description}>
         <TextField
+          multiline
           variant="field"
           value={description}
           placeholder={t('empty', 'Empty')}
-          onSave={(next) => update.mutate({ id, name, description: next })}
+          onSave={(next) => update.mutate({ id, description: next })}
         />
       </PanelField>
     </PanelSection>

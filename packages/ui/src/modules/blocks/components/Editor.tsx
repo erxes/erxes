@@ -4,7 +4,7 @@ import { BlockEditor } from './BlockEditor';
 import type { BlockEditorProps, IEditorProps } from '../types/TextEditor';
 import { useFieldControl } from 'erxes-ui/components/field-control';
 import { cn } from 'erxes-ui/lib/utils';
-import { parseBlocks } from '../utils/parseBlocks';
+import { editorBlocks } from '../utils/editorBlocks';
 
 export const Editor = ({
   onChange,
@@ -19,7 +19,7 @@ export const Editor = ({
   ...props
 }: Omit<BlockEditorProps, 'editor' | 'onChange'> & IEditorProps) => {
   const editor = useBlockEditor({
-    initialContent: parseBlocks(initialContent ?? '') || undefined,
+    initialContent: editorBlocks(initialContent ?? '') || undefined,
     uploadFile,
     label,
     placeholder,

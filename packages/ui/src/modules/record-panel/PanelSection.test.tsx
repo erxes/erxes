@@ -21,7 +21,8 @@ const Contact = ({ phone, website }: { phone: string; website: string }) => (
   </PanelSection>
 );
 
-const button = (container: HTMLElement) => container.querySelector('button');
+const button = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>('button, [role=button]');
 
 describe('PanelSection', () => {
   it('leads with the filled fields and shows the empty ones when asked', () => {
@@ -36,6 +37,20 @@ describe('PanelSection', () => {
     expect(container.textContent).toContain('Phone');
     expect(container.textContent).toContain('Website');
     expect(button(container)?.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('shows the empty ones to a member who may only read', () => {
+    const container = render(
+      <fieldset disabled>
+        <Contact phone="" website="" />
+      </fieldset>,
+    );
+
+    expect(button(container)?.matches(':disabled')).toBe(false);
+
+    act(() => button(container)?.click());
+
+    expect(container.textContent).toContain('Phone');
   });
 
   it('has no button when nothing is empty', () => {

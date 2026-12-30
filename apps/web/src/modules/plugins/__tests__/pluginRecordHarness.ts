@@ -26,6 +26,12 @@ const Name = ({ contentType, contentId }: TRecordSlotProps) =>
 const Detail = ({ contentId }: TRecordSlotProps) =>
   createElement('p', null, `${contentId} ${usePanelExpanded() ? 'on its page' : 'in the panel'}`);
 
+/** With a field that saves later, as Data Extensions do. */
+const InvoiceDetail = (props: TRecordSlotProps) => [
+  createElement(Detail, { key: 'detail', ...props }),
+  createElement('input', { key: 'number', 'aria-label': 'Number' }),
+];
+
 const DealNew = ({ defaults, onCreated }: TRecordDraftProps) =>
   createElement(
     'button',
@@ -118,6 +124,8 @@ export const CONFIGS: Record<string, unknown> = {
       {
         ...deal,
         contentType: 'sales:invoice',
+        Summary: () => createElement('input', { 'aria-label': 'Why it is refunded' }),
+        Detail: InvoiceDetail,
         detailPath: (id: string) => `/sales/invoices/${id}`,
         tabs: [notesTab, { ...termsTab, panelOnly: true }, summaryTab],
         pageTab: 'summary',

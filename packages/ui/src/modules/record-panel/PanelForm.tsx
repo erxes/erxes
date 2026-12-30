@@ -124,23 +124,41 @@ export const PanelFormMore = ({
 
     if (!fields) return undefined;
 
-    const marked = new MutationObserver(() => {
+    const openOnError = () => {
       if (fields.querySelector('[aria-invalid=true], [role=alert]')) setOpen(true);
-    });
+    };
+
+    const form = fields.closest('form');
+    const marked = new MutationObserver(openOnError);
 
     marked.observe(fields, {
       childList: true,
       subtree: true,
       attributeFilter: ['aria-invalid'],
     });
+    // Saved again with the same error, folded away since: nothing in the fields changes then.
+    form?.addEventListener('submit', openOnError);
 
-    return () => marked.disconnect();
+    return () => {
+      marked.disconnect();
+      form?.removeEventListener('submit', openOnError);
+    };
   }, []);
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
+      {/* Not a native button, which a read-only form's fieldset would disable. */}
       <Collapsible.Trigger
-        render={<Button variant="ghost" tone="muted" className="-ml-2 w-fit px-2" />}
+        nativeButton={false}
+        render={
+          <Button
+            nativeButton={false}
+            render={<div />}
+            variant="ghost"
+            tone="muted"
+            className="-ml-2 w-fit px-2"
+          />
+        }
       >
         <Collapsible.TriggerIcon />
         {label ?? t('more-details', 'More details')}

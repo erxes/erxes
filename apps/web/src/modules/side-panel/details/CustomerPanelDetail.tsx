@@ -78,17 +78,17 @@ const CustomerSexField = ({ customer }: { customer: Customer }) => {
   return (
     <PopoverScoped scope={`${SCOPE}.sex`} open={open} onOpenChange={setOpen}>
       <PanelFieldTrigger>
-        {customer.sex ? (
-          <SexDisplay value={value} />
-        ) : (
+        {customer.sex === null ? (
           <span className="text-muted-foreground">{empty}</span>
+        ) : (
+          <SexDisplay value={value} />
         )}
       </PanelFieldTrigger>
       <RecordTableInlineCell.Content>
         <SexField
           value={value}
           onValueChange={(sex) => {
-            if (sex !== value) edit.mutate({ id: customer.id, sex });
+            if (sex !== customer.sex) edit.mutate({ id: customer.id, sex });
             setOpen(false);
           }}
         />
@@ -133,7 +133,7 @@ const CustomerPersonalSection = ({ customer }: { customer: Customer }) => {
       >
         <CustomerBirthDateField customer={customer} />
       </PanelField>
-      <PanelField icon={IconGenderBigender} label={t('sex', 'Sex')} empty={!customer.sex}>
+      <PanelField icon={IconGenderBigender} label={t('sex', 'Sex')} empty={customer.sex === null}>
         <CustomerSexField customer={customer} />
       </PanelField>
     </PanelSection>

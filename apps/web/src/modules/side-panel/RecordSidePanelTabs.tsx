@@ -95,11 +95,8 @@ const TabContent = ({
       columns && !ownColumn && 'col-start-2 row-start-3',
     )}
   >
-    {ownColumn ? (
-      <div className="flex min-h-0 flex-1 flex-col border-r">{tab.content}</div>
-    ) : (
-      tab.content
-    )}
+    {/* In every layout, so a page made narrower keeps what was typed in Detail. */}
+    <div className={cn('flex min-h-0 flex-1 flex-col', ownColumn && 'border-r')}>{tab.content}</div>
   </Tabs.Content>
 );
 
