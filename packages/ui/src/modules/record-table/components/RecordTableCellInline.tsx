@@ -22,8 +22,8 @@ const cellTriggerVariants = cva(
         // A standalone field: the drop shadow of an input, and a form's edge and height in one.
         input: 'min-h-(--control-height) rounded-sm shadow-xs',
       },
-      // Shows a placeholder, not a value.
-      empty: { true: 'text-muted-foreground' },
+      // Shows a placeholder, not a value; dark enough to read on the ground a hover gives it.
+      empty: { true: 'text-muted-foreground hover:text-foreground' },
       /** `highlight` marks a value to fill in on a pale yellow ground (3.x's counted quantities). */
       tint: { none: '', highlight: 'bg-tint-highlight' },
     },

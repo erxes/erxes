@@ -139,6 +139,8 @@ type RelationProps = {
   contacts: ContactQueries;
   contactSearch: ContactSearchQueries;
   multiple?: boolean;
+  /** With `multiple` false: the choice that takes the linked one away, such as "No customer". */
+  noneLabel?: string;
   scope: string;
   disabled?: boolean;
 };
@@ -173,6 +175,7 @@ export const ContactRelationInput = ({
   contacts,
   contactSearch,
   multiple = true,
+  noneLabel,
   scope,
   disabled = false,
   onValueChange,
@@ -195,6 +198,7 @@ export const ContactRelationInput = ({
         value={value}
         contacts={contactSearch}
         multiple={multiple}
+        noneLabel={noneLabel}
         onValueChange={(ids) => {
           if (disabled) return;
 
