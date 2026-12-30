@@ -216,11 +216,13 @@ test('the employee page and Chat share one private DM per member', async ({
   await expect(main.getByText(question)).toBeVisible();
   await composer.fill('A follow-up from Chat');
   await composer.press('Enter');
-  await expect(main.getByText('A follow-up from Chat')).toBeVisible();
+  // Its message, not the words the composer keeps until core has them.
+  const followUp = main.locator('[id^="message-"]').filter({ hasText: 'A follow-up from Chat' });
+  await expect(followUp).toBeVisible();
 
   await page.getByRole('link', { name: new RegExp(name) }).click();
   await expect(page).toHaveURL(`/ai-team/${id}`);
-  await expect(main.getByText('A follow-up from Chat')).toBeVisible();
+  await expect(followUp).toBeVisible();
   const message = main.locator('[id^="message-"]').filter({ hasText: question });
   await message.hover();
   await message.getByRole('button', { name: 'Reply in thread' }).click();

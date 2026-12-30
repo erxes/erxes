@@ -45,12 +45,14 @@ test('a member chats in a channel: sends, reacts, and replies in a thread', asyn
 
   await reply.fill('Friday works');
   await reply.press('Enter');
-  await expect(thread.getByText('Friday works')).toBeVisible();
+  const answer = thread.locator('[id^="message-"]').filter({ hasText: 'Friday works' });
+
+  await expect(answer).toBeVisible();
   await expectAccessible(page);
 
   // The panel keeps its place through a reload: the conversation and its open thread.
   await page.reload();
-  await expect(thread.getByText('Friday works')).toBeVisible();
+  await expect(answer).toBeVisible();
   await thread.getByRole('button', { name: 'Back to the conversation' }).click();
   await expect(message.getByRole('button', { name: /1 reply/ })).toBeVisible();
 });
