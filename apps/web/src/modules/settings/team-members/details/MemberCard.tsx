@@ -13,7 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { useSession } from '~/modules/auth/session';
-import { useMessageMember } from '~/modules/chat/useMessageMember';
+import { canMessage, useMessageMember } from '~/modules/chat/useMessageMember';
 import { rolesQuery, useRoles } from '../../roles/useRoles';
 import { MemberAvatar } from '../record/TeamMemberColumns';
 import { useTeamMember } from '../useTeamMembers';
@@ -94,7 +94,7 @@ const MemberFacts = ({ member, onClose }: { member: User; onClose: () => void })
         </div>
       )}
       <div className="flex gap-2">
-        {member.id !== me.id && member.status !== 'disabled' && (
+        {canMessage(member, me) && (
           <Button
             variant="secondary"
             className="flex-1"
