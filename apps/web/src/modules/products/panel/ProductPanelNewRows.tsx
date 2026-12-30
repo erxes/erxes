@@ -1,12 +1,6 @@
 import { ProductStockTracking } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import {
-  IconBarcode,
-  IconCategory,
-  IconCheck,
-  IconCurrencyDollar,
-  IconHash,
-} from '@tabler/icons-react';
+import { IconCheck } from '@tabler/icons-react';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import {
   amountStep,
@@ -71,7 +65,7 @@ export const CategoryRow = () => {
   const { control } = useFormContext<TNewProduct>();
 
   return (
-    <PanelFormRow icon={IconCategory} label={t('fields.category', 'Category')}>
+    <PanelFormRow label={t('fields.category', 'Category')}>
       <Form.Field
         control={control}
         name="categoryId"
@@ -81,7 +75,6 @@ export const CategoryRow = () => {
             onChange={field.onChange}
             noneLabel={t('category.none', 'No category')}
             variant="bordered"
-            className="h-7"
           />
         )}
       />
@@ -97,7 +90,6 @@ export const StockTrackingRow = () => {
 
   return (
     <PanelFormRow
-      icon={IconBarcode}
       label={t('fields.stock-tracking', 'Stock tracking')}
       hint={t(
         'stock-tracking.help',
@@ -133,11 +125,7 @@ export const PriceRow = () => {
   const currency = useWatch({ control, name: 'currency' });
 
   return (
-    <PanelFormRow
-      icon={IconCurrencyDollar}
-      label={t('fields.price', 'Price')}
-      error={formState.errors.price?.message}
-    >
+    <PanelFormRow label={t('fields.price', 'Price')} error={formState.errors.price?.message}>
       <div className="flex gap-1">
         <Input
           {...register('price')}
@@ -187,11 +175,7 @@ export const CodeRow = () => {
   const canUse = Boolean(suggested) && !code.trim();
 
   return (
-    <PanelFormRow
-      icon={IconHash}
-      label={t('fields.code', 'Code')}
-      error={formState.errors.code?.message}
-    >
+    <PanelFormRow label={t('fields.code', 'Code')} error={formState.errors.code?.message}>
       <div className="flex gap-1">
         <Input
           {...register('code')}
@@ -205,7 +189,7 @@ export const CodeRow = () => {
               type="button"
               variant="outline"
               size="icon"
-              className="size-8 shrink-0"
+              className="size-9 shrink-0"
               aria-label={t('form.use-suggested-code', 'Use {{code}}', { code: suggested })}
               onClick={() => setValue('code', suggested, { shouldDirty: true })}
             >

@@ -128,6 +128,8 @@ const RelationTab = z.object({
   icon: TabIcon,
   hosts: z.array(z.string().min(1)).optional(),
   component: component<TRelationTabProps>(),
+  related: z.custom<NonNullable<TRelationTab['related']>>(isFunction).optional(),
+  draft: z.custom<NonNullable<TRelationTab['draft']>>(isFunction).optional(),
 }) satisfies z.ZodType<TRelationTab>;
 
 /**
@@ -226,6 +228,8 @@ const recordTypeSchema = (name: string, bases: string[]) =>
         `does not give a page under ${bases.join('/ or ')}/`,
       ),
     Title: component<TRecordSlotProps>(),
+    Subtitle: component<TRecordSlotProps>().optional(),
+    Summary: component<TRecordSlotProps>().optional(),
     Actions: component<TRecordSlotProps>().optional(),
     Detail: component<TRecordSlotProps>(),
     tabs: z.array(RecordTab).optional(),

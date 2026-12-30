@@ -36,10 +36,14 @@ type OpenNewRecord = (
 
 type DismissRecord = (record: RecordRef) => void;
 
+/** The address of a record's own page; none for a type without one. */
+type RecordHref = (record: RecordRef) => string | undefined;
+
 interface RecordOpener {
   open: OpenRecord;
   openNew: OpenNewRecord;
   dismiss: DismissRecord;
+  hrefOf: RecordHref;
 }
 
 const RecordOpenerContext = createContext<RecordOpener | null>(null);
@@ -60,12 +64,15 @@ export const RecordOpenerProvider = ({
   openNew = ignore,
   current = null,
   dismiss = ignore,
+  hrefOf = ignore,
   children,
 }: PropsWithChildren<{
   open: OpenRecord;
   openNew?: OpenNewRecord;
   current?: RecordRef | null;
   dismiss?: DismissRecord;
+  /** A record's own page, which its name links to. Keep its identity: every linked name reads it. */
+  hrefOf?: RecordHref;
 }>) => {
   const latest = useRef({ open, openNew, dismiss });
 
@@ -79,8 +86,9 @@ export const RecordOpenerProvider = ({
       openNew: (contentType, defaults, onCreated) =>
         latest.current.openNew(contentType, defaults, onCreated),
       dismiss: (record) => latest.current.dismiss(record),
+      hrefOf,
     }),
-    [],
+    [hrefOf],
   );
 
   return (
@@ -100,6 +108,7 @@ export const RecordOpenerProvider = ({
  * type core or an installed plugin registers opens (`IUIConfig.recordTypes`). `canOpen` is
  * false outside erxes (a plugin page rendered on its own), where both do nothing.
  *
+ * `hrefOf(record)` is the record's own page, for a link's address; `RecordLink` draws one.
  * `dismiss(record)` takes a record out of the panel, shown or behind Back, e.g. one the list
  * just deleted. The functions keep their identity, so a row that calls this re-renders only for
  * its own data. The record shown now is `useCurrentRecord`; inside a record, `useRecordPanel`.
@@ -111,6 +120,7 @@ export const useOpenRecord = () => {
     open: opener?.open ?? ignore,
     openNew: opener?.openNew ?? ignore,
     dismiss: opener?.dismiss ?? ignore,
+    hrefOf: opener?.hrefOf ?? ignore,
     canOpen: opener !== null,
   };
 };

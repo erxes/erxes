@@ -1,24 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  type Icon,
-  IconBriefcase,
-  IconBuilding,
-  IconBuildingFactory,
-  IconHash,
-  IconId,
-  IconMail,
-  IconPhone,
-  IconUser,
-  IconUsers,
-  IconWorld,
-} from '@tabler/icons-react';
-import {
   ContactRelationInput,
   Form,
   Input,
   MultipleSelector,
   Select,
   useToast,
+  PanelFormColumns,
+  PanelFormMore,
   PanelFormRow,
 } from 'erxes-ui';
 import { useState } from 'react';
@@ -93,15 +82,6 @@ type TCompanyTextField =
   | 'primaryPhone'
   | 'website';
 
-const TEXT_FIELD_ICONS: Record<TCompanyTextField, Icon> = {
-  primaryName: IconBuilding,
-  code: IconHash,
-  registrationNumber: IconId,
-  primaryEmail: IconMail,
-  primaryPhone: IconPhone,
-  website: IconWorld,
-};
-
 // The keyboard each field gets on a phone, and the browser's checks.
 const TEXT_FIELD_TYPES: Partial<Record<TCompanyTextField, 'email' | 'tel' | 'url'>> = {
   primaryEmail: 'email',
@@ -124,19 +104,8 @@ const TextRow = ({
   const { register, formState } = useFormContext<TCompanyForm>();
 
   return (
-    <PanelFormRow
-      icon={TEXT_FIELD_ICONS[name]}
-      label={label}
-      required={required}
-      error={formState.errors[name]?.message}
-    >
-      <Input
-        {...register(name)}
-        type={TEXT_FIELD_TYPES[name]}
-        placeholder={label}
-        variant="bordered"
-        text="sm"
-      />
+    <PanelFormRow label={label} required={required} error={formState.errors[name]?.message}>
+      <Input {...register(name)} type={TEXT_FIELD_TYPES[name]} variant="bordered" text="sm" />
     </PanelFormRow>
   );
 };
@@ -148,7 +117,7 @@ const BusinessRows = () => {
 
   return (
     <>
-      <PanelFormRow icon={IconBuildingFactory} label={t('field.industry', 'Industries')}>
+      <PanelFormRow label={t('field.industry', 'Industries')}>
         <Form.Field
           control={control}
           name="industry"
@@ -159,44 +128,42 @@ const BusinessRows = () => {
               options={INDUSTRY_OPTIONS}
               value={field.value}
               onChange={field.onChange}
-              className="min-h-7"
+              className="min-h-9 content-center"
             />
           )}
         />
       </PanelFormRow>
-      <PanelFormRow icon={IconBriefcase} label={t('field.businessType', 'Business type')}>
-        <Form.Field
-          control={control}
-          name="businessType"
-          render={({ field }) => (
-            <Select value={field.value || ''} onValueChange={field.onChange}>
-              <Select.Trigger variant="bordered">
-                <Select.Value placeholder={t('field.businessType', 'Business type')} />
-              </Select.Trigger>
-              <Select.Content>
-                {COMPANY_BUSINESS_TYPES.filter(Boolean).map((type) => (
-                  <Select.Item key={type} value={type}>
-                    {type}
-                  </Select.Item>
-                ))}
-              </Select.Content>
-            </Select>
-          )}
-        />
-      </PanelFormRow>
-      <PanelFormRow
-        icon={IconUsers}
-        label={t('field.size', 'Size')}
-        error={formState.errors.size?.message}
-      >
-        <Input
-          {...register('size')}
-          inputMode="numeric"
-          placeholder={t('field.size-placeholder', 'Employees')}
-          variant="bordered"
-          text="sm"
-        />
-      </PanelFormRow>
+      <PanelFormColumns>
+        <PanelFormRow label={t('field.businessType', 'Business type')}>
+          <Form.Field
+            control={control}
+            name="businessType"
+            render={({ field }) => (
+              <Select value={field.value || ''} onValueChange={field.onChange}>
+                <Select.Trigger variant="bordered">
+                  <Select.Value placeholder={t('field.businessType', 'Business type')} />
+                </Select.Trigger>
+                <Select.Content>
+                  {COMPANY_BUSINESS_TYPES.filter(Boolean).map((type) => (
+                    <Select.Item key={type} value={type}>
+                      {type}
+                    </Select.Item>
+                  ))}
+                </Select.Content>
+              </Select>
+            )}
+          />
+        </PanelFormRow>
+        <PanelFormRow label={t('field.size', 'Size')} error={formState.errors.size?.message}>
+          <Input
+            {...register('size')}
+            inputMode="numeric"
+            placeholder={t('field.size-placeholder', 'Employees')}
+            variant="bordered"
+            text="sm"
+          />
+        </PanelFormRow>
+      </PanelFormColumns>
     </>
   );
 };
@@ -260,8 +227,8 @@ const useCompanySave = (
 };
 
 /**
- * A company not created yet, drawn like its Detail tab: nothing saved until
- * Save; the company then replaces the draft. Cancel leaves nothing behind.
+ * A company not created yet: its name and how to reach it, the rest behind "More details".
+ * Nothing is saved until Save; the company then replaces the draft. Cancel leaves nothing behind.
  */
 export const CompanyPanelNew = () => {
   const { t } = useTranslation('contact', { keyPrefix: 'company' });
@@ -283,11 +250,12 @@ export const CompanyPanelNew = () => {
       saving={saving}
       saveLabel={t('add.create', 'Create company')}
     >
-      <ContactAvatarRow label={t('field.picture', 'Picture')} />
       <TextRow name="primaryName" label={t('field.primaryName', 'Name')} required />
-      <TextRow name="code" label={t('field.code', 'Code')} />
-      <TextRow name="registrationNumber" label={t('field.registrationNumber', 'Register number')} />
-      <PanelFormRow icon={IconUser} label={t('customer', 'Customer')}>
+      <PanelFormColumns>
+        <TextRow name="primaryPhone" label={t('field.phone', 'Phone')} />
+        <TextRow name="primaryEmail" label={t('field.email', 'Email')} />
+      </PanelFormColumns>
+      <PanelFormRow label={t('customer', 'Customer')}>
         <ContactRelationInput
           kind="customer"
           value={customerIds}
@@ -298,16 +266,24 @@ export const CompanyPanelNew = () => {
           disabled={saving}
         />
       </PanelFormRow>
-      <TextRow name="primaryEmail" label={t('field.email', 'Email')} />
-      <TextRow name="primaryPhone" label={t('field.phone', 'Phone')} />
       <ContactOwnerRow label={t('owner', 'Owner')} />
-      <TextRow name="website" label={t('field.website', 'Website')} />
-      <BusinessRows />
-      <ContactDescriptionRow
-        label={t('field.description', 'Description')}
-        scope="side-panel-company-new.description"
-      />
       <CreateValues asked={data.asked} draft={data.draft} disabled={saving} />
+      <PanelFormMore>
+        <ContactAvatarRow label={t('field.picture', 'Picture')} />
+        <PanelFormColumns>
+          <TextRow name="code" label={t('field.code', 'Code')} />
+          <TextRow
+            name="registrationNumber"
+            label={t('field.registrationNumber', 'Register number')}
+          />
+        </PanelFormColumns>
+        <TextRow name="website" label={t('field.website', 'Website')} />
+        <BusinessRows />
+        <ContactDescriptionRow
+          label={t('field.description', 'Description')}
+          scope="side-panel-company-new.description"
+        />
+      </PanelFormMore>
     </NewContactForm>
   );
 };

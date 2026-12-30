@@ -384,15 +384,12 @@
       "send": "Send",
       "not-connected": "The assistant is not connected yet."
     },
-    "relations": "Relations",
     "general": "General",
     "contact": "Contact",
     "personal": "Personal",
-    "work": "Work",
     "description": "Description",
     "tags": "Tags",
     "add-tags": "Add tags",
-    "edit-tags": "Edit tags",
     "companies": "Companies",
     "people": "People",
     "add-company": "Add company",
@@ -434,7 +431,13 @@
       "Product": "Product",
       "Team member": "Team member",
       "Connection": "Connection"
-    }
+    },
+    "trail": "Opened from",
+    "related": "Related",
+    "show-all": "Show all {{count}}",
+    "pin-tab": "Keep as a tab",
+    "unpin-tab": "Remove from tabs",
+    "add-related": "Add to {{list}}"
   },
   "two-factor": {
     "authenticator-code": "Authenticator code",
@@ -707,5 +710,10 @@
     "someone": "A teammate",
     "agent-lacks": "Its access lacks",
     "member-lacks": "Needs"
+  },
+  "member-card": {
+    "message": "Message",
+    "open-profile": "Open profile",
+    "not-found": "Member not found"
   }
 }

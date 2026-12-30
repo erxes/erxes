@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { ContactLink } from './ContactLink';
 import type { MemberQueries } from '../pickers/members';
 import type { ContactQueries } from './contacts';
-import { MemberLink } from './MemberLink';
+import { type MemberCardProps, MemberLink, setMemberCard } from './MemberLink';
 import { type RecordRef, RecordOpenerProvider } from './openRecord';
 
 const contacts: ContactQueries = {
@@ -69,6 +69,8 @@ const render = async (node: ReactNode) => {
 const link = (contentType: 'core:customer' | 'core:company', contentId: string) =>
   createElement(ContactLink, { contentType, contentId, contacts });
 
+const pageOf = ({ contentType, contentId }: RecordRef) => `/${contentType}/${contentId}`;
+
 /** Inside erxes: web provides how records open. */
 const inHost = (open: (record: RecordRef) => void, children: ReactNode) =>
   createElement(RecordOpenerProvider, { open }, children);
@@ -87,10 +89,37 @@ describe('ContactLink', () => {
     expect(open).toHaveBeenCalledWith({ contentType: 'core:customer', contentId: 'c1' });
   });
 
+  it('is a link to the record’s page, which Ctrl click leaves to the browser', async () => {
+    const open = vi.fn<(record: RecordRef) => void>();
+
+    const container = await render(
+      createElement(RecordOpenerProvider, { open, hrefOf: pageOf }, link('core:customer', 'c1')),
+    );
+
+    const anchor = container.querySelector('a');
+
+    expect(anchor?.getAttribute('href')).toBe('/core:customer/c1');
+
+    await act(async () => {
+      anchor?.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    });
+
+    expect(open).not.toHaveBeenCalled();
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+    await act(async () => {
+      anchor?.dispatchEvent(click);
+    });
+
+    expect(click.defaultPrevented).toBe(true);
+    expect(open).toHaveBeenCalledWith({ contentType: 'core:customer', contentId: 'c1' });
+  });
+
   it('is only the name outside erxes', async () => {
     const container = await render(link('core:company', 'k1'));
 
-    expect(container.querySelector('button')).toBeNull();
+    expect(container.querySelector('button, a')).toBeNull();
     expect(container.textContent).toContain('99112233');
   });
 
@@ -178,20 +207,36 @@ const members: MemberQueries = {
   byIds: (ids) => ({ queryKey: ['members', ids], queryFn: async () => ({ data: [] }) }),
 };
 
+/** The host's card: it says whose it is, and its button closes it. */
+const Card = ({ memberId, onClose }: MemberCardProps) =>
+  createElement('button', { type: 'button', id: 'card', onClick: onClose }, `Card of ${memberId}`);
+
 describe('MemberLink', () => {
-  it('opens the member through the host as core:user', async () => {
-    const open = vi.fn<(record: RecordRef) => void>();
+  it("shows the host's card for the member, which can close itself", async () => {
+    setMemberCard(Card);
 
     const container = await render(
-      inHost(open, createElement(MemberLink, { memberId: 'u1', members })),
+      inHost(() => undefined, createElement(MemberLink, { memberId: 'u1', members })),
     );
 
-    const button = container.querySelector('button');
+    const name = container.querySelector('button');
 
-    expect(button?.textContent).toContain('Saraa Bat');
+    expect(name?.textContent).toContain('Saraa Bat');
 
-    await act(async () => button?.click());
+    await act(async () => name?.click());
 
-    expect(open).toHaveBeenCalledWith({ contentType: 'core:user', contentId: 'u1' });
+    const card = document.querySelector<HTMLButtonElement>('#card');
+
+    expect(card?.textContent).toBe('Card of u1');
+
+    await act(async () => card?.click());
+    await vi.waitFor(() => expect(name?.getAttribute('aria-expanded')).toBe('false'));
+  });
+
+  it('is only the name outside erxes', async () => {
+    const container = await render(createElement(MemberLink, { memberId: 'u1', members }));
+
+    expect(container.querySelector('button')).toBeNull();
+    expect(container.textContent).toContain('Saraa Bat');
   });
 });

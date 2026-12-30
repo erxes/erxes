@@ -51,18 +51,10 @@ const tabsTriggerVariants = cva(
 
 const tabsContentVariants = cva('focus-visible:outline-hidden', {
   variants: {
-    variant: {
-      default: '',
-      // A panel kept beside the others as its own column (below them on small screens).
-      aside: 'border-b bg-background md:border-b-0 md:border-r',
-    },
     // A quick fade when the panel shows.
     fade: {
       true: 'not-data-hidden:animate-in not-data-hidden:fade-in-0 not-data-hidden:duration-150 motion-reduce:animate-none',
     },
-  },
-  defaultVariants: {
-    variant: 'default',
   },
 });
 
@@ -170,14 +162,10 @@ const TabsTrigger = ({
 /** An inactive panel carries data-hidden; one kept mounted also gets the hidden attribute. */
 const TabsContent = ({
   className,
-  variant,
   fade,
   ...props
 }: TabsPrimitive.Panel.Props & VariantProps<typeof tabsContentVariants>) => (
-  <TabsPrimitive.Panel
-    className={cn(tabsContentVariants({ variant, fade }), className)}
-    {...props}
-  />
+  <TabsPrimitive.Panel className={cn(tabsContentVariants({ fade }), className)} {...props} />
 );
 
 /**

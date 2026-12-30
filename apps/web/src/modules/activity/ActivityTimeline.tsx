@@ -1,6 +1,6 @@
 import type { Activity } from '@erxes/core-contract';
 import { IconHistory, IconPin } from '@tabler/icons-react';
-import { Button, cn, Empty, ScrollArea, Skeleton, Spinner } from 'erxes-ui';
+import { Button, cn, Empty, ScrollArea, Skeleton, Spinner, useLoadOnScroll } from 'erxes-ui';
 import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Lookups, useChangeLookups } from '~/components/ChangeList';
@@ -122,7 +122,7 @@ const PinnedNotes = ({
   );
 };
 
-/** The entries by day, newest first, with Load more; a record's or a member's. */
+/** The entries by day, newest first, older ones loading on scroll; a record's or a member's. */
 export const TimelineEntries = ({
   timeline,
   lookups,
@@ -135,7 +135,8 @@ export const TimelineEntries = ({
   now: number;
 }) => {
   const { t, i18n } = useTranslation('common', { keyPrefix: 'activity' });
-  const { activities, hasMore, loadingMore, loadMore } = timeline;
+  const { activities, hasNextPage } = timeline;
+  const end = useLoadOnScroll(timeline);
 
   if (timeline.loading) return <TimelineSkeleton />;
 
@@ -159,7 +160,9 @@ export const TimelineEntries = ({
                 activity={activity}
                 lookups={lookups}
                 last={
-                  groupIndex === groups.length - 1 && index === group.items.length - 1 && !hasMore
+                  groupIndex === groups.length - 1 &&
+                  index === group.items.length - 1 &&
+                  !hasNextPage
                 }
                 pageTarget={pageTarget}
               />
@@ -167,11 +170,9 @@ export const TimelineEntries = ({
           </ol>
         </section>
       ))}
-      {hasMore && (
-        <div className="flex justify-center pb-4">
-          <Button variant="ghost" size="sm" disabled={loadingMore} onClick={loadMore}>
-            {loadingMore ? <Spinner size="sm" /> : t('load-more', 'Load more')}
-          </Button>
+      {hasNextPage && (
+        <div ref={end} className="flex min-h-8 justify-center pb-4">
+          {timeline.isFetchingNextPage && <Spinner size="sm" />}
         </div>
       )}
     </div>

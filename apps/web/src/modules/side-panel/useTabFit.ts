@@ -61,13 +61,10 @@ const widthWithIcon = (trigger: HTMLElement) => {
 export const useTabFit = ({
   tabValues,
   visibleCount,
-  active,
 }: {
   /** The tabs in the bar, in order. */
   tabValues: string[];
   visibleCount: number;
-  /** False while the bar isn't a row (expanded sidebar): nothing to fit. */
-  active: boolean;
 }) => {
   const barRef = useRef<HTMLDivElement>(null);
   const tabWidths = useRef(new Map<string, number>());
@@ -79,7 +76,7 @@ export const useTabFit = ({
 
     // A hidden panel (an entry below the top of the record stack) measures
     // 0px; keep the last real widths until it is shown again.
-    if (!bar || !active || bar.clientWidth === 0) return;
+    if (!bar || bar.clientWidth === 0) return;
 
     bar.querySelectorAll<HTMLElement>('[data-panel-tab]').forEach((trigger) => {
       if (trigger.offsetWidth > 0) {
@@ -98,7 +95,7 @@ export const useTabFit = ({
     setFit((current) =>
       current.count === next.count && current.compact === next.compact ? current : next,
     );
-  }, [valuesKey, visibleCount, active]);
+  }, [valuesKey, visibleCount]);
 
   useLayoutEffect(() => {
     const bar = barRef.current;

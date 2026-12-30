@@ -1,12 +1,32 @@
-import type { DataExtensionField, DataExtensionValues } from '@erxes/core-contract';
+import type {
+  DataExtensionField,
+  DataExtensionFieldType,
+  DataExtensionValues,
+} from '@erxes/core-contract';
 import { useQuery } from '@tanstack/react-query';
 import { PanelFormRow, PanelSection } from 'erxes-ui';
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { groupsQuery } from '../dataQueries';
-import { FIELD_TYPES } from '../fieldTypes';
 import { fieldState, type Value } from '../values';
 import { ValueInput } from './ValueInput';
+
+/** The types whose input fits half the form's width; two of them share a line. */
+const SHORT_TYPES: ReadonlySet<DataExtensionFieldType> = new Set([
+  'text',
+  'email',
+  'phone',
+  'number',
+  'percent',
+  'currency',
+  'rating',
+  'boolean',
+  'date',
+  'dateTime',
+  'select',
+  'member',
+  'autoNumber',
+]);
 
 interface ValuesFormProps {
   /** The fields to ask for, in order (`formFields`). */
@@ -40,7 +60,6 @@ const FieldRow = ({
   return (
     <PanelFormRow
       label={field.label}
-      icon={FIELD_TYPES[field.type].icon}
       required={required && !locked}
       error={error}
       hint={
@@ -62,9 +81,17 @@ const FieldRow = ({
   );
 };
 
+/** The short fields two to a line where there is room, the long ones on a line of their own. */
+const FieldGrid = ({ children }: { children: ReactNode }) => (
+  <div className="@container">
+    <div className="grid grid-cols-1 items-start gap-x-3 gap-y-4 @sm:grid-cols-2">{children}</div>
+  </div>
+);
+
 /**
  * Inputs for a record's fields, under their groups: a field shows while its `visibleWhen`
- * holds and is required while `requiredWhen` does, as the API checks them on save.
+ * holds and is required while `requiredWhen` does, as the API checks them on save. What draws
+ * it gives it its padding.
  */
 export const ValuesForm = ({
   fields,
@@ -91,27 +118,27 @@ export const ValuesForm = ({
         const rows = shown
           .filter((field) => groupOf(field) === group)
           .map((field) => (
-            <FieldRow
-              key={field.id}
-              field={field}
-              values={values}
-              onChange={onChange}
-              error={errors[field.key]}
-              disabled={disabled}
-            />
+            <div key={field.id} className={SHORT_TYPES.has(field.type) ? '' : '@sm:col-span-2'}>
+              <FieldRow
+                field={field}
+                values={values}
+                onChange={onChange}
+                error={errors[field.key]}
+                disabled={disabled}
+              />
+            </div>
           ));
 
         return group || ungroupedTitle ? (
           <PanelSection
             key={group}
             title={group ? (labels.get(group) ?? '') : (ungroupedTitle ?? '')}
+            nested
           >
-            {rows}
+            <FieldGrid>{rows}</FieldGrid>
           </PanelSection>
         ) : (
-          <div key="" className="flex flex-col gap-3">
-            {rows}
-          </div>
+          <FieldGrid key="">{rows}</FieldGrid>
         );
       })}
     </div>

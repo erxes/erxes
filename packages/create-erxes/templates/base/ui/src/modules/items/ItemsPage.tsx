@@ -8,6 +8,7 @@ import {
   MemberInline,
   PageContainer,
   PageHeader,
+  RecordLink,
   RecordTable,
   type RecordTableColumnDef,
   RecordTableInlineCell,
@@ -19,20 +20,19 @@ import {
 import { useTranslation } from 'react-i18next';
 import { type Item, ITEM_TYPE, useItems, useRemoveItem } from './useItems.ts';
 
-/** The name opens the item in core's side panel, as a customer's name does. */
-const NameCell = ({ item }: { item: Item }) => {
-  const { open } = useOpenRecord();
-
-  return (
-    <Button
-      variant="ghost"
-      className="w-full justify-start"
-      onClick={() => open({ contentType: ITEM_TYPE, contentId: item.id })}
-    >
-      {item.name}
-    </Button>
-  );
-};
+/**
+ * The name is a link to the item, as a customer's name is: a click opens it in core's side
+ * panel, Ctrl, ⌘ or middle click its own page in a new tab.
+ */
+const NameCell = ({ item }: { item: Item }) => (
+  <RecordLink
+    record={{ contentType: ITEM_TYPE, contentId: item.id }}
+    title={item.name}
+    className="mx-2 truncate font-medium"
+  >
+    {item.name}
+  </RecordLink>
+);
 
 /** Dates and numbers go through erxes-ui's useFormat, in the UI's language. */
 const UpdatedCell = ({ item }: { item: Item }) => (

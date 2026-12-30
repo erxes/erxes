@@ -1,4 +1,3 @@
-import { type Icon, IconAlignLeft, IconPhone } from '@tabler/icons-react';
 import {
   DateField,
   usePhoneFormatter,
@@ -12,47 +11,40 @@ import {
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useEmptyText } from '~/modules/side-panel/details/ContactDetailFields';
 
 export const MEMBER_PANEL_SCOPE = 'team-member-panel';
 
 export const MemberPanelTextField = ({
   scope,
-  icon: FieldIcon,
   value,
-  placeholder,
   disabled,
   onSave,
 }: {
   scope: string;
-  icon: Icon;
   value: string;
-  placeholder: string;
   disabled?: boolean;
   onSave: (value: string) => void;
 }) => (
   <TextField
     scope={`${MEMBER_PANEL_SCOPE}.${scope}`}
     value={value}
-    placeholder={placeholder}
+    placeholder={useEmptyText()}
     variant="field"
     disabled={disabled}
     onSave={onSave}
-  >
-    {!value && <FieldIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-  </TextField>
+  />
 );
 
 /** A `YYYY-MM-DD` date, saved as soon as a day is picked or typed. */
 export const MemberDateField = ({
   scope,
   value,
-  icon: FieldIcon,
   disabled,
   onSave,
 }: {
   scope: string;
   value: string | null;
-  icon: Icon;
   disabled?: boolean;
   onSave: (date: string | null) => void;
 }) => (
@@ -63,9 +55,7 @@ export const MemberDateField = ({
     variant="field"
     disabled={disabled}
     onSave={onSave}
-  >
-    {!value && <FieldIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-  </DateField>
+  />
 );
 
 /** Stored as `+<digits>`. */
@@ -81,6 +71,7 @@ export const MemberPhoneField = ({
   const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
   const { toast } = useToast();
   const formatPhoneNumber = usePhoneFormatter();
+  const empty = useEmptyText();
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState(value);
   const [isValid, setIsValid] = useState(true);
@@ -109,15 +100,8 @@ export const MemberPhoneField = ({
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
-      <PanelFieldTrigger disabled={disabled}>
-        {value ? (
-          formatPhoneNumber({ value: value.startsWith('+') ? value : `+${value}` })
-        ) : (
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <IconPhone className="size-3.5 shrink-0" aria-hidden="true" />
-            {t('phone')}
-          </span>
-        )}
+      <PanelFieldTrigger disabled={disabled} empty={!value}>
+        {value ? formatPhoneNumber({ value: value.startsWith('+') ? value : `+${value}` }) : empty}
       </PanelFieldTrigger>
       <RecordTableInlineCell.Content>
         <PhoneInput
@@ -142,6 +126,7 @@ export const MemberDescriptionField = ({
   onSave: (description: string) => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
+  const empty = useEmptyText();
   const [description, setDescription] = useState(value);
   const [prevValue, setPrevValue] = useState(value);
 
@@ -151,31 +136,26 @@ export const MemberDescriptionField = ({
   }
 
   return (
-    <div className="flex flex-col gap-1.5 pt-2">
-      <span className="flex items-center gap-1.5 text-xs font-medium text-accent-foreground">
-        <IconAlignLeft className="size-3.5 shrink-0" aria-hidden="true" />
-        {t('description')}
-      </span>
-      <Textarea
-        value={description}
-        disabled={disabled}
-        placeholder={t('description')}
-        variant="flat"
-        text="sm"
-        className="min-h-20"
-        onChange={(event) => setDescription(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') setDescription(value);
+    <Textarea
+      value={description}
+      disabled={disabled}
+      aria-label={t('description')}
+      placeholder={empty}
+      variant="flat"
+      text="sm"
+      className="min-h-20"
+      onChange={(event) => setDescription(event.currentTarget.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setDescription(value);
 
-          if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault();
-            event.currentTarget.blur();
-          }
-        }}
-        onBlur={() => {
-          if (description !== value) onSave(description);
-        }}
-      />
-    </div>
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
+      }}
+      onBlur={() => {
+        if (description !== value) onSave(description);
+      }}
+    />
   );
 };

@@ -10,7 +10,13 @@ import {
   IconShieldHalf,
   IconUser,
 } from '@tabler/icons-react';
-import { FullNameField, FullNameValue, ScrollArea, PanelField, PanelFieldTrigger } from 'erxes-ui';
+import {
+  FullNameField,
+  FullNameValue,
+  PanelField,
+  PanelFieldTrigger,
+  PanelSection,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { nameParts } from '../record/TeamMemberColumns';
 import { TeamMemberRoleSelect } from '../record/TeamMemberRoleSelect';
@@ -22,8 +28,9 @@ import {
   MemberPanelTextField,
   MemberPhoneField,
 } from './MemberFieldInputs';
+import { MemberLinks } from './MemberLinks';
 
-/** Edits a member's name in the panel's top bar, as a customer's is edited. */
+/** Edits a member's name where it heads the record, as a customer's is edited. */
 export const MemberPanelName = ({ user }: { user: User }) => {
   const edit = useTeamMemberEdit();
   const { firstName, lastName } = nameParts(user);
@@ -52,7 +59,7 @@ export const MemberPanelName = ({ user }: { user: User }) => {
   );
 };
 
-/** Short name, email, phone, username and employee id. */
+/** Email, phone, username, short name, employee id and code. */
 const MemberContactFields = ({ user }: { user: User }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
   const edit = useTeamMemberEdit();
@@ -62,22 +69,10 @@ const MemberContactFields = ({ user }: { user: User }) => {
 
   return (
     <>
-      <PanelField icon={IconUser} label={t('short-name')}>
-        <MemberPanelTextField
-          icon={IconUser}
-          scope={`${id}.shortName`}
-          value={user.shortName ?? ''}
-          placeholder={t('short-name')}
-          disabled={readOnly}
-          onSave={(shortName) => edit.mutate({ id, shortName: shortName || null })}
-        />
-      </PanelField>
       <PanelField icon={IconMail} label={t('email')}>
         <MemberPanelTextField
-          icon={IconMail}
           scope={`${id}.email`}
           value={user.email ?? ''}
-          placeholder={t('add-primary-email')}
           disabled={!permissions?.canEditEmail}
           // Whoever signs in keeps an email; a member who doesn't may clear theirs.
           onSave={(email) =>
@@ -93,32 +88,34 @@ const MemberContactFields = ({ user }: { user: User }) => {
           onSave={(phone) => edit.mutate({ id, phone })}
         />
       </PanelField>
-      <PanelField icon={IconAt} label={t('username')}>
+      <PanelField icon={IconAt} label={t('username')} empty={!user.username}>
         <MemberPanelTextField
-          icon={IconAt}
           scope={`${id}.username`}
           value={user.username ?? ''}
-          placeholder={t('username')}
           disabled={readOnly}
           onSave={(username) => username.trim() && edit.mutate({ id, username: username.trim() })}
         />
       </PanelField>
-      <PanelField icon={IconId} label={t('employeeId')}>
+      <PanelField icon={IconUser} label={t('short-name')} empty={!user.shortName}>
         <MemberPanelTextField
-          icon={IconId}
+          scope={`${id}.shortName`}
+          value={user.shortName ?? ''}
+          disabled={readOnly}
+          onSave={(shortName) => edit.mutate({ id, shortName: shortName || null })}
+        />
+      </PanelField>
+      <PanelField icon={IconId} label={t('employeeId')} empty={!user.employeeId}>
+        <MemberPanelTextField
           scope={`${id}.employeeId`}
           value={user.employeeId ?? ''}
-          placeholder={t('employeeId')}
           disabled={readOnly}
           onSave={(employeeId) => edit.mutate({ id, employeeId: employeeId || null })}
         />
       </PanelField>
-      <PanelField icon={IconHash} label={t('code', 'Code')}>
+      <PanelField icon={IconHash} label={t('code', 'Code')} empty={!user.code}>
         <MemberPanelTextField
-          icon={IconHash}
           scope={`${id}.code`}
           value={user.code ?? ''}
-          placeholder={t('code', 'Code')}
           disabled={readOnly}
           onSave={(code) => edit.mutate({ id, code: code || null })}
         />
@@ -127,45 +124,47 @@ const MemberContactFields = ({ user }: { user: User }) => {
   );
 };
 
-/** The overview tab: the member's role, then their own fields, each edited in place. */
+/** The member's role and own fields, their description and links, each edited in place. */
 export const MemberPanelDetail = ({ user }: { user: User }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
+  const { t: sectionT } = useTranslation('common', { keyPrefix: 'side-panel' });
   const edit = useTeamMemberEdit();
   const permissions = useMemberPermissions(user);
   const { id } = user;
   const readOnly = !permissions?.canEdit;
 
   return (
-    <ScrollArea className="flex-1 min-h-0" fitWidth>
-      <div className="flex flex-col gap-2 p-3">
+    <>
+      <PanelSection title={sectionT('general', 'General')}>
         <PanelField icon={IconShieldHalf} label={t('role')}>
           <TeamMemberRoleSelect panel user={user} />
         </PanelField>
         <MemberContactFields user={user} />
-        <PanelField icon={IconCalendar} label={t('birthday')}>
+        <PanelField icon={IconCalendar} label={t('birthday')} empty={!user.birthDate}>
           <MemberDateField
             scope="birth-date"
-            icon={IconCalendar}
             value={user.birthDate}
             disabled={readOnly}
             onSave={(birthDate) => edit.mutate({ id, birthDate })}
           />
         </PanelField>
-        <PanelField icon={IconCalendarPlus} label={t('joined-date')}>
+        <PanelField icon={IconCalendarPlus} label={t('joined-date')} empty={!user.workStartedDate}>
           <MemberDateField
             scope="joined-date"
-            icon={IconCalendarPlus}
             value={user.workStartedDate}
             disabled={readOnly}
             onSave={(workStartedDate) => edit.mutate({ id, workStartedDate })}
           />
         </PanelField>
+      </PanelSection>
+      <PanelSection title={t('description')}>
         <MemberDescriptionField
           value={user.description ?? ''}
           disabled={readOnly}
           onSave={(description) => edit.mutate({ id, description: description || null })}
         />
-      </div>
-    </ScrollArea>
+      </PanelSection>
+      <MemberLinks user={user} />
+    </>
   );
 };

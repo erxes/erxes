@@ -199,10 +199,7 @@ const TagsSelectButton = ({
   );
 };
 
-/**
- * The tags as a table or panel cell; click to change them. `placeholder` shows while there are
- * none, `label` is spoken after the tags.
- */
+/** The tags as a table or panel cell; click to change them. `placeholder` shows while there are none. */
 const TagsSelectInlineCell = ({
   type,
   value,
@@ -210,20 +207,18 @@ const TagsSelectInlineCell = ({
   scope,
   maxVisible,
   placeholder,
-  label,
-  className,
+  variant,
 }: TagsSelectProps & {
   scope?: string;
   maxVisible?: number;
   placeholder?: ReactNode;
-  label?: string;
-  className?: string;
+  variant?: 'cell' | 'field';
 }) => {
   const [picked, change] = useSelection(value, onValueChange);
 
   return (
     <PopoverScoped scope={scope}>
-      <RecordTableInlineCell.Trigger className={className}>
+      <RecordTableInlineCell.Trigger variant={variant}>
         <span className="flex min-w-0 max-w-full items-center gap-1">
           <TagBadges
             type={type}
@@ -232,7 +227,6 @@ const TagsSelectInlineCell = ({
             className={maxVisible === undefined ? undefined : 'min-w-0 overflow-hidden'}
           />
           {picked.length === 0 && placeholder}
-          {picked.length > 0 && label && <span className="sr-only">{label}</span>}
         </span>
       </RecordTableInlineCell.Trigger>
       <RecordTableInlineCell.Content aria-label="Tags">

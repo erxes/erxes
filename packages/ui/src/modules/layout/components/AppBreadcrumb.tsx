@@ -1,13 +1,13 @@
 import { Breadcrumb } from 'erxes-ui/components/breadcrumb';
 import { buttonVariants } from 'erxes-ui/components/button';
-import { type ComponentType, Fragment } from 'react';
+import { type ElementType, Fragment } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 /** One level of the page's place. Without `to` it links to the page it is on. */
 export interface Crumb {
   label: string;
   to?: string;
-  icon?: ComponentType<{ className?: string }>;
+  icon?: ElementType;
 }
 
 /**

@@ -4,7 +4,7 @@ import type { TRelationTabProps } from 'erxes-ui';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import type { usePluginRelationTabs as UseTabs } from '../PluginRelationTabs';
+import type { usePluginRelations as UseRelations } from '../PluginRelations';
 
 const Icon = () => null;
 
@@ -32,7 +32,7 @@ vi.mock('@module-federation/enhanced/runtime', () => ({
 }));
 
 let root: Root | undefined;
-let usePluginRelationTabs: typeof UseTabs;
+let usePluginRelations: typeof UseRelations;
 
 beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -43,7 +43,7 @@ beforeAll(async () => {
   const { i18nReady } = await import('~/i18n');
 
   await i18nReady;
-  ({ usePluginRelationTabs } = await import('../PluginRelationTabs'));
+  ({ usePluginRelations } = await import('../PluginRelations'));
 });
 
 afterEach(() => {
@@ -55,7 +55,7 @@ const Tabs = ({ contentType }: { contentType: string }) =>
   createElement(
     'output',
     null,
-    usePluginRelationTabs({
+    usePluginRelations({
       contentType,
       contentId: 'r1',
       contacts: { customerIds: ['c1'], companyIds: [] },

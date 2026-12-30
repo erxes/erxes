@@ -1,5 +1,7 @@
 import { type ComponentType, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { getContactListPath } from '~/modules/contacts/utils/contactDetailPath';
+import { usePluginText } from '~/modules/plugins/pluginText';
 import { findPluginRecordType, usePluginRecordType } from '~/modules/plugins/usePluginRecordType';
 import { usePlugins } from '~/modules/plugins/usePlugins';
 import { i18n } from '~/i18n';
@@ -153,7 +155,29 @@ const pluginPanelType = (
   pagePath: entry.type.detailPath,
 });
 
-/** The own page of a record of any type, for going from one record's page to another's. */
+/** A record type's name and its draft's title ("New customer"), in the member's language. */
+export const usePanelTypeWords = (type: IPanelRecordType | undefined) => {
+  const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
+  const text = usePluginText();
+
+  if (!type) return { title: '', newTitle: '' };
+
+  const { plugin } = type;
+
+  const words = (value: string) =>
+    plugin ? text(plugin, value) : t(`record-types.${value}`, value);
+
+  const title = words(type.label);
+
+  return {
+    title,
+    newTitle: type.newTitle
+      ? words(type.newTitle)
+      : t('new-record', 'New {{type}}', { type: title.toLowerCase() }),
+  };
+};
+
+/** The own page of a record of any type: where its name links, and from one's page to another's. */
 export const useRecordPagePathOf = () => {
   const { plugins } = usePlugins();
 
@@ -168,6 +192,16 @@ export const useRecordPagePathOf = () => {
       return recordPagePath(type, record, pathname);
     },
     [plugins],
+  );
+};
+
+/** A name's address for erxes-ui's links, read when it draws: it changes only with the plugins. */
+export const useRecordHref = () => {
+  const pagePathOf = useRecordPagePathOf();
+
+  return useCallback(
+    (record: TRelationEntity) => pagePathOf(record, window.location.pathname) ?? undefined,
+    [pagePathOf],
   );
 };
 

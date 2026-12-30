@@ -1,5 +1,4 @@
 import { useFormat, PanelField, PanelSection } from 'erxes-ui';
-import type { LeadRecordType } from '@erxes/core-contract';
 import { IconCalendarCheck, IconHourglass, IconWorld } from '@tabler/icons-react';
 import { useMinuteClock } from '~/lib/useMinuteClock';
 import { pluginTitle, useInstalledPlugins } from '~/modules/products/useCatalogContext';
@@ -33,12 +32,7 @@ const useSourceText = (record: LeadRecord) => {
 };
 
 /** A lead's stage and time in it, and anyone's source and conversion date. */
-export const LeadPanelSection = ({
-  record,
-}: {
-  recordType: LeadRecordType;
-  record: LeadRecord;
-}) => {
+export const LeadPanelSection = ({ record }: { record: LeadRecord }) => {
   const { byId } = useLeadStages();
   const t = useLeadsT();
   const fmt = useFormat();
@@ -49,9 +43,9 @@ export const LeadPanelSection = ({
 
   if (!isLead && !record.source && !record.convertedAt) return null;
 
-  // The stage and Convert sit in the record's header; here, the details.
+  // The stage is under the record's name and Convert in its header; here, the details.
   return (
-    <PanelSection title={isLead ? t('lead') : t('origin')} nested>
+    <PanelSection title={isLead ? t('lead') : t('origin')}>
       {isLead && days !== null && (
         <PanelField icon={IconHourglass} label={t('in-stage')}>
           <Text>

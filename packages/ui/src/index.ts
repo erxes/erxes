@@ -359,13 +359,26 @@ export { PanelDescriptionField } from './modules/record-panel/PanelDescriptionFi
 
 export { PanelField, PanelFieldTrigger } from './modules/record-panel/PanelField';
 
-export { PanelFormLayout, PanelFormRow } from './modules/record-panel/PanelForm';
+export {
+  PanelFormColumns,
+  PanelFormLayout,
+  PanelFormMore,
+  PanelFormRow,
+} from './modules/record-panel/PanelForm';
 
 export { PanelLabel } from './modules/record-panel/PanelLabel';
 
 export { PanelSection } from './modules/record-panel/PanelSection';
 
 export { PanelExpansionContext, usePanelExpanded } from './modules/record-panel/panelExpansion';
+
+export {
+  RecordActionForm,
+  RecordFacts,
+  RecordNextStep,
+  type TRecordFact,
+  type TRecordTone,
+} from './modules/record-panel/RecordSummary';
 
 export {
   CONNECTION_CONTENT_TYPE,
@@ -400,9 +413,14 @@ export {
   type TContactKind,
 } from './modules/records/ContactPicker';
 
-export { MEMBER_CONTENT_TYPE, MemberLink } from './modules/records/MemberLink';
+export {
+  MEMBER_CONTENT_TYPE,
+  type MemberCardProps,
+  MemberLink,
+  setMemberCard,
+} from './modules/records/MemberLink';
 
-export { RecordChip } from './modules/records/RecordChip';
+export { RecordChip, RecordLink } from './modules/records/RecordChip';
 
 export { Export, Import, setTransferButtons } from './modules/records/transfer';
 
@@ -468,6 +486,8 @@ export {
   type TRecordSectionProps,
   type TRecordSlotProps,
   type TRecordTab,
+  type TRelatedRecord,
+  type TRelatedRecords,
   type TRelationTab,
   type TRelationTabProps,
 } from './types/UIConfig';

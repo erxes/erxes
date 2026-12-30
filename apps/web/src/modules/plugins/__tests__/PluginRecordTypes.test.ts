@@ -6,6 +6,7 @@ import {
   click,
   panel,
   pickedDeal,
+  relation,
   render,
   selectedTab,
   setUpPlugins,
@@ -68,24 +69,68 @@ describe('a plugin record in core’s side panel', () => {
     await vi.waitFor(() => expect(address(container)).toBe(list));
   });
 
-  it('shows another plugin’s relation tab where it names the type; a record opened there stacks, and Back returns', async () => {
+  it('lists another plugin’s records under Related where it names the type, and opens the whole list as a tab', async () => {
     const container = await render('/tasks?panel=/detail/tasks:task/t1');
 
-    // Fields (the plugin keeps the type's Data Extensions values) comes before relation tabs.
-    await vi.waitFor(() => expect(tabNames(container)).toEqual(['Detail', 'Fields', 'Deals']));
-    expect(panel(container)).toContain('Task t1');
+    // How many, then the latest; the list is no tab until it opens.
+    await vi.waitFor(() => expect(relation(container, 'Deals')?.textContent).toBe('Deals3'));
+    expect(panel(container)).toContain('Deal number d1Open');
+    expect(tabNames(container)).toEqual(['Detail', 'Fields']);
+    // One whose count breaks still opens its list.
+    expect(relation(container, 'Broken deals')?.textContent).toBe('Broken deals');
 
-    await click(container.querySelector('[data-panel-tab="sales_ui:deals"]'));
-    await vi.waitFor(() => expect(panel(container)).toContain('Deal d1 of c1'));
-    await click(button(container, 'Deal d1 of c1'));
+    await click(relation(container, 'Deals'));
 
-    await vi.waitFor(() => expect(address(container)).toContain('panel=/detail/sales:deal/d1'));
+    await vi.waitFor(() => expect(selectedTab(container)).toBe('Deals'));
+    expect(tabNames(container)).toEqual(['Detail', 'Fields', 'Deals']);
+    expect(panel(container)).toContain('Deal d1 of c1');
+
+    // Left, it goes away, unless the member keeps it.
+    await click(container.querySelector('[data-panel-tab="detail"]'));
+    expect(tabNames(container)).toEqual(['Detail', 'Fields']);
+
+    await click(container.querySelector('button[aria-label="Keep as a tab: Deals"]'));
+    expect(tabNames(container)).toEqual(['Detail', 'Fields', 'Deals']);
+
+    await click(container.querySelector('button[aria-label="Remove from tabs: Deals"]'));
+    expect(tabNames(container)).toEqual(['Detail', 'Fields']);
+  });
+
+  it('opens a related record in one click, on top; the trail and Back return', async () => {
+    const container = await render('/tasks?panel=/detail/tasks:task/t1');
+
+    const related = () =>
+      container.querySelector('[data-record-side-panel] a[href="/sales/deals/d1"]');
+
+    const trail = () => container.querySelector('nav[aria-label="Opened from"] button');
+
+    await vi.waitFor(() => expect(related()).not.toBeNull());
+    await click(related());
+
     await vi.waitFor(() => expect(panel(container)).toContain('d1 in the panel'));
+    expect(address(container)).toContain('panel=/detail/sales:deal/d1');
+    expect(trail()?.textContent).toBe('Task t1');
 
+    await click(trail());
+
+    await vi.waitFor(() => expect(panel(container)).toContain('t1 in the panel'));
+    expect(address(container)).toBe('/tasks?panel=/detail/tasks:task/t1');
+
+    await vi.waitFor(() => expect(related()).not.toBeNull());
+    await click(related());
+    await vi.waitFor(() => expect(panel(container)).toContain('d1 in the panel'));
     await click(container.querySelector('[data-record-side-panel] button[aria-label="Back"]'));
 
     await vi.waitFor(() => expect(address(container)).toContain('panel=/detail/tasks:task/t1'));
-    expect(panel(container)).toContain('Task t1');
+  });
+
+  it('opens a draft of a related record from its line', async () => {
+    const container = await render('/tasks?panel=/detail/tasks:task/t1');
+
+    await vi.waitFor(() => expect(relation(container, 'Deals')).toBeDefined());
+    await click(container.querySelector('button[aria-label="Add to Deals"]'));
+
+    await vi.waitFor(() => expect(panel(container)).toContain('Save deal in s7'));
   });
 
   it('opens a draft with its opener’s defaults; Save puts the record in its place', async () => {

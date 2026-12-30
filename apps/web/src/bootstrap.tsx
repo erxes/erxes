@@ -7,6 +7,7 @@ import {
   setDraftExtensions,
   setFileStorage,
   setIntegrationLogo,
+  setMemberCard,
   setPluginRuntime,
   setPrintProductLabels,
   setRecordPage,
@@ -52,6 +53,11 @@ setRecordCardExtensions(
 // A plugin record's own page draws like a customer's; it loads the first time a plugin page
 // shows it.
 setRecordPage(lazyNamed(() => import('./modules/side-panel/RecordPage'), 'RecordPageView'));
+
+// A team member's name anywhere opens their card; it loads with the first one opened.
+setMemberCard(
+  lazyNamed(() => import('./modules/settings/team-members/details/MemberCard'), 'MemberCard'),
+);
 
 setConnectionPicker(
   lazyNamed(() => import('./modules/settings/vault/ConnectionPicker'), 'ConnectionPicker'),

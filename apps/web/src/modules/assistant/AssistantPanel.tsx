@@ -4,7 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useRecordPageNavigation } from '~/modules/side-panel/panelNavigation';
-import { recordPagePath, usePanelRecordType } from '~/modules/side-panel/panelRecordTypes';
+import {
+  recordPagePath,
+  usePanelRecordType,
+  useRecordHref,
+} from '~/modules/side-panel/panelRecordTypes';
 import { RecordSidePanel } from '~/modules/side-panel/RecordSidePanel';
 import { SidePanelNavigatorContext } from '~/modules/side-panel/recordView';
 import { SidePanelRecord } from '~/modules/side-panel/SidePanelLayout';
@@ -65,6 +69,7 @@ export const AssistantPanel = ({ open }: { open: boolean }) => {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const { openPage } = useRecordPageNavigation();
+  const hrefOf = useRecordHref();
   const { type } = usePanelRecordType(shown.top?.record.contentType ?? '');
   const recordPage = shown.top ? recordPagePath(type, shown.top.record, pathname) : null;
   const chatShown = shown.top === null;
@@ -98,6 +103,7 @@ export const AssistantPanel = ({ open }: { open: boolean }) => {
         openNew={(contentType, defaults) => openNewRecord(contentType, defaults)}
         current={shown.top?.record ?? null}
         dismiss={shown.dismiss}
+        hrefOf={hrefOf}
       >
         <div
           hidden={!chatShown}

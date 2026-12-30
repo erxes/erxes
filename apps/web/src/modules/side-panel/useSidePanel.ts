@@ -211,6 +211,12 @@ export const useSidePanel = () => {
 
       if (previous) navigate(previous, history.slice(0, -1));
     },
+    /** Returns to the record at `depth` in `history`, dropping the ones opened from it. */
+    backTo: (depth: number) => {
+      const behind = history[depth];
+
+      if (behind) navigate(behind, history.slice(0, depth));
+    },
     close,
     toggle: () => (path ? close() : openPath(SIDE_PANEL_ROOT_PATH)),
   };
@@ -219,6 +225,8 @@ export const useSidePanel = () => {
 
   return {
     ...panel,
+    // The app-wide panel's stack isn't behind a record shown elsewhere.
+    history: [],
     record: navigator.record,
     tab: navigator.tab,
     setTab: navigator.setTab,

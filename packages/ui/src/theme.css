@@ -140,12 +140,8 @@
   /* A content-sized first track and the rest: label and value, icon and text. */
   --grid-template-columns-leading: auto minmax(0, 1fr);
   --grid-template-rows-leading: auto minmax(0, 1fr);
-  /* Two scrolling halves around a bar. */
-  --grid-template-rows-split: minmax(0, 1fr) auto minmax(0, 1fr);
   /* A side panel's field labels. */
-  --grid-template-columns-field: 6.5rem minmax(0, 1fr);
-  /* A side column of 18 to 24rem beside the content. */
-  --grid-template-columns-aside: minmax(18rem, 24rem) minmax(0, 1fr);
+  --grid-template-columns-field: 8.5rem minmax(0, 1fr);
   /* A condition row: "Where", "And" or "Or", the field, the operator, the value, then remove. */
   /* 5.5rem holds the And/Or picker in Mongolian ("Эсвэл"). */
   --grid-template-columns-condition: 5.5rem minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.2fr) auto;

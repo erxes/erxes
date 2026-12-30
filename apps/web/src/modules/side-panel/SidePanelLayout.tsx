@@ -9,12 +9,12 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation } from 'react-router-dom';
-import { usePluginText } from '~/modules/plugins/pluginText';
 import { PanelRecordOpener } from './PanelRecordOpener';
 import { useRecordPageNavigation } from './panelNavigation';
-import { recordPagePath, usePanelRecordType } from './panelRecordTypes';
+import { recordPagePath, usePanelRecordType, usePanelTypeWords } from './panelRecordTypes';
 import { type RecordPanelControls, RecordPanelProvider, Spinner } from 'erxes-ui';
 import { RecordSidePanel } from './RecordSidePanel';
+import { RecordTrail } from './RecordTrail';
 import { SidePanelEmpty } from './SidePanelEmpty';
 import {
   type IRecordViewProps,
@@ -36,39 +36,24 @@ const SidePanelDraft = ({
   record,
   onBack,
   onClose,
-  label,
-  newTitle,
-  plugin,
+  title,
   New,
 }: IRecordViewProps & {
-  label: string;
-  newTitle?: string;
-  plugin?: string;
+  title: string;
   New: ComponentType<{ contentType: string }>;
-}) => {
-  const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
-  const text = usePluginText();
-
-  const words = (value: string) =>
-    plugin ? text(plugin, value) : t(`record-types.${value}`, value);
-
-  return (
-    <>
-      <RecordSidePanel.Header
-        title={
-          newTitle
-            ? words(newTitle)
-            : t('new-record', 'New {{type}}', { type: words(label).toLowerCase() })
-        }
-        onBack={onBack}
-        onClose={onClose}
-      />
-      <div className="flex flex-1 min-h-0 flex-col">
-        <New contentType={record.contentType} />
-      </div>
-    </>
-  );
-};
+}) => (
+  <>
+    <RecordSidePanel.Header
+      title={<RecordTrail label={<h2 className="contents">{title}</h2>} />}
+      heading={false}
+      onBack={onBack}
+      onClose={onClose}
+    />
+    <div className="flex flex-1 min-h-0 flex-col">
+      <New contentType={record.contentType} />
+    </div>
+  </>
+);
 
 /** A link to no record: an unknown type, a plugin that isn't installed, a type without drafts. */
 const SidePanelNotFound = ({ onBack, onClose }: Omit<IRecordViewProps, 'record'>) => {
@@ -122,6 +107,7 @@ const RecordPanelScope = ({
  */
 export const SidePanelRecord = (props: IRecordViewProps) => {
   const { type, loading } = usePanelRecordType(props.record.contentType);
+  const words = usePanelTypeWords(type);
   const isNew = props.record.contentId === NEW_RECORD_ID;
 
   if (loading) {
@@ -141,13 +127,7 @@ export const SidePanelRecord = (props: IRecordViewProps) => {
   return (
     <PanelRecordOpener stack>
       {isNew && type.New ? (
-        <SidePanelDraft
-          {...props}
-          label={type.label}
-          newTitle={type.newTitle}
-          plugin={type.plugin}
-          New={type.New}
-        />
+        <SidePanelDraft {...props} title={words.newTitle} New={type.New} />
       ) : (
         <RecordPanelScope record={props.record} onClose={props.onClose}>
           <type.View {...props} />

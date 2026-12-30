@@ -17,7 +17,8 @@ const cellTriggerVariants = cva(
         // A value beside its label in a side panel: rounded on hover, regular weight.
         field: 'rounded-sm font-normal',
         // The record's name at the top of a side panel.
-        title: 'rounded-sm px-1',
+        title:
+          'h-auto min-h-9 rounded-sm px-1 py-1 text-lg leading-6 font-semibold whitespace-normal',
         // A standalone field: the drop shadow of an input.
         input: 'rounded-sm shadow-xs',
       },

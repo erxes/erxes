@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { IconLetterCase, IconPackage, IconRuler } from '@tabler/icons-react';
-import { Button, fromAmountInput, Input, PanelFormRow, useToast } from 'erxes-ui';
+import { Button, fromAmountInput, Input, PanelFormColumns, PanelFormRow, useToast } from 'erxes-ui';
 import { useState } from 'react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -78,8 +77,8 @@ const useProductSave = (
 };
 
 /**
- * A product not created yet: its category, code, names, unit and price; goods until changed. Nothing is saved
- * until Create; the product then takes the draft's place, with every other field.
+ * A product not created yet: its names, category, code, price and unit; goods until changed.
+ * Nothing is saved until Create; the product then takes the draft's place, with every other field.
  */
 export const ProductPanelNew = () => {
   const { t } = useTranslation('product');
@@ -112,55 +111,34 @@ export const ProductPanelNew = () => {
       saving={saving}
       saveLabel={t('actions.create', 'Create product')}
     >
-      <CategoryRow />
-      <CodeRow />
+      <PanelFormRow label={t('fields.name', 'Name')} required error={errors.name?.message}>
+        <Input {...form.register('name')} variant="bordered" text="sm" />
+      </PanelFormRow>
+      <PanelFormRow label={t('fields.short-name', 'Short name')} error={errors.shortName?.message}>
+        <Input {...form.register('shortName')} variant="bordered" text="sm" />
+      </PanelFormRow>
+      <PanelFormColumns>
+        <CategoryRow />
+        <CodeRow />
+      </PanelFormColumns>
       {existingId && (
-        // Under the code's input: past its label column (6.5rem) and gap.
         <Button
           type="button"
           variant="ghost"
           size="xs"
           tone="primary"
-          className="ml-28 self-start"
+          className="self-end"
           onClick={() => openProduct(existingId, { stack: true })}
         >
           {t('form.open-existing', 'Open that product')}
         </Button>
       )}
-      <PanelFormRow
-        icon={IconPackage}
-        label={t('fields.name', 'Name')}
-        required
-        error={errors.name?.message}
-      >
-        <Input
-          {...form.register('name')}
-          placeholder={t('fields.name', 'Name')}
-          variant="bordered"
-          text="sm"
-        />
-      </PanelFormRow>
-      <PanelFormRow
-        icon={IconLetterCase}
-        label={t('fields.short-name', 'Short name')}
-        error={errors.shortName?.message}
-      >
-        <Input
-          {...form.register('shortName')}
-          placeholder={t('fields.short-name', 'Short name')}
-          variant="bordered"
-          text="sm"
-        />
-      </PanelFormRow>
-      <PanelFormRow
-        icon={IconRuler}
-        label={t('fields.unit', 'Unit')}
-        required
-        error={errors.unit?.message}
-      >
-        <Input {...form.register('unit')} maxLength={20} variant="bordered" text="sm" />
-      </PanelFormRow>
-      <PriceRow />
+      <PanelFormColumns>
+        <PriceRow />
+        <PanelFormRow label={t('fields.unit', 'Unit')} required error={errors.unit?.message}>
+          <Input {...form.register('unit')} maxLength={20} variant="bordered" text="sm" />
+        </PanelFormRow>
+      </PanelFormColumns>
       <StockTrackingRow />
       <CreateValues asked={data.asked} draft={data.draft} disabled={saving} />
     </NewContactForm>

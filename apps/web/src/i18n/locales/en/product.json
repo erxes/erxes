@@ -100,9 +100,8 @@
   "panel": {
     "actions": "Product actions",
     "general": "General",
-    "size": "Size and weight",
-    "stock": "Stock",
-    "usage": "Apps"
+    "usage": "Apps",
+    "stock-and-size": "Stock and size"
   },
   "lots": "Lots",
   "products": "Products",

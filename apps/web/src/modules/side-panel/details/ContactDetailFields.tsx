@@ -1,4 +1,4 @@
-import { type Icon, IconMail, IconPhone, IconUser } from '@tabler/icons-react';
+import { IconMail, IconPhone, IconUser } from '@tabler/icons-react';
 import { memberQueries } from '@erxes/core-contract/client';
 import {
   ScrollArea,
@@ -37,36 +37,30 @@ export const ContactDetailScroll = ({
   </ScrollArea>
 );
 
+/** What an empty row of a record's panel says: "Empty", muted, not the row's label again. */
+export const useEmptyText = () =>
+  useTranslation('common', { keyPrefix: 'side-panel' }).t('empty', 'Empty');
+
 /** A text value saved on blur; `onSave` gets the trimmed text, or null when cleared. */
 export const ContactTextField = ({
   scope,
   value,
-  placeholder,
-  icon: FieldIcon,
   onSave,
 }: {
   scope: string;
   value: string;
-  placeholder: string;
-  icon: Icon;
   onSave: (next: string | null) => void;
 }) => (
   <TextField
     scope={scope}
     value={value}
-    placeholder={placeholder}
+    placeholder={useEmptyText()}
     variant="field"
     onSave={(next) => {
       if (next.trim() !== value) onSave(next.trim() || null);
     }}
-  >
-    {!value && <FieldIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-  </TextField>
+  />
 );
-
-/** What an empty row of a record's panel says: "Empty", muted, not the row's label again. */
-export const useEmptyText = () =>
-  useTranslation('common', { keyPrefix: 'side-panel' }).t('empty', 'Empty');
 
 export const ContactOwnerField = ({
   label,
@@ -124,44 +118,44 @@ export const ContactChannelsSection = ({
           phones: string[];
         },
   ) => void;
-}) => (
-  <PanelSection title={title} nested>
-    <PanelField
-      icon={IconMail}
-      label={labels.emails}
-      placeholder={
-        !contact.primaryEmail && !contact.emails.some(Boolean) ? labels.emails : undefined
-      }
-    >
-      <ContactEmails
-        maxVisible={1}
-        id={contact.id}
-        primaryEmail={contact.primaryEmail}
-        emails={contact.emails}
-        scope={`${scope}.emails`}
-        Trigger={PanelFieldTrigger}
-        onSave={onSave}
-      />
-    </PanelField>
-    <PanelField
-      icon={IconPhone}
-      label={labels.phones}
-      placeholder={
-        !contact.primaryPhone && !contact.phones.some(Boolean) ? labels.phones : undefined
-      }
-    >
-      <ContactPhones
-        maxVisible={1}
-        id={contact.id}
-        primaryPhone={contact.primaryPhone}
-        phones={contact.phones}
-        scope={`${scope}.phones`}
-        Trigger={PanelFieldTrigger}
-        onSave={onSave}
-      />
-    </PanelField>
-  </PanelSection>
-);
+}) => {
+  const empty = useEmptyText();
+
+  return (
+    <PanelSection title={title}>
+      <PanelField
+        icon={IconPhone}
+        label={labels.phones}
+        placeholder={!contact.primaryPhone && !contact.phones.some(Boolean) ? empty : undefined}
+      >
+        <ContactPhones
+          maxVisible={1}
+          id={contact.id}
+          primaryPhone={contact.primaryPhone}
+          phones={contact.phones}
+          scope={`${scope}.phones`}
+          Trigger={PanelFieldTrigger}
+          onSave={onSave}
+        />
+      </PanelField>
+      <PanelField
+        icon={IconMail}
+        label={labels.emails}
+        placeholder={!contact.primaryEmail && !contact.emails.some(Boolean) ? empty : undefined}
+      >
+        <ContactEmails
+          maxVisible={1}
+          id={contact.id}
+          primaryEmail={contact.primaryEmail}
+          emails={contact.emails}
+          scope={`${scope}.emails`}
+          Trigger={PanelFieldTrigger}
+          onSave={onSave}
+        />
+      </PanelField>
+    </PanelSection>
+  );
+};
 
 /**
  * A customer's or company's Data Extensions fields under their groups, below its own fields:
@@ -171,7 +165,7 @@ export const ContactDataFields = (props: Omit<RecordFieldsProps, 'readOnly'>) =>
   const canEdit = useCan()('contacts.edit');
 
   return (
-    <div className="border-b px-3 py-2 empty:hidden">
+    <div className="border-b px-4 pt-1 pb-4 empty:hidden">
       <RecordFields {...props} readOnly={!canEdit} />
     </div>
   );

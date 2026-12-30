@@ -33,6 +33,7 @@
   },
   "color": {
     "custom": "Өөрийн өнгө",
+    "hex": "Өнгөний код (hex)",
     "names": {
       "amber": "Шаргал улбар",
       "blue": "Цэнхэр",
@@ -375,6 +376,7 @@
     "columns": "Баганууд",
     "last-visible-column": "Дор хаяж нэг багана харагдаж байх ёстой",
     "more": "Цааш",
+    "move-column": "{{column}} баганыг зөөх",
     "pin-column": "Баганыг зүүн талд бэхлэх",
     "select": "{{name}}-г сонгох",
     "select-all-in": "{{group}} доторх бүгдийг сонгох",
@@ -416,5 +418,18 @@
     "too-short_other": "Дор хаяж {{count}} тэмдэгт оруулна уу.",
     "too-small": "{{min}} буюу түүнээс их утга оруулна уу.",
     "url": "Вэб хаяг оруулна уу."
+  },
+  "info-card": {
+    "about": "{{title}}: тайлбар"
+  },
+  "record": {
+    "add-text": "{{field}} нэмэх",
+    "hide-empty": "Хоосон талбаруудыг нуух",
+    "more-actions": "Бусад үйлдэл",
+    "more-details": "Дэлгэрэнгүй",
+    "show-empty_one": "{{count}} хоосон талбар харуулах",
+    "show-empty_other": "{{count}} хоосон талбар харуулах",
+    "show-less": "Хураах",
+    "show-more": "Бүгдийг харах"
   }
 }

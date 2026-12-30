@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { CurrencySelect } from '~/components/RegionSelect';
 import { currencyDecimals } from '~/lib/money';
+import { useEmptyText } from '~/modules/side-panel/details/ContactDetailFields';
 import { PRODUCT_PANEL_SCOPE } from './ProductPanelFields';
 import { useProductEdit } from './useProductEdit';
 
@@ -87,15 +88,16 @@ const ProductSizeRow = ({
 }) => {
   const edit = useProductEdit();
   const fmt = useFormat();
+  const empty = useEmptyText();
   const value = product[code];
   const Icon = code === 'weightGrams' ? IconWeight : IconRulerMeasure;
 
   return (
-    <PanelField icon={Icon} label={label}>
+    <PanelField icon={Icon} label={label} empty={value === null}>
       <NumberField
         scope={`${PRODUCT_PANEL_SCOPE}.${product.id}.${code}`}
         value={value ?? 0}
-        formatValue={(next) => (value === null ? label : fmt.number(next))}
+        formatValue={(next) => (value === null ? empty : fmt.number(next))}
         variant="field"
         empty={value === null}
         onSave={(next) => {
@@ -103,11 +105,7 @@ const ProductSizeRow = ({
 
           if (size !== value) edit.mutate({ id: product.id, [code]: size });
         }}
-      >
-        {value === null && (
-          <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        )}
-      </NumberField>
+      />
     </PanelField>
   );
 };

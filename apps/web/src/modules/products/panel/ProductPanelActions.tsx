@@ -1,13 +1,11 @@
 import type { Product } from '@erxes/core-contract';
-import { IconArchive, IconBarcode, IconDots, IconPackage, IconRestore } from '@tabler/icons-react';
-import { Badge, Button, Command, Popover, AppBreadcrumb, PrintProductLabels } from 'erxes-ui';
-import { RecordPageHeader } from '~/modules/side-panel/RecordPageHeader';
+import { IconArchive, IconBarcode, IconDots, IconRestore } from '@tabler/icons-react';
+import { Button, Command, Popover, PrintProductLabels } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { paths } from '~/lib/paths';
 import { useCanManageProducts, useProductStatus } from '../useProducts';
 
-/** "Archived" on an archived product, then its "more" menu: print, and archive or restore (managers only). */
+/** The product's "more" menu: print, and archive or restore (managers only). */
 export const ProductPanelActions = ({ product }: { product: Product }) => {
   const { t } = useTranslation('product');
   const [open, setOpen] = useState(false);
@@ -18,7 +16,6 @@ export const ProductPanelActions = ({ product }: { product: Product }) => {
 
   return (
     <>
-      {archived && <Badge variant="secondary">{t('status.archived', 'Archived')}</Badge>}
       <Popover open={open} onOpenChange={setOpen}>
         <Popover.Trigger
           render={
@@ -69,24 +66,5 @@ export const ProductPanelActions = ({ product }: { product: Product }) => {
       </Popover>
       <PrintProductLabels productIds={[product.id]} open={printing} onOpenChange={setPrinting} />
     </>
-  );
-};
-
-/** A product page's header: Products › its name, then its actions. */
-export const ProductPageHeader = ({ product }: { product: Product }) => {
-  const { t } = useTranslation('product');
-
-  return (
-    <RecordPageHeader
-      breadcrumb={
-        <AppBreadcrumb
-          items={[
-            { label: t('products', 'Products'), to: paths.products.list, icon: IconPackage },
-            { label: product.name, to: paths.products.product(product.id) },
-          ]}
-        />
-      }
-      actions={<ProductPanelActions product={product} />}
-    />
   );
 };

@@ -38,7 +38,7 @@ type RecordTableColumn = Column<RecordTableFeatures, RowData>;
 const getColumnLabel = (column: RecordTableColumn, table: RecordTableInstance) => {
   const { header } = column.columnDef;
 
-  if (typeof header === 'string') return header;
+  if (typeof header === 'string') return header || column.id;
 
   if (typeof header !== 'function') return column.id;
 
@@ -131,6 +131,7 @@ const SortableColumnItem = ({
       <div
         {...attributes}
         {...listeners}
+        aria-label={t('move-column', 'Move {{column}}', { column: label })}
         className={`text-muted-foreground flex-none flex items-center ${
           pinned ? 'cursor-default opacity-30' : 'cursor-grab'
         }`}

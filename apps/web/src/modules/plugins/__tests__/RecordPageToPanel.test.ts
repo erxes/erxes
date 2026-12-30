@@ -5,10 +5,10 @@ import {
   button,
   click,
   panel,
+  relation,
   render,
   selectedTab,
   setUpPlugins,
-  tabNames,
   unmount,
 } from './pluginRecordHarness';
 
@@ -30,8 +30,8 @@ describe('a record’s own page back to the side panel', () => {
   it('puts a record expanded from the panel back in it, over the page it left, its stack kept', async () => {
     const container = await render('/tasks?view=board&panel=/detail/tasks:task/t1');
 
-    await vi.waitFor(() => expect(tabNames(container)).toContain('Deals'));
-    await click(container.querySelector('[data-panel-tab="sales_ui:deals"]'));
+    await vi.waitFor(() => expect(relation(container, 'Deals')).toBeDefined());
+    await click(relation(container, 'Deals'));
     await vi.waitFor(() => expect(panel(container)).toContain('Deal d1 of c1'));
     await click(button(container, 'Deal d1 of c1'));
     await vi.waitFor(() => expect(panel(container)).toContain('d1 in the panel'));

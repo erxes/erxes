@@ -1,6 +1,6 @@
 import type { User } from '@erxes/core-contract';
 import { IconExternalLink } from '@tabler/icons-react';
-import { Button, ScrollArea, PanelField } from 'erxes-ui';
+import { buttonVariants, PanelField, PanelSection } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { USER_LINK_FIELDS } from '../constants';
 import { useMemberPermissions, useTeamMemberEdit } from '../useTeamMembers';
@@ -16,48 +16,44 @@ const toLinkUrl = (linkField: string, value: string) => {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 };
 
+/** The member's profiles elsewhere, each with a link that opens it. */
 export const MemberLinks = ({ user }: { user: User }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
   const edit = useTeamMemberEdit();
   const permissions = useMemberPermissions(user);
 
   return (
-    <ScrollArea className="flex-1 min-h-0" fitWidth>
-      <div className="flex flex-col gap-2 p-3">
-        {USER_LINK_FIELDS.map((field) => {
-          const value = user.links[field.name] ?? '';
+    <PanelSection title={t('links', 'Links')}>
+      {USER_LINK_FIELDS.map((field) => {
+        const value = user.links[field.name] ?? '';
 
-          return (
-            <PanelField key={field.name} icon={field.Icon} label={field.label}>
-              <div className="flex items-center gap-1">
-                <MemberPanelTextField
-                  icon={field.Icon}
-                  scope={`${user.id}.links.${field.name}`}
-                  value={value}
-                  placeholder={field.label}
-                  disabled={!permissions?.canEdit}
-                  onSave={(next) =>
-                    edit.mutate({ id: user.id, links: { [field.name]: next || null } })
-                  }
-                />
-                {value && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-7 flex-none"
-                    title={t('visit-link', 'Open link')}
-                    onClick={() =>
-                      window.open(toLinkUrl(field.name, value), '_blank', 'noopener,noreferrer')
-                    }
-                  >
-                    <IconExternalLink className="size-4" />
-                  </Button>
-                )}
-              </div>
-            </PanelField>
-          );
-        })}
-      </div>
-    </ScrollArea>
+        return (
+          <PanelField key={field.name} icon={field.Icon} label={field.label} empty={!value}>
+            <div className="flex items-center gap-1">
+              <MemberPanelTextField
+                scope={`${user.id}.links.${field.name}`}
+                value={value}
+                disabled={!permissions?.canEdit}
+                onSave={(next) =>
+                  edit.mutate({ id: user.id, links: { [field.name]: next || null } })
+                }
+              />
+              {value && (
+                <a
+                  href={toLinkUrl(field.name, value)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+                  aria-label={`${t('visit-link', 'Open link')}: ${field.label}`}
+                  title={t('visit-link', 'Open link')}
+                >
+                  <IconExternalLink aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          </PanelField>
+        );
+      })}
+    </PanelSection>
   );
 };

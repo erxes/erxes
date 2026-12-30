@@ -29,6 +29,7 @@ const CONFIGS: Record<string, unknown> = {
         icon: Icon,
         Title: Name,
         Detail,
+        tabs: [{ value: 'notes', label: 'Notes', icon: Icon, component: () => 'Notes' }],
         New: DealNew,
         detailPath: (id: string) => `/sales/deals/${id}`,
       },
@@ -231,7 +232,6 @@ describe('a customer a plugin added, in Mongolian', () => {
     const container = await render(
       '/contacts/customers',
       createElement(LeadPanelSection, {
-        recordType: 'customer',
         record: {
           id: 'c1',
           state: 'customer',

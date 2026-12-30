@@ -1,241 +1,197 @@
 import type { Company, Customer } from '@erxes/core-contract';
-import { IconAlignLeft, IconHistory, IconId } from '@tabler/icons-react';
-import { companyTitle, customerTitle, Skeleton, usePanelExpanded } from 'erxes-ui';
-import { RecordPageHeader } from './RecordPageHeader';
-import { type IRecordSidePanelTab, RecordSidePanel } from './RecordSidePanel';
+import { IconAlignLeft, IconBuilding, IconHistory, IconUser } from '@tabler/icons-react';
+import { companyTitle, customerTitle, usePanelExpanded } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AvatarEditor } from '~/components/AvatarEditor';
 import { ActivityTimeline } from '~/modules/activity/ActivityTimeline';
 import { useCan } from '~/modules/auth/session';
 import { useCompany, useCompanyEdit } from '~/modules/contacts/companies/useCompanies';
+import { ContactsBreadcrumb } from '~/modules/contacts/components/ContactsBreadcrumb';
 import { useCustomer, useCustomerEdit } from '~/modules/contacts/customers/useCustomers';
 import { LeadHeaderActions } from '~/modules/leads/LeadHeaderActions';
-import { usePointsTab } from '~/modules/loyalty/points/usePointsTab';
-import { usePluginRelationTabs } from '~/modules/plugins/PluginRelationTabs';
-import { ContactsBreadcrumb } from '~/modules/contacts/components/ContactsBreadcrumb';
+import { usePointsRelation } from '~/modules/loyalty/points/usePointsRelation';
+import { usePluginRelations } from '~/modules/plugins/PluginRelations';
 import { CompanyPanelDetail } from './details/CompanyPanelDetail';
-import {
-  ContactPanelActions,
-  ContactPanelIdentity,
-  ContactPanelWebsiteLink,
-} from './details/ContactPanelActions';
+import { ContactPanelActions, ContactPanelWebsiteLink } from './details/ContactPanelActions';
 import { ContactPanelDescription } from './details/ContactPanelDescription';
 import { CompanyPanelName, CustomerPanelName } from './details/ContactPanelNames';
+import { CompanyPanelSubtitle, CustomerPanelSubtitle } from './details/ContactPanelSubtitle';
 import { CustomerPanelDetail } from './details/CustomerPanelDetail';
+import { RecordFrame, RecordFrameLoading } from './RecordFrame';
+import { ACTIVITY_TAB } from './RecordSidePanelTabs';
+import type { IRecordSidePanelTab } from './recordSidePanelTypes';
 import type { IRecordViewProps } from './recordView';
 import { SidePanelFailed } from './SidePanelEmpty';
-import type { TRelationEntity } from './sidePanelPaths';
-import { useSidePanel } from './useSidePanel';
 
-const DETAIL_TAB = 'detail';
-const DESCRIPTION_TAB = 'description';
-const ACTIVITY_TAB = 'activity';
+type PanelNavigation = Omit<IRecordViewProps, 'record'>;
 
-/** The open contact: its name, avatar and the record itself, or why it is missing. */
-const useRecordHeading = ({ contentType, contentId }: TRelationEntity) => {
-  const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
-  const isCustomer = contentType === 'core:customer';
-  const customerQuery = useCustomer(isCustomer ? contentId : null);
-  const companyQuery = useCompany(isCustomer ? null : contentId);
-  const query = isCustomer ? customerQuery : companyQuery;
-  const untitled = t('untitled', 'Untitled');
-  const customer: Customer | undefined = isCustomer ? customerQuery.data : undefined;
-  const company: Company | undefined = isCustomer ? undefined : companyQuery.data;
-  const customerEdit = useCustomerEdit();
-  const companyEdit = useCompanyEdit();
-  // Who may edit contacts changes the picture from the header (as erxes does).
-  const canEdit = useCan()('contacts.edit');
-
-  if (customer) {
-    const title = customerTitle(customer) || untitled;
-
-    return {
-      title,
-      avatar: (
-        <AvatarEditor
-          src={customer.avatarUrl}
-          name={title}
-          canEdit={canEdit}
-          onSave={(avatarUrl) => customerEdit.mutateAsync({ id: customer.id, avatarUrl })}
-        />
-      ),
-      customer,
-    };
-  }
-
-  if (company) {
-    const title = companyTitle(company) || untitled;
-
-    return {
-      title,
-      avatar: (
-        <AvatarEditor
-          src={company.avatarUrl}
-          name={title}
-          canEdit={canEdit}
-          onSave={(avatarUrl) => companyEdit.mutateAsync({ id: company.id, avatarUrl })}
-        />
-      ),
-      website: company.website,
-      company,
-    };
-  }
-
-  if (query.isPending) {
-    // Still loading: placeholders, never the raw content type.
-    return {
-      title: <Skeleton className="h-4 w-32" />,
-      avatar: <Skeleton radius="circle" className="size-7 flex-none" />,
-    };
-  }
-
-  return { failed: query.error };
-};
-
-/**
- * Detail (with its Data Extensions fields), plugins' tabs, Points (with loyalty.view) and
- * Activity; a full page adds Description.
- */
-const useContactTabs = ({
-  contentType,
-  contentId,
-  description,
-}: {
-  contentType: 'core:customer' | 'core:company';
-  contentId: string;
-  /** Undefined until the record loads. */
-  description: string | undefined;
-}): IRecordSidePanelTab[] => {
+/** Activity; a full page edits the description in a tab of its own. */
+const useContactTabs = (
+  contentType: 'core:customer' | 'core:company',
+  contact: Customer | Company,
+): IRecordSidePanelTab[] => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   const expanded = usePanelExpanded();
-  const isCustomer = contentType === 'core:customer';
 
-  // A customer or company is its own contact: plugins list their records of it.
-  const relationTabs = usePluginRelationTabs({
-    contentType,
-    contentId,
-    contacts: isCustomer
-      ? { customerIds: [contentId], companyIds: [] }
-      : { customerIds: [], companyIds: [contentId] },
-  });
+  const activity = {
+    value: ACTIVITY_TAB,
+    label: t('activity', 'Activity'),
+    icon: IconHistory,
+    content: (
+      <ActivityTimeline
+        targetType={contentType === 'core:customer' ? 'customer' : 'company'}
+        targetId={contact.id}
+      />
+    ),
+  };
 
-  const pointsTabs = usePointsTab(isCustomer ? 'customer' : 'company', contentId);
+  if (!expanded) return [activity];
 
-  const tabs: IRecordSidePanelTab[] = [
-    {
-      value: DETAIL_TAB,
-      label: t('detail', 'Detail'),
-      icon: IconId,
-      content: isCustomer ? (
-        <CustomerPanelDetail customerId={contentId} />
-      ) : (
-        <CompanyPanelDetail companyId={contentId} />
-      ),
-    },
-    ...relationTabs,
-    ...pointsTabs,
-    {
-      value: ACTIVITY_TAB,
-      label: t('activity', 'Activity'),
-      icon: IconHistory,
-      content: (
-        <ActivityTimeline targetType={isCustomer ? 'customer' : 'company'} targetId={contentId} />
-      ),
-    },
-  ];
-
-  if (!expanded) return tabs;
-
-  // A full page edits the description in its own tab.
   return [
-    ...tabs,
+    activity,
     {
-      value: DESCRIPTION_TAB,
+      value: 'description',
       label: t('description', 'Description'),
       icon: IconAlignLeft,
       content: (
         <ContactPanelDescription
           contentType={contentType}
-          contentId={contentId}
-          value={description ?? ''}
-          loading={description === undefined}
+          contentId={contact.id}
+          value={contact.description || ''}
         />
       ),
     },
   ];
 };
 
-/** A saved customer or company: header, then Detail / Properties (/ Description) tabs. */
-export const SidePanelSavedRecord = ({ record, onBack, onClose }: IRecordViewProps) => {
-  const expanded = usePanelExpanded();
-  const { tab: selectedTab, setTab } = useSidePanel();
-  const { title, avatar, website, customer, company, failed } = useRecordHeading(record);
-  const contactType = record.contentType === 'core:company' ? 'core:company' : 'core:customer';
-  const contact = customer ?? company;
+/** What a customer's and a company's record share: its picture, actions, tabs and relations. */
+const ContactRecord = ({
+  contentType,
+  contact,
+  name,
+  website,
+  onAvatar,
+  ...frame
+}: PanelNavigation & {
+  contentType: 'core:customer' | 'core:company';
+  contact: Customer | Company;
+  name: string;
+  title: ReactNode;
+  subtitle: ReactNode;
+  website?: string | null;
+  detail: ReactNode;
+  onAvatar: (avatarUrl: string | null) => Promise<unknown>;
+}) => {
+  const canEdit = useCan()('contacts.edit');
+  const tabs = useContactTabs(contentType, contact);
+  const side = contentType === 'core:customer' ? 'customer' : 'company';
+  const points = usePointsRelation(side, contact.id);
 
-  const tabs = useContactTabs({
-    contentType: contactType,
-    contentId: record.contentId,
-    description: contact ? contact.description || '' : undefined,
+  // A customer or company is its own contact: plugins list their records of it.
+  const relations = usePluginRelations({
+    contentType,
+    contentId: contact.id,
+    contacts: {
+      customerIds: side === 'customer' ? [contact.id] : [],
+      companyIds: side === 'company' ? [contact.id] : [],
+    },
   });
 
-  if (failed !== undefined) {
-    return <SidePanelFailed error={failed} onBack={onBack} onClose={onClose} />;
-  }
-
-  let editableTitle: ReactNode = title;
-
-  if (customer) editableTitle = <CustomerPanelName customer={customer} />;
-
-  if (company) editableTitle = <CompanyPanelName company={company} />;
-
-  const tab =
-    selectedTab && tabs.some((entry) => entry.value === selectedTab) ? selectedTab : DETAIL_TAB;
-
-  const actions = (
-    <>
-      <LeadHeaderActions
-        recordType={contactType === 'core:company' ? 'company' : 'customer'}
-        record={contact}
-      />
-      <ContactPanelActions
-        contentType={contactType}
-        contentId={record.contentId}
-        state={contact?.state}
-      />
-    </>
-  );
-
   return (
-    <>
-      {expanded ? (
-        <RecordPageHeader breadcrumb={<ContactsBreadcrumb title={title} />} actions={actions} />
-      ) : (
-        <RecordSidePanel.Header
-          avatar={avatar}
-          title={editableTitle}
-          actions={
-            <>
-              <ContactPanelWebsiteLink website={website} />
-              {actions}
-            </>
-          }
-          onBack={onBack}
-          onClose={onClose}
+    <RecordFrame
+      {...frame}
+      contentType={contentType}
+      icon={side === 'customer' ? IconUser : IconBuilding}
+      breadcrumb={<ContactsBreadcrumb />}
+      avatar={
+        <AvatarEditor
+          src={contact.avatarUrl}
+          name={name}
+          canEdit={canEdit}
+          size="xl"
+          className="size-9"
+          onSave={onAvatar}
         />
-      )}
-      <RecordSidePanel.Layout
-        tabs={tabs}
-        value={tab}
-        onValueChange={setTab}
-        visibleCount={8}
-        overviewTab={DETAIL_TAB}
-        overviewHeader={
-          <ContactPanelIdentity title={editableTitle} avatar={avatar} website={website} />
-        }
-        expandedDefaultTab={ACTIVITY_TAB}
-      />
-    </>
+      }
+      actions={
+        <>
+          <ContactPanelWebsiteLink website={website} />
+          <LeadHeaderActions recordType={side} record={contact} />
+          <ContactPanelActions
+            contentType={contentType}
+            contentId={contact.id}
+            state={contact.state}
+          />
+        </>
+      }
+      tabs={tabs}
+      relations={[...relations, ...points]}
+    />
   );
 };
+
+const CustomerRecord = ({ record, ...navigation }: IRecordViewProps) => {
+  const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
+  const { data: customer, isPending, error } = useCustomer(record.contentId);
+  const edit = useCustomerEdit();
+
+  if (isPending) return <ContactLoading record={record} {...navigation} />;
+
+  if (!customer) return <SidePanelFailed error={error} {...navigation} />;
+
+  return (
+    <ContactRecord
+      {...navigation}
+      contentType="core:customer"
+      contact={customer}
+      name={customerTitle(customer) || t('untitled', 'Untitled')}
+      title={<CustomerPanelName customer={customer} />}
+      subtitle={<CustomerPanelSubtitle customer={customer} />}
+      detail={<CustomerPanelDetail customer={customer} />}
+      onAvatar={(avatarUrl) => edit.mutateAsync({ id: customer.id, avatarUrl })}
+    />
+  );
+};
+
+const CompanyRecord = ({ record, ...navigation }: IRecordViewProps) => {
+  const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
+  const { data: company, isPending, error } = useCompany(record.contentId);
+  const edit = useCompanyEdit();
+
+  if (isPending) return <ContactLoading record={record} {...navigation} />;
+
+  if (!company) return <SidePanelFailed error={error} {...navigation} />;
+
+  return (
+    <ContactRecord
+      {...navigation}
+      contentType="core:company"
+      contact={company}
+      name={companyTitle(company) || t('untitled', 'Untitled')}
+      title={<CompanyPanelName company={company} />}
+      subtitle={<CompanyPanelSubtitle company={company} />}
+      website={company.website}
+      detail={<CompanyPanelDetail company={company} />}
+      onAvatar={(avatarUrl) => edit.mutateAsync({ id: company.id, avatarUrl })}
+    />
+  );
+};
+
+const ContactLoading = ({ record, ...navigation }: IRecordViewProps) => (
+  <RecordFrameLoading
+    {...navigation}
+    contentType={record.contentType}
+    icon={record.contentType === 'core:company' ? IconBuilding : IconUser}
+    breadcrumb={<ContactsBreadcrumb />}
+    round
+  />
+);
+
+/** A saved customer or company. */
+export const SidePanelSavedRecord = (props: IRecordViewProps) =>
+  props.record.contentType === 'core:company' ? (
+    <CompanyRecord {...props} />
+  ) : (
+    <CustomerRecord {...props} />
+  );

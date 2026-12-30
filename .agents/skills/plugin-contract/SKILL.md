@@ -226,10 +226,12 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      bottom-right corner above the page. `recordSections` are drawn in core's customer and
      company panel (`apps/web/src/modules/plugins/PluginRecordSections.tsx`).
      For `recordTypes` (`<name>:<thing>`) core draws the side panel and the plugin fills slots:
-     `Title`, `Actions`, `Detail`, `tabs`, `New`, with `detailPath(id)` under `/<path>/` as the
-     expanded page (where the plugin renders erxes-ui's `RecordPage`), `contacts(id)` for
-     relation tabs and `activity` for core's timeline
-     (`apps/web/src/modules/plugins/PluginRecordView.tsx`). A tab shows in the panel and on the
+     `Title` and `Subtitle` (the heading: its name, then its status and whom it is for),
+     `Actions`, `Summary` (key figures and the next step, above the fields), `Detail`, `tabs`,
+     `New`, with `detailPath(id)` under `/<path>/` as the expanded page (where the plugin renders
+     erxes-ui's `RecordPage`), `contacts(id)` for relation tabs and `activity` for core's timeline
+     (`apps/web/src/modules/plugins/PluginRecordView.tsx`, laid out by
+     `apps/web/src/modules/side-panel/RecordFrame.tsx`). A tab shows in the panel and on the
      page, or on one only with `expandedOnly` or `panelOnly`; the page opens on `pageTab`, one of
      the type's tabs, else on Activity. A type's `dataFields`
      (`TRecordDataFields`: `type` as `<name>.<thing>`, `values(id)` query options of the record's
@@ -241,7 +243,11 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      saves. Without `dataFields` the tab shows them read only, from the plugin's view. `relationTabs` show on the
      record types their `hosts` name (`core:customer`, `core:company`, a plugin type with
      `contacts`), and on customers and companies when they name none
-     (`apps/web/src/modules/plugins/PluginRelationTabs.tsx`). `recordExtensions`
+     (`apps/web/src/modules/plugins/PluginRelations.tsx`): each is a line of Related at the end of
+     Detail, with the count and latest records its `related(props)` query gives (`TRelatedRecords`)
+     and a "+" for the draft its `draft(props)` names, and its `component` is the whole list, a tab
+     while it is open or kept (kept as `<remote>:<name>`, so renaming one drops it from members'
+     tabs). `recordExtensions`
      (`TRecordExtension`: `name`, `hosts` of plugin record types, `title`, `icon`, `Detail`, `New`,
      `Card`) are a plugin's sections on another plugin's records: the host type's plugin draws them
      where it wants, on its Detail slot with erxes-ui's `RecordExtensions`, in its `New` slot with

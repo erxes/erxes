@@ -33,6 +33,7 @@
   },
   "color": {
     "custom": "Custom color",
+    "hex": "Hex code",
     "names": {
       "amber": "Amber",
       "blue": "Blue",
@@ -375,6 +376,7 @@
     "columns": "Columns",
     "last-visible-column": "At least one column must stay visible",
     "more": "More",
+    "move-column": "Move {{column}}",
     "pin-column": "Pin column to left",
     "select": "Select {{name}}",
     "select-all-in": "Select all in {{group}}",
@@ -416,5 +418,18 @@
     "too-short_other": "Use at least {{count}} characters.",
     "too-small": "Enter {{min}} or more.",
     "url": "Enter a web address."
+  },
+  "info-card": {
+    "about": "About {{title}}"
+  },
+  "record": {
+    "add-text": "Add {{field}}",
+    "hide-empty": "Hide empty fields",
+    "more-actions": "More actions",
+    "more-details": "More details",
+    "show-empty_one": "Show {{count}} empty field",
+    "show-empty_other": "Show {{count}} empty fields",
+    "show-less": "Show less",
+    "show-more": "Show more"
   }
 }

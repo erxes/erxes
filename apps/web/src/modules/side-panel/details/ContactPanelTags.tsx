@@ -1,12 +1,12 @@
-import { IconPlus } from '@tabler/icons-react';
+import { IconTags } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useCompaniesTag } from '~/modules/contacts/companies/useCompanies';
 import { tagChange } from '~/modules/contacts/components/MergeButton';
 import { useCustomersTag } from '~/modules/contacts/customers/useCustomers';
 import { TagsSelect } from '~/modules/tags/TagsSelect';
-import { PanelSection } from 'erxes-ui';
+import { PanelField } from 'erxes-ui';
 
-/** Keeps the tag picker visible when a contact has no tags yet. */
+/** The contact's tags, with the picker in view while it has none yet. */
 export const ContactPanelTags = ({
   contentType,
   contentId,
@@ -14,7 +14,7 @@ export const ContactPanelTags = ({
 }: {
   contentType: 'core:customer' | 'core:company';
   contentId: string;
-  tagIds?: string[];
+  tagIds: string[];
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   // Through the tag endpoint, as the list's command bar does, so the timeline says what was added
@@ -24,28 +24,21 @@ export const ContactPanelTags = ({
   const kind = contentType === 'core:customer' ? 'customer' : 'company';
 
   return (
-    <PanelSection title={t('tags', 'Tags')}>
-      {/* Named by what it shows (the tags, or "Add tags"), so the spoken name matches the visible one. */}
+    <PanelField icon={IconTags} label={t('tags', 'Tags')}>
       <TagsSelect.InlineCell
         type={kind}
         scope={`side-panel-${kind}.tags`}
-        value={tagIds ?? []}
+        value={tagIds}
         onValueChange={(nextTagIds) =>
           (kind === 'customer' ? customerTag : companyTag).mutate({
             ids: [contentId],
-            ...tagChange(tagIds ?? [], nextTagIds),
+            ...tagChange(tagIds, nextTagIds),
           })
         }
         maxVisible={3}
-        className="rounded-sm"
-        label={t('edit-tags', 'Edit tags')}
-        placeholder={
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <IconPlus className="size-3.5" aria-hidden="true" />
-            {t('add-tags', 'Add tags')}
-          </span>
-        }
+        variant="field"
+        placeholder={<span className="text-muted-foreground">{t('add-tags', 'Add tags')}</span>}
       />
-    </PanelSection>
+    </PanelField>
   );
 };

@@ -1,25 +1,18 @@
 import { IconChevronDown } from '@tabler/icons-react';
-import { Button, cn, DropdownMenu, PanelExpansionContext, Tabs } from 'erxes-ui';
-import { type Ref, useContext, useState } from 'react';
+import { Button, cn, DropdownMenu, Tabs } from 'erxes-ui';
+import { type ReactNode, type Ref, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PanelTabList } from './PanelTabList';
-import type { IRecordSidePanelTab, RecordSidePanelTabsProps } from './recordSidePanelTypes';
+import type { IRecordSidePanelTab } from './recordSidePanelTypes';
 import { leadWith } from './tabOrder';
+import type { RecordColumns } from './useRecordColumns';
 import { useTabFit } from './useTabFit';
 
-/** Collapsed: a row of tabs over the content. Expanded: a sidebar, or an overview column beside the tabs. */
-const layoutOf = (expanded: boolean, splitOverview: boolean) => {
-  if (splitOverview) return 'split';
+export const DETAIL_TAB = 'detail';
+export const ACTIVITY_TAB = 'activity';
 
-  return expanded ? 'sidebar' : 'bar';
-};
-
-const NAVIGATION = {
-  split:
-    'col-start-1 row-start-2 h-10 items-center gap-1 border-b bg-background px-3 md:col-start-2 md:row-start-1',
-  sidebar: 'w-14 flex-col overflow-y-auto border-r bg-sidebar p-2 sm:w-48 sm:p-3',
-  bar: 'items-center gap-1 h-10 px-2 border-b bg-background',
-};
+/** The tabs shown at most; the rest wait behind "+N More", as do those the row has no room for. */
+const VISIBLE_TABS = 8;
 
 /** The tab triggers that fit, and a "+N More" menu with the rest. */
 const TabBar = ({
@@ -27,34 +20,29 @@ const TabBar = ({
   className,
   visible,
   overflow,
-  sidebar,
   compact,
-  expanded,
   onValueChange,
 }: {
   barRef: Ref<HTMLDivElement>;
-  className: string;
+  className?: string;
   visible: IRecordSidePanelTab[];
   overflow: IRecordSidePanelTab[];
-  /** Expanded without an overview: the tabs run down a sidebar. */
-  sidebar: boolean;
   compact: boolean;
-  expanded: boolean;
   onValueChange: (value: string) => void;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
 
   return (
-    // Lines up with a list's bar (erxes-ui's ViewBar): 40px, its rule included. Never wider than its
-    // container: pinning a tab moves tabs into More instead of widening the panel's holder.
-    <div ref={barRef} className={cn('flex flex-none min-w-0 overflow-hidden', className)}>
-      <PanelTabList
-        label={t('navigation', 'Record navigation')}
-        tabs={visible}
-        sidebar={sidebar}
-        compact={compact}
-        expanded={expanded}
-      />
+    // Never wider than its container: a tab kept moves others into More instead of widening the
+    // panel's holder.
+    <div
+      ref={barRef}
+      className={cn(
+        'flex h-10 min-w-0 flex-none items-center gap-1 overflow-hidden border-b bg-background px-2',
+        className,
+      )}
+    >
+      <PanelTabList label={t('navigation', 'Record navigation')} tabs={visible} compact={compact} />
       {overflow.length > 0 && (
         <DropdownMenu>
           <DropdownMenu.Trigger render={<Button variant="ghost" size="sm" tone="muted" />}>
@@ -75,44 +63,40 @@ const TabBar = ({
   );
 };
 
-/** One tab's content; the overview gets its own column (and header) on a split layout. */
+/** One tab's content; on a page with columns, Detail keeps the first one. */
 const TabContent = ({
   tab,
-  isOverview,
-  splitOverview,
+  ownColumn,
+  columns,
   keepMounted,
-  overviewHeader,
 }: {
   tab: IRecordSidePanelTab;
-  isOverview: boolean;
-  splitOverview: boolean;
+  ownColumn: boolean;
+  columns: boolean;
   keepMounted: boolean;
-  overviewHeader?: React.ReactNode;
 }) => (
   <Tabs.Content
     value={tab.value}
     keepMounted={keepMounted}
-    // The split overview shows beside the selected tab, so it is never hidden.
-    hidden={splitOverview && isOverview ? false : undefined}
-    inert={splitOverview && isOverview ? false : undefined}
+    // Detail's column shows beside the selected tab, so it is never hidden.
+    hidden={ownColumn ? false : undefined}
+    inert={ownColumn ? false : undefined}
     // A quick fade when switching tabs or opening another record in the panel; a record's page
     // opens without one.
-    variant={splitOverview && isOverview ? 'aside' : 'default'}
-    fade={!splitOverview}
+    fade={!columns}
     className={cn(
-      'flex-1 min-h-0 min-w-0 flex-col',
-      splitOverview && isOverview
-        ? 'col-start-1 row-start-1 flex md:row-span-2'
+      'min-h-0 min-w-0 flex-1 flex-col',
+      ownColumn
+        ? 'col-start-1 row-span-3 row-start-1 flex'
         : 'not-data-hidden:flex data-hidden:hidden',
-      splitOverview && !isOverview && 'col-start-1 row-start-3 md:col-start-2 md:row-start-2',
+      columns && !ownColumn && 'col-start-2 row-start-3',
     )}
   >
-    {splitOverview && isOverview && overviewHeader && (
-      <div className="flex h-10 min-w-0 flex-none items-center gap-2 border-b px-3">
-        {overviewHeader}
-      </div>
+    {ownColumn ? (
+      <div className="flex min-h-0 flex-1 flex-col border-r">{tab.content}</div>
+    ) : (
+      tab.content
     )}
-    {tab.content}
   </Tabs.Content>
 );
 
@@ -127,90 +111,94 @@ const visibleTabs = (tabs: IRecordSidePanelTab[], shownCount: number, selected: 
 };
 
 /**
- * The first `visibleCount` tabs show as triggers; the rest sit behind a "+N More" menu.
- * Visited editors stay mounted when there is an overview tab.
+ * A record's heading and its tabs, `tabs` starting with Detail. In one column the heading tops
+ * the tab row; with more, Detail has a column of its own and `related` the last. Visited tabs
+ * stay mounted, so an editor keeps what it holds.
  */
 export const RecordSidePanelTabs = ({
-  expanded: controlledExpanded,
+  ref,
+  columns,
+  heading,
   tabs,
+  related,
   value,
   onValueChange,
-  visibleCount = 3,
-  overviewTab,
-  overviewHeader,
-  expandedDefaultTab,
-}: RecordSidePanelTabsProps) => {
-  const contextExpanded = useContext(PanelExpansionContext)?.expanded ?? false;
-  const expanded = controlledExpanded ?? contextExpanded;
-  const splitOverview = expanded && Boolean(overviewTab);
-  const sidebar = expanded && !splitOverview;
+  pageTab,
+}: {
+  ref: Ref<HTMLDivElement>;
+  columns: RecordColumns;
+  heading: ReactNode;
+  tabs: IRecordSidePanelTab[];
+  /** The third column. */
+  related: ReactNode;
+  value: string;
+  onValueChange: (value: string) => void;
+  pageTab?: string;
+}) => {
+  const split = columns > 1;
 
-  const navigationTabs = leadWith(
-    splitOverview ? tabs.filter((tab) => tab.value !== overviewTab) : tabs,
-    expandedDefaultTab,
-    overviewTab,
+  const bar = leadWith(
+    split ? tabs.filter((tab) => tab.value !== DETAIL_TAB) : tabs,
+    pageTab,
+    DETAIL_TAB,
   );
 
-  const selectedValue =
-    splitOverview && value === overviewTab
-      ? expandedDefaultTab || navigationTabs[0]?.value || value
-      : value;
+  // Detail is always in view on a page, so the first tab beside it is the open one.
+  const selected = split && value === DETAIL_TAB ? (bar[0]?.value ?? value) : value;
+  const [visited, setVisited] = useState<string[]>([]);
 
-  const [visitedTabs, setVisitedTabs] = useState<string[]>([]);
-
-  if (overviewTab && !visitedTabs.includes(selectedValue)) {
-    setVisitedTabs([...visitedTabs, selectedValue]);
-  }
+  if (!visited.includes(selected)) setVisited([...visited, selected]);
 
   const { barRef, fitCount, compact } = useTabFit({
-    tabValues: navigationTabs.map((tab) => tab.value),
-    visibleCount,
-    active: !sidebar,
+    tabValues: bar.map((tab) => tab.value),
+    visibleCount: VISIBLE_TABS,
   });
 
-  const visible = visibleTabs(
-    navigationTabs,
-    sidebar ? navigationTabs.length : fitCount,
-    selectedValue,
-  );
-
-  const layout = layoutOf(expanded, splitOverview);
+  const visible = visibleTabs(bar, fitCount, selected);
 
   return (
     <Tabs
-      value={selectedValue}
+      ref={ref}
+      value={selected}
       onValueChange={onValueChange}
-      orientation={sidebar ? 'vertical' : 'horizontal'}
       className={cn(
-        'flex-1 min-h-0 min-w-0',
-        layout === 'split' &&
-          'grid grid-cols-1 grid-rows-split md:grid-cols-aside md:grid-rows-leading',
-        layout === 'sidebar' && 'flex flex-row',
-        layout === 'bar' && 'flex flex-col',
+        'min-h-0 min-w-0 flex-1',
+        split ? 'grid grid-rows-record' : 'flex flex-col',
+        split && (related ? 'grid-cols-record-related' : 'grid-cols-record'),
       )}
     >
-      <TabBar
-        barRef={barRef}
-        className={NAVIGATION[layout]}
-        visible={visible}
-        overflow={navigationTabs.filter((tab) => !visible.includes(tab))}
-        sidebar={sidebar}
-        compact={compact}
-        expanded={expanded}
-        onValueChange={onValueChange}
-      />
+      {split ? (
+        // A tall next step scrolls on its own, so the tab under it keeps its room.
+        <div className="col-start-2 row-start-1 flex max-h-96 min-w-0 flex-col gap-4 overflow-y-auto px-6 pt-5 pb-4">
+          {heading}
+        </div>
+      ) : (
+        heading
+      )}
+      {bar.length > 1 && (
+        <TabBar
+          barRef={barRef}
+          className={split ? 'col-start-2 row-start-2 px-4' : undefined}
+          visible={visible}
+          overflow={bar.filter((tab) => !visible.includes(tab))}
+          compact={compact}
+          onValueChange={onValueChange}
+        />
+      )}
       {tabs.map((tab) => (
         <TabContent
           key={tab.value}
           tab={tab}
-          isOverview={tab.value === overviewTab}
-          splitOverview={splitOverview}
-          keepMounted={
-            tab.value === overviewTab || (Boolean(overviewTab) && visitedTabs.includes(tab.value))
-          }
-          overviewHeader={overviewHeader}
+          ownColumn={split && tab.value === DETAIL_TAB}
+          columns={split}
+          keepMounted={tab.value === DETAIL_TAB || visited.includes(tab.value)}
         />
       ))}
+      {related && (
+        <div className="col-start-3 row-span-3 row-start-1 flex min-h-0 min-w-0 flex-col border-l">
+          {related}
+        </div>
+      )}
     </Tabs>
   );
 };

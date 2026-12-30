@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { PluginBoundary } from '~/modules/plugins/PluginBoundary';
 import { AGENT_RECORD_TYPE } from '~/modules/plugins/pluginConfig';
 import { PluginRecordExtensions } from '~/modules/plugins/PluginRecordExtensions';
-import { usePluginTabsOn } from '~/modules/plugins/PluginRelationTabs';
+import { usePluginTabsOn } from '~/modules/plugins/PluginRelations';
 
 export const AgentPluginSections = ({ agentId }: { agentId: string }) => (
   <PluginRecordExtensions contentType={AGENT_RECORD_TYPE} contentId={agentId} frame="card" />

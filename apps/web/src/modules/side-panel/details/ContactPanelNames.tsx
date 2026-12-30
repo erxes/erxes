@@ -24,7 +24,6 @@ export const CustomerPanelName = ({ customer }: { customer: Customer }) => {
         })
       }
     >
-      {/* Keeps the cell's 32px height, which its editor's position assumes. */}
       <PanelFieldTrigger variant="title">
         <FullNameValue />
       </PanelFieldTrigger>
@@ -32,7 +31,7 @@ export const CustomerPanelName = ({ customer }: { customer: Customer }) => {
   );
 };
 
-/** Edits the company's name in place, in the panel's top bar. */
+/** Edits the company's name in place, where it heads the record. */
 export const CompanyPanelName = ({ company }: { company: Company }) => {
   const { t } = useTranslation('contact', { keyPrefix: 'company' });
   const edit = useCompanyEdit();

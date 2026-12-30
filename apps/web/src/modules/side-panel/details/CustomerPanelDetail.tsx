@@ -1,4 +1,4 @@
-import type { Customer } from '@erxes/core-contract';
+import type { Customer, CustomerWithValues } from '@erxes/core-contract';
 import {
   IconBriefcase,
   IconBuildingSkyscraper,
@@ -12,7 +12,6 @@ import {
   RecordTableInlineCell,
   SexDisplay,
   SexField,
-  Spinner,
   PanelField,
   PanelFieldTrigger,
   PanelSection,
@@ -22,18 +21,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CustomerAccountsSection } from '~/modules/contacts/customers/CustomerAccountsSection';
 import { sexCodeOf } from '~/modules/contacts/customers/sexCode';
-import {
-  useCustomer,
-  useCustomerEdit,
-  useCustomerValuesSave,
-} from '~/modules/contacts/customers/useCustomers';
+import { useCustomerEdit, useCustomerValuesSave } from '~/modules/contacts/customers/useCustomers';
 import { LeadPanelSection } from '~/modules/leads/LeadPanelSection';
-import { LeadStageField } from '~/modules/leads/LeadStageField';
 import { PluginRecordSections } from '~/modules/plugins/PluginRecordSections';
 import {
   ContactChannelsSection,
   ContactDataFields,
-  ContactDetailScroll,
   ContactOwnerField,
   ContactTextField,
   useEmptyText,
@@ -63,15 +56,12 @@ const CustomerTextRow = ({
   label: string;
 }) => {
   const edit = useCustomerEdit();
-  const empty = useEmptyText();
 
   return (
-    <PanelField icon={TEXT_FIELD_ICONS[code]} label={label}>
+    <PanelField icon={TEXT_FIELD_ICONS[code]} label={label} empty={!customer[code]}>
       <ContactTextField
         scope={`${SCOPE}.${code}`}
         value={customer[code] || ''}
-        placeholder={empty}
-        icon={TEXT_FIELD_ICONS[code]}
         onSave={(next) => edit.mutate({ id: customer.id, [code]: next })}
       />
     </PanelField>
@@ -81,13 +71,18 @@ const CustomerTextRow = ({
 /** Edits the customer pronoun and closes its picker after selection. */
 const CustomerSexField = ({ customer }: { customer: Customer }) => {
   const edit = useCustomerEdit();
+  const empty = useEmptyText();
   const [open, setOpen] = useState(false);
   const value = sexCodeOf(customer);
 
   return (
     <PopoverScoped scope={`${SCOPE}.sex`} open={open} onOpenChange={setOpen}>
       <PanelFieldTrigger>
-        <SexDisplay value={value} />
+        {customer.sex ? (
+          <SexDisplay value={value} />
+        ) : (
+          <span className="text-muted-foreground">{empty}</span>
+        )}
       </PanelFieldTrigger>
       <RecordTableInlineCell.Content>
         <SexField
@@ -113,83 +108,69 @@ const CustomerBirthDateField = ({ customer }: { customer: Customer }) => {
       placeholder="YYYY/MM/DD"
       variant="field"
       onSave={(birthDate) => edit.mutate({ id: customer.id, birthDate })}
-    >
-      {!customer.birthDate && (
-        <IconCalendar className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-      )}
-    </DateField>
+    />
   );
 };
 
-/** Sex, birth date, position and department. */
-const CustomerPersonalSections = ({ customer }: { customer: Customer }) => {
+/** Position, department, birth date and sex. */
+const CustomerPersonalSection = ({ customer }: { customer: Customer }) => {
   const { t } = useTranslation('contact', { keyPrefix: 'customer' });
   const { t: sectionT } = useTranslation('common', { keyPrefix: 'side-panel' });
   const { t: addT } = useTranslation('contact', { keyPrefix: 'customer.add' });
 
   return (
-    <>
-      <PanelSection title={sectionT('personal', 'Personal')} nested>
-        <PanelField
-          icon={IconGenderBigender}
-          label={t('sex', 'Sex')}
-          placeholder={customer.sex ? undefined : t('sex', 'Sex')}
-        >
-          <CustomerSexField customer={customer} />
-        </PanelField>
-        <PanelField icon={IconCalendar} label={addT('birth-date', 'Birth date')}>
-          <CustomerBirthDateField customer={customer} />
-        </PanelField>
-      </PanelSection>
-      <PanelSection title={sectionT('work', 'Work')} nested>
-        <CustomerTextRow customer={customer} code="position" label={t('position', 'Position')} />
-        <CustomerTextRow
-          customer={customer}
-          code="department"
-          label={t('department', 'Department')}
-        />
-      </PanelSection>
-    </>
+    <PanelSection title={sectionT('personal', 'Personal')}>
+      <CustomerTextRow customer={customer} code="position" label={t('position', 'Position')} />
+      <CustomerTextRow
+        customer={customer}
+        code="department"
+        label={t('department', 'Department')}
+      />
+      <PanelField
+        icon={IconCalendar}
+        label={addT('birth-date', 'Birth date')}
+        empty={!customer.birthDate}
+      >
+        <CustomerBirthDateField customer={customer} />
+      </PanelField>
+      <PanelField icon={IconGenderBigender} label={t('sex', 'Sex')} empty={!customer.sex}>
+        <CustomerSexField customer={customer} />
+      </PanelField>
+    </PanelSection>
   );
 };
 
-// The customer's fields as record table cells: click a value to edit it.
-export const CustomerPanelDetail = ({ customerId }: { customerId: string }) => {
+/** The customer's fields as record table cells: click a value to edit it. */
+export const CustomerPanelDetail = ({ customer }: { customer: CustomerWithValues }) => {
   const expanded = usePanelExpanded();
   const { t } = useTranslation('contact', { keyPrefix: 'customer' });
   const { t: sectionT } = useTranslation('common', { keyPrefix: 'side-panel' });
   const { t: addT } = useTranslation('contact', { keyPrefix: 'customer.add' });
-  const { data: customer, isPending } = useCustomer(customerId);
   const edit = useCustomerEdit();
-  const saveValues = useCustomerValuesSave(customerId);
-
-  if (isPending) return <Spinner area="lg" />;
-
-  if (!customer) return null;
+  const saveValues = useCustomerValuesSave(customer.id);
 
   return (
-    <ContactDetailScroll>
-      <div className="border-b px-3 pb-2">
-        <PanelSection title={sectionT('general', 'General')} nested>
-          <ContactOwnerField
-            label={t('owner', 'Owner')}
-            scope={`${SCOPE}.owner`}
-            ownerId={customer.ownerId}
-            onChange={(ownerId) => edit.mutate({ id: customer.id, ownerId })}
-          />
-          <CustomerTextRow customer={customer} code="code" label={addT('code', 'Code')} />
-          <LeadStageField recordType="customer" record={customer} />
-        </PanelSection>
-        <LeadPanelSection recordType="customer" record={customer} />
-        <ContactChannelsSection
-          title={sectionT('contact', 'Contact')}
-          labels={{ emails: t('emails', 'Emails'), phones: t('phones', 'Phones') }}
-          scope={SCOPE}
-          contact={customer}
-          onSave={(value) => edit.mutate({ id: customer.id, ...value })}
+    <>
+      <ContactChannelsSection
+        title={sectionT('contact', 'Contact')}
+        labels={{ emails: t('emails', 'Emails'), phones: t('phones', 'Phones') }}
+        scope={SCOPE}
+        contact={customer}
+        onSave={(value) => edit.mutate({ id: customer.id, ...value })}
+      />
+      <PanelSection title={sectionT('general', 'General')}>
+        <ContactOwnerField
+          label={t('owner', 'Owner')}
+          scope={`${SCOPE}.owner`}
+          ownerId={customer.ownerId}
+          onChange={(ownerId) => edit.mutate({ id: customer.id, ownerId })}
         />
-        <CustomerPersonalSections customer={customer} />
-        <CustomerAccountsSection customerId={customer.id} />
+        <ContactPanelTags
+          contentType="core:customer"
+          contentId={customer.id}
+          tagIds={customer.tagIds}
+        />
+        <CustomerTextRow customer={customer} code="code" label={addT('code', 'Code')} />
         {!expanded && (
           <ContactDescriptionField
             contentType="core:customer"
@@ -197,15 +178,13 @@ export const CustomerPanelDetail = ({ customerId }: { customerId: string }) => {
             value={customer.description || ''}
           />
         )}
-      </div>
-      <ContactDataFields recordType="core.customer" values={customer.values} save={saveValues} />
-      <ContactPanelTags
-        contentType="core:customer"
-        contentId={customer.id}
-        tagIds={customer.tagIds}
-      />
+      </PanelSection>
+      <LeadPanelSection record={customer} />
       <ContactPanelRelationField contentType="core:customer" contentId={customer.id} />
+      <CustomerPersonalSection customer={customer} />
+      <ContactDataFields recordType="core.customer" values={customer.values} save={saveValues} />
+      <CustomerAccountsSection customerId={customer.id} />
       <PluginRecordSections contentType="core:customer" contentId={customer.id} />
-    </ContactDetailScroll>
+    </>
   );
 };

@@ -6,7 +6,6 @@ import {
   PanelSection,
   usePanelExpanded,
 } from 'erxes-ui';
-import { ContactDetailScroll } from '~/modules/side-panel/details/ContactDetailFields';
 import { useCanManageProducts } from '../useProducts';
 import {
   PRODUCT_PANEL_SCOPE,
@@ -57,62 +56,69 @@ export const ProductDescription = ({
   );
 };
 
-// The product's fields as record table cells: click a value to edit it. Its Data Extensions
-// fields follow, under their groups.
+/**
+ * The product's fields as record table cells: click a value to edit it. Its Data Extensions
+ * fields are among them, under their groups.
+ */
 export const ProductPanelDetail = ({ product }: { product: ProductWithValues }) => {
-  const { t } = useTranslation('product');
   const expanded = usePanelExpanded();
 
   return (
-    <ContactDetailScroll>
+    <>
+      {/* Outside the fieldset, so "Show more" works for a member who may only read. */}
+      {!expanded && (
+        <div className="border-b px-4 py-1 empty:hidden">
+          <ProductDescription product={product} />
+        </div>
+      )}
       <ProductFieldset>
-        <div className="border-b px-3 pb-2">
-          <PanelSection title={t('panel.general', 'General')} nested>
-            <ProductCategoryRow product={product} />
-            <ProductKindRow product={product} />
-            <ProductTextRow product={product} code="code" label={t('fields.code', 'Code')} />
-            <ProductTextRow product={product} code="name" label={t('fields.name', 'Name')} />
-            <ProductTextRow
-              product={product}
-              code="shortName"
-              label={t('fields.short-name', 'Short name')}
-            />
-            <ProductBarcodesRow product={product} />
-            <ProductTextRow
-              product={product}
-              code="unit"
-              label={t('fields.unit', 'Unit')}
-              action={<AddSubUnitButton product={product} />}
-            />
-            <ProductSubUnitsRow product={product} />
-            <ProductPriceRow product={product} />
-          </PanelSection>
-          {product.kind === 'goods' && (
-            <>
-              <PanelSection title={t('panel.stock', 'Stock')} nested>
-                <ProductStockTrackingRow product={product} />
-              </PanelSection>
-              <PanelSection title={t('panel.size', 'Size and weight')} nested>
-                <ProductSizeRows product={product} />
-              </PanelSection>
-            </>
-          )}
-          <ProductPanelVariants product={product} />
-          <PanelSection title={t('panel.usage', 'Apps')} nested>
-            <ProductPluginsRow product={product} />
-          </PanelSection>
-          <PanelSection title={t('fields.tags', 'Tags')} nested>
-            <ProductTagsRow product={product} />
-          </PanelSection>
-          {!expanded && <ProductDescription product={product} />}
-        </div>
-        <div className="border-b px-3 py-2">
-          <ProductPanelData product={product} />
-        </div>
-        <PanelSection title={t('fields.images', 'Images')}>
-          <ProductPanelImages product={product} />
-        </PanelSection>
+        <ProductSections product={product} />
       </ProductFieldset>
-    </ContactDetailScroll>
+    </>
+  );
+};
+
+const ProductSections = ({ product }: { product: ProductWithValues }) => {
+  const { t } = useTranslation('product');
+
+  return (
+    <>
+      <PanelSection title={t('panel.general', 'General')}>
+        <ProductPriceRow product={product} />
+        <ProductCategoryRow product={product} />
+        <ProductKindRow product={product} />
+        <ProductTextRow
+          product={product}
+          code="unit"
+          label={t('fields.unit', 'Unit')}
+          action={<AddSubUnitButton product={product} />}
+        />
+        <ProductSubUnitsRow product={product} />
+        <ProductTagsRow product={product} />
+        <ProductTextRow product={product} code="code" label={t('fields.code', 'Code')} />
+        <ProductBarcodesRow product={product} />
+        <ProductTextRow
+          product={product}
+          code="shortName"
+          label={t('fields.short-name', 'Short name')}
+        />
+      </PanelSection>
+      <PanelSection title={t('fields.images', 'Images')}>
+        <ProductPanelImages product={product} />
+      </PanelSection>
+      <ProductPanelVariants product={product} />
+      {product.kind === 'goods' && (
+        <PanelSection title={t('panel.stock-and-size', 'Stock and size')}>
+          <ProductStockTrackingRow product={product} />
+          <ProductSizeRows product={product} />
+        </PanelSection>
+      )}
+      <div className="border-b px-4 pt-1 pb-4 empty:hidden">
+        <ProductPanelData product={product} />
+      </div>
+      <PanelSection title={t('panel.usage', 'Apps')}>
+        <ProductPluginsRow product={product} />
+      </PanelSection>
+    </>
   );
 };

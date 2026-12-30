@@ -1837,7 +1837,6 @@
     "changed-role-from": "changed role from",
     "role-changed-to": "to",
     "general": "General",
-    "add-primary-email": "Add Primary Email",
     "phone": "Phone",
     "username": "Username",
     "short-name": "Short name",
@@ -1853,7 +1852,6 @@
     "retype-password": "Re-type password",
     "save": "Save",
     "invalid-phone-number": "Please enter a valid phone number.",
-    "double-click-to-visit": "Double click to visit",
     "role-updated": "Role has been updated",
     "failed-to-update-role": "Failed to update role",
     "invitation-resend-failed": "Invitation could not be resent",
@@ -1922,7 +1920,10 @@
     "status-active": "Active",
     "status-invited": "Invited",
     "status-disabled": "Deactivated",
-    "signs-in": "Signs in"
+    "signs-in": "Signs in",
+    "links": "Links",
+    "visit-link": "Open link",
+    "team-members": "Team members"
   },
   "exchange-rates": {
     "no-other-currencies": "Rates are between your main currency and another one. Add the currencies you trade in under Other currencies first.",

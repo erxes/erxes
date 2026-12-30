@@ -91,6 +91,10 @@ const ColorPickerTrigger = ({
   );
 };
 
+/** Hex codes are the same colour in either case. */
+const isSameColor = (value: string | undefined, color: string) =>
+  value?.toLowerCase() === color.toLowerCase();
+
 const ColorPickerContent = ({ setOpen }: { setOpen?: (open: boolean) => void }) => {
   const { t } = useTranslation('ui', { keyPrefix: 'color' });
   const { value, onValueChange, colors } = useColorPickerContext();
@@ -103,7 +107,7 @@ const ColorPickerContent = ({ setOpen }: { setOpen?: (open: boolean) => void }) 
             key={key}
             type="button"
             aria-label={t(`names.${key}`, key)}
-            aria-pressed={value === color}
+            aria-pressed={isSameColor(value, color)}
             className="aspect-3/2 rounded flex items-center justify-center cursor-pointer bg-(--swatch) hover:scale-105 transition-transform focus-visible:shadow-focus outline-hidden"
             style={{ '--swatch': color }}
             onClick={() => {
@@ -111,7 +115,7 @@ const ColorPickerContent = ({ setOpen }: { setOpen?: (open: boolean) => void }) 
               setOpen?.(false);
             }}
           >
-            {value === color && <IconCheck className="h-4 w-4 text-primary-foreground" />}
+            {isSameColor(value, color) && <IconCheck className="h-4 w-4 text-primary-foreground" />}
           </button>
         ))}
         <div className="relative col-span-5">
@@ -129,6 +133,8 @@ const ColorPickerContent = ({ setOpen }: { setOpen?: (open: boolean) => void }) 
             #
           </div>
           <MaskInput
+            aria-label={t('hex', 'Hex code')}
+            placeholder="5B21B6"
             mask={/^[0-9A-Fa-f]+$/}
             className={cn(inputVariants(), 'pl-9')}
             value={(value || '').replace('#', '')}

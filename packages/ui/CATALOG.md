@@ -8,18 +8,19 @@ before writing a component, hook or helper, and import it from `erxes-ui`.
 Copy the screen beside each kind. `ui/…` is your plugin's own template; `apps/web/…` is
 core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the rules.
 
-| Page                     | Build with                                                          | Copy                                                            |
-| ------------------------ | ------------------------------------------------------------------- | --------------------------------------------------------------- |
-| List                     | `PageHeader`, `ViewBar`, `ListFilter`, `RecordTable`                | `ui/src/modules/items/ItemsPage.tsx`                            |
-| Grouped list (by status) | `RecordList`, `DisplayMenu`, `useListDisplay`                       | none in core yet                                                |
-| Board                    | `Board`, `DisplayMenu`, `useListDisplay`                            | `apps/web/src/modules/leads/LeadsBoard.tsx`                     |
-| Cards or chart           | `DisplayMenu`, `useListDisplay`, `TListDisplayOption`               | none in core yet                                                |
-| Record detail            | `PanelSection`, `PanelField`, `RecordTableInlineCell`, `RecordPage` | `ui/src/modules/items/ItemPanel.tsx`                            |
-| Create/edit form         | `PanelFormLayout`, `PanelFormRow`                                   | `ui/src/modules/items/ItemPanel.tsx`                            |
-| Settings list            | `PageHeader`, `RecordTable`                                         | `apps/web/src/modules/settings/tags/TagsSettingsPage.tsx`       |
-| Settings form            | `Form`, `Switch`, `ScrollArea`                                      | `apps/web/src/modules/settings/profile/ProfileSettingsPage.tsx` |
-| Filters                  | `ListFilter`, `useListFilterParams`                                 | `ui/src/modules/items/ItemsPage.tsx`                            |
-| Chart                    | `ChartContainer`, `ChartTooltipContent`, `ChartLegendContent`       | none in core yet                                                |
+| Page                     | Build with                                                                  | Copy                                                            |
+| ------------------------ | --------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| List                     | `PageHeader`, `ViewBar`, `ListFilter`, `RecordTable`                        | `ui/src/modules/items/ItemsPage.tsx`                            |
+| Grouped list (by status) | `RecordList`, `DisplayMenu`, `useListDisplay`                               | none in core yet                                                |
+| Board                    | `Board`, `DisplayMenu`, `useListDisplay`                                    | `apps/web/src/modules/leads/LeadsBoard.tsx`                     |
+| Cards or chart           | `DisplayMenu`, `useListDisplay`, `TListDisplayOption`                       | none in core yet                                                |
+| Record detail            | `PanelSection`, `PanelField`, `RecordFacts`, `RecordNextStep`, `RecordPage` | `ui/src/modules/items/ItemPanel.tsx`                            |
+| Create/edit form         | `PanelFormLayout`, `PanelFormRow`, `PanelFormColumns`, `PanelFormMore`      | `ui/src/modules/items/ItemPanel.tsx`                            |
+| Action on a record       | `RecordNextStep`, `RecordActionForm`                                        | none in core yet                                                |
+| Settings list            | `PageHeader`, `RecordTable`                                                 | `apps/web/src/modules/settings/tags/TagsSettingsPage.tsx`       |
+| Settings form            | `Form`, `Switch`, `ScrollArea`                                              | `apps/web/src/modules/settings/profile/ProfileSettingsPage.tsx` |
+| Filters                  | `ListFilter`, `useListFilterParams`                                         | `ui/src/modules/items/ItemsPage.tsx`                            |
+| Chart                    | `ChartContainer`, `ChartTooltipContent`, `ChartLegendContent`               | none in core yet                                                |
 
 ## Page
 
@@ -80,7 +81,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type ConnectionPickerProps { integration, category, value, onValueChange, noneLabel, … }` What `ConnectionPicker` takes.
 - `<ContactLink contentType contentId contacts placeholder>` A customer or company as a chip: its avatar and name.
 - `type ContactQueries { customer, company }` Where customers and companies come from, as TanStack query options.
-- `<ContactRelationInput {...RelationProps}>` A record's customers or companies in a side panel field.
+- `<ContactRelationInput kind value contacts contactSearch multiple>` A record's customers or companies in a side panel field.
 - `type ContactSearch { search, ids }` What a contact search asks for: matches, or the contacts with these ids.
 - `type ContactSearchQueries { customers, companies }` Where a filter's `customer` and `company` fields search contacts.
 - `type CustomerContact { id, firstName, middleName, lastName, primaryEmail, … }` What a customer reads as: core's `Customer` has these fields and more.
@@ -91,16 +92,19 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `IntegrationLogo` An integration's logo, as Settings › Integrations shows it.
 - `type IntegrationLogoProps { integrationKey, name, className }` What `IntegrationLogo` takes.
 - `MEMBER_CONTENT_TYPE` The content type core's side panel opens team members as.
+- `type MemberCardProps { memberId, onClose }` What the card on a member's name is given.
 - `<MemberLink memberId members>` A team member as a chip: their avatar and name.
 - `<PanelDescriptionEditor value scope readonly isHTML onSave>` A record's description as a full-size tab.
-- `<PanelDescriptionField label value scope readonly isHTML>` A rich-text description row in the side panel, across its width.
+- `<PanelDescriptionField {...PanelDescriptionFieldProps}>` A record's rich-text description, first on its Detail tab.
 - `PanelExpansionContext` Provided by the host's record panel; erxes-ui's panel parts read it.
 - `<PanelField label icon placeholder htmlFor cell>` A side panel row: icon and label, then the value as a table cell.
 - `<PanelFieldTrigger>` A table cell trigger with the side panel's rounded hover.
+- `<PanelFormColumns>` Two short `PanelFormRow`s side by side, such as a start and an end date.
 - `<PanelFormLayout onCancel saving saveLabel>` A new record's form in the side panel: its rows, then Cancel and Save.
-- `<PanelFormRow label icon required error hint>` One field of a form in the side panel, laid out like `PanelField`.
+- `<PanelFormMore label>` The optional rest of a long form, folded behind "More details".
+- `<PanelFormRow label required error hint htmlFor>` One field of a form, its label above the control.
 - `<PanelLabel tooltip>` A side panel label cut at two lines, with the full text on hover.
-- `<PanelSection title icon nested>` A plain heading that groups the side panel's rows.
+- `<PanelSection title icon end nested>` A plain heading that groups the side panel's rows.
 - `<PrintProductLabels {...PrintProductLabelsProps}>` Core's window that prints barcode labels for products.
 - `type PrintProductLabelsProps { productIds, open, onOpenChange }` What `PrintProductLabels` takes.
 - `type ProductChoice { id, name, code }` A product as a picker shows it.
@@ -110,8 +114,12 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `productTitle(product)` A product's name, with its code when it has one: "iPhone 15 · IP15".
 - `ReceiptPrintSettings` How a plugin's eBarimt receipts print, set in the plugin's own settings.
 - `type ReceiptPrintSettingsProps { plugin }` What `ReceiptPrintSettings` takes.
-- `<RecordChip record name avatarUrl loading failed>` A record as a chip: its avatar and name.
-- `<RecordOpenerProvider open openNew current dismiss>` The host app's way to open records, which `useOpenRecord` calls.
+- `<RecordActionForm title submitLabel destructive saving onSubmit>` An action's few questions, asked at the top of the record.
+- `<RecordChip record name avatarUrl loading failed>` A record as a chip: its avatar and name, a link to it.
+- `<RecordFacts facts>` A record's two to four key facts.
+- `<RecordLink record title look>` Any content as a link to a record.
+- `<RecordNextStep text tone more>` What to do with the record now.
+- `<RecordOpenerProvider open openNew current dismiss hrefOf>` The host app's way to open records, which `useOpenRecord` calls.
 - `RecordPage` A record on its own page, as core draws a customer's.
 - `type RecordPageProps { listPath }` A `RecordPage`'s record, and the list it goes back to.
 - `type RecordPanelControls { record, tab, setTab, close, dismiss, … }` What a record shown in core's panel, or on its own page, can do to it.
@@ -122,6 +130,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<SelectContactContent kind value onValueChange contacts multiple>` A picker's searchable list of customers or companies, the picked first.
 - `setConnectionPicker` Registers core's connection picker.
 - `setIntegrationLogo` Registers core's integration logos.
+- `setMemberCard` Registers the card a member's name opens.
 - `setPrintProductLabels` Registers core's barcode label window.
 - `setReceiptPrintSettings` Registers core's receipt print settings.
 - `setRecordPage` Web registers how a record draws on its own page.
@@ -129,6 +138,8 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `setTransferButtons(buttons)` Registers core's import and export buttons; plugins don't call it.
 - `type TContactContentType` The customer or company types `ContactLink` shows.
 - `type TContactKind` Which contacts a picker lists: core's customers or its companies.
+- `type TRecordFact { label, value, tone }` One number or word of a record's `RecordFacts`.
+- `type TRecordTone` How urgent a fact or a next step reads.
 - `type UnitChoice { id, name, code, parentId }` A branch or department as pickers show one: core's `Unit` has more.
 - `type UnitQueries { list }` Where branch and department pickers read core's units, a kind at a time.
 - `useCurrentRecord()` The record core's panel shows now: null when it shows none or a draft.
@@ -323,7 +334,9 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type TRecordSectionProps { contentType, contentId }` What a record section is given: the customer or company it shows on.
 - `type TRecordSlotProps` What each slot of a plugin record is given: the record.
 - `type TRecordTab { value, label, icon, after, expandedOnly, … }` A plugin record type's own tab, after core's Detail or Activity tab.
-- `type TRelationTab { name, title, icon, hosts, component }` A plugin's tab on other records' panels, listing its own records.
+- `type TRelatedRecord` One of a relation tab's records, as a row of the Related list.
+- `type TRelatedRecords { total, records }` How many records a relation tab holds, and the latest of them.
+- `type TRelationTab { name, title, icon, hosts, component, … }` A plugin's list of its own records on other records' panels.
 - `type TRelationTabProps` Props of a relation tab: the record it shows on, and its contacts.
 - `useLiveSignal(plugin, topics, onSignal)` Runs `onSignal` when a plugin says one of `topics` changed, to refetch.
 

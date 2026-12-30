@@ -100,8 +100,8 @@ export const CustomerAccountsSection = ({ customerId }: { customerId: string }) 
     }).then(() => remove.mutate({ customerId, id: account.id }));
 
   return (
-    <PanelSection title={t('title', 'Accounts')} nested>
-      <ul className="space-y-2 pb-2">
+    <PanelSection title={t('title', 'Accounts')}>
+      <ul className="space-y-2">
         {rows.map((account) => (
           <AccountRow
             key={account.id}

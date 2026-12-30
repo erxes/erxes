@@ -229,11 +229,9 @@ describe('a connection’s own page', () => {
     const container = await renderSettingsRoutes(SHOP_PAGE, 'Stored encrypted. Never shown.');
 
     expect(links(container)).toEqual(
-      expect.arrayContaining([
-        ['Integrations', '/settings/integrations'],
-        ['Main shop', SHOP_PAGE],
-      ]),
+      expect.arrayContaining([['Integrations', '/settings/integrations']]),
     );
+    expect(container.querySelector('[data-record-title]')?.textContent).toBe('Main shop');
     expect(sidePanel(container)).toBeNull();
 
     await click(labelled(container, 'Open in side panel'));

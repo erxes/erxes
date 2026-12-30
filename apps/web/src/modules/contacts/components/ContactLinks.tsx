@@ -9,6 +9,7 @@ import {
   Input,
   Popover,
   readImage,
+  RecordLink,
   SelectContactContent,
   Spinner,
 } from 'erxes-ui';
@@ -16,7 +17,6 @@ import { contactSearchQueries } from '@erxes/core-contract/client';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
-import { useSidePanel } from '~/modules/side-panel/useSidePanel';
 import { type ContactSide, type LinkRow, useContactLinks } from './useContactLinks';
 
 type LinkChange = { role?: string | null; isPrimaryContact?: boolean; ended?: boolean };
@@ -135,14 +135,13 @@ const LinkItem = ({
   onUnlink: () => void;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
-  const { openRecord } = useSidePanel();
   const former = Boolean(row.link.endedAt);
   const other = side === 'core:customer' ? 'core:company' : 'core:customer';
 
   return (
     <div
       className={cn(
-        'group flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted/60',
+        'group -mx-2 flex min-h-11 items-center gap-3 rounded-md px-2 py-1.5 hover:bg-muted/60',
         former && 'opacity-60',
       )}
     >
@@ -150,13 +149,9 @@ const LinkItem = ({
         <Avatar.Image src={readImage(row.avatarUrl ?? undefined)} />
         <Avatar.Fallback>{row.name.charAt(0)}</Avatar.Fallback>
       </Avatar>
-      <button
-        type="button"
-        className="min-w-0 flex-1 text-left"
-        onClick={() => openRecord({ contentType: other, contentId: row.id })}
-      >
-        <span className="flex items-center gap-1.5 truncate text-sm font-medium">
-          {row.name}
+      <RecordLink record={{ contentType: other, contentId: row.id }} className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+          <span className="truncate">{row.name}</span>
           {row.link.isPrimaryContact && (
             <IconStarFilled
               className="size-3 shrink-0 text-warning"
@@ -167,7 +162,7 @@ const LinkItem = ({
         {row.link.role && (
           <span className="block truncate text-xs text-muted-foreground">{row.link.role}</span>
         )}
-      </button>
+      </RecordLink>
       {former && <Badge variant="secondary">{t('former', 'Former')}</Badge>}
       <LinkMenu row={row} onChange={onChange} onUnlink={onUnlink} />
     </div>
@@ -189,7 +184,7 @@ const AddLink = ({
 
   return (
     <Popover open={adding} onOpenChange={setAdding}>
-      <Popover.Trigger render={<Button variant="ghost" size="sm" tone="muted" className="w-fit" />}>
+      <Popover.Trigger render={<Button variant="ghost" tone="muted" className="-ml-3 w-fit" />}>
         <IconPlus />
         {side === 'core:customer'
           ? t('link-company', 'Link a company')
@@ -222,7 +217,7 @@ export const ContactLinks = ({ side, id }: { side: ContactSide; id: string }) =>
   return (
     <QueryState
       query={query}
-      className="justify-start p-2"
+      className="justify-start"
       loading={<Spinner containerClassName="h-8 justify-start" size="sm" />}
     >
       {(rows) => (
