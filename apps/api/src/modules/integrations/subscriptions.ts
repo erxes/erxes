@@ -48,21 +48,49 @@ export const resolveAppTrigger = (trigger: AppTrigger) => {
   return { ok: true as const, app, definition, params: params.data };
 };
 
-/** The subscription the trigger listens on, made the first time. */
-export const subscriptionFor = async (tx: Db, trigger: AppTrigger) => {
+const subscriptionIdentity = (trigger: AppTrigger) => {
   const resolved = resolveAppTrigger(trigger);
 
-  if (!resolved.ok)
-    throw fail('INVALID_AUTOMATION', resolved.problem, { problems: [resolved.problem] });
+  if (!resolved.ok) return resolved;
 
   const channel = channelOf(resolved.definition);
   const paramsKey = paramsKeyOf(resolved.params);
 
-  const identity = and(
-    eq(integrationSubscriptions.connectionId, trigger.connectionId),
-    eq(integrationSubscriptions.channel, channel),
-    eq(integrationSubscriptions.paramsKey, paramsKey),
-  );
+  return {
+    ...resolved,
+    channel,
+    paramsKey,
+    where: and(
+      eq(integrationSubscriptions.connectionId, trigger.connectionId),
+      eq(integrationSubscriptions.channel, channel),
+      eq(integrationSubscriptions.paramsKey, paramsKey),
+    ),
+  };
+};
+
+/** The existing subscription an app trigger would bind to, without creating one. */
+export const findSubscriptionId = async (tx: Db, trigger: AppTrigger) => {
+  const resolved = subscriptionIdentity(trigger);
+
+  if (!resolved.ok) return null;
+
+  const [found] = await tx
+    .select({ id: integrationSubscriptions.id })
+    .from(integrationSubscriptions)
+    .where(resolved.where)
+    .limit(1);
+
+  return found?.id ?? null;
+};
+
+/** The subscription the trigger listens on, made the first time. */
+export const subscriptionFor = async (tx: Db, trigger: AppTrigger) => {
+  const resolved = subscriptionIdentity(trigger);
+
+  if (!resolved.ok)
+    throw fail('INVALID_AUTOMATION', resolved.problem, { problems: [resolved.problem] });
+
+  const { channel, paramsKey, where: identity } = resolved;
 
   const [found] = await tx
     .select({ id: integrationSubscriptions.id })

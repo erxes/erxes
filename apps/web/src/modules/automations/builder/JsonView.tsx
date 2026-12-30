@@ -56,9 +56,7 @@ export const JsonView = ({ value }: { value: unknown }) => {
     <div>
       {rows.map((row) => (
         <PanelField key={row.label} label={row.label} icon={iconOf(row.value)} cell={false}>
-          <span className="block truncate text-xs" title={textOf(row.value)}>
-            {textOf(row.value)}
-          </span>
+          <span className="block text-xs whitespace-pre-wrap break-words">{textOf(row.value)}</span>
         </PanelField>
       ))}
     </div>
