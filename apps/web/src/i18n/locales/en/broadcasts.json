@@ -26,6 +26,8 @@
   "blocked-from": "Its From address isn’t on a verified domain",
   "body-email": "Message",
   "blocks": "Blocks",
+  "collapse-editor": "Collapse editor",
+  "expand-editor": "Expand editor",
   "body-email-hint": "Type / for blocks and pictures, {{trigger}} or Insert a field for a customer’s name. An unsubscribe link is added at the end.",
   "body-sms": "Text",
   "body-sms-placeholder": "Hi {{field}}, …",

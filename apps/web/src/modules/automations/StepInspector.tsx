@@ -86,7 +86,7 @@ export const StepInspector = ({
   const listed = problems.filter((problem) => !inline.has(problem));
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {listed.length > 0 && (
         <ul className="space-y-1 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive-text">
           {listed.map((problem) => (
