@@ -127,44 +127,7 @@ export const CONFIGS: Record<string, unknown> = {
       { ...deal, contentType: 'sales:quote', detailPath: (id: string) => `/contacts/${id}` },
     ],
     relationTabs: [
-      {
-        name: 'deals',
-        title: 'Deals',
-        icon: Icon,
-        hosts: ['tasks:task'],
-        component: DealsTab,
-        // Three deals, of which it reads the latest two.
-        related: ({ customerIds }: TRelationTabProps) => ({
-          queryKey: ['deals-of', customerIds],
-          queryFn: async () => ({
-            total: 3,
-            records: ['d1', 'd2'].map((id) => ({
-              contentType: 'sales:deal',
-              contentId: id,
-              title: `Deal number ${id}`,
-              status: 'Open',
-            })),
-          }),
-        }),
-        draft: () => ({ contentType: 'sales:deal', defaults: { stageId: 's7' } }),
-      },
-      {
-        name: 'broken',
-        title: 'Broken deals',
-        icon: Icon,
-        hosts: ['tasks:task'],
-        component: DealsTab,
-        related: () => {
-          throw new Error('no count');
-        },
-      },
-      {
-        name: 'loans',
-        title: 'Loans',
-        icon: Icon,
-        hosts: ['tasks:task'],
-        component: DealsTab,
-      },
+      { name: 'deals', title: 'Deals', icon: Icon, hosts: ['tasks:task'], component: DealsTab },
       // Names no hosts: customers and companies only.
       { name: 'quotes', title: 'Quotes', icon: Icon, component: DealsTab },
     ],
@@ -345,12 +308,6 @@ export const click = (element: Element | null | undefined) =>
 
 export const button = (container: HTMLElement, text: string) =>
   [...container.querySelectorAll('button')].find((candidate) => candidate.textContent === text);
-
-/** A line of the Related list, by its name; its text goes on with its count. */
-export const relation = (container: HTMLElement, name: string) =>
-  [...container.querySelectorAll('li > div > button')].find((line) =>
-    line.textContent?.startsWith(name),
-  );
 
 export const address = (container: HTMLElement) => container.querySelector('output')?.textContent;
 

@@ -3,16 +3,16 @@ import { IconCoins } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '~/modules/auth/session';
 import { lazyPanelView } from '~/modules/side-panel/lazyPanelView';
-import type { IRecordRelation } from '~/modules/side-panel/recordSidePanelTypes';
+import type { IRecordSidePanelTab } from '~/modules/side-panel/recordSidePanelTypes';
 
 // Loads with the tab, with the loyalty screens' words, so a contact's panel carries neither.
 const PointsTab = lazyPanelView(async () => (await import('./PointsTab')).PointsTab);
 
-/** The Points line of a customer's or company's Related list; none without loyalty.view. */
+/** The Points tab of a customer or company; none without loyalty.view. */
 export const usePointsRelation = (
   ownerType: LoyaltyOwnerType,
   ownerId: string,
-): IRecordRelation[] => {
+): IRecordSidePanelTab[] => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   const can = useCan();
 

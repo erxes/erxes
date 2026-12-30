@@ -43,7 +43,7 @@ Only what something uses:
   `RecordNextStep` and `RecordActionForm` first, then `PanelSection`, `PanelField`,
   `PanelLabel`, the description field and editor, the form's `PanelFormLayout`,
   `PanelFormRow`, `PanelFormColumns` and `PanelFormMore`, and `usePanelExpanded`. The frame
-  itself (header bar, heading, tabs, Related, columns, resize) is web's.
+  itself (header bar, heading, tabs, columns, resize) is web's.
 - a list's bar in `src/modules/list`: `ViewBar`, `DisplayMenu` with `useListDisplay`, and
   `ListFilter` with `useListFilterParams` and its empty state `ListFilterEmpty`. `ListFilter` draws core's filter bar itself, with or
   without web: its `member` fields pick from `members` (`memberQueries` from

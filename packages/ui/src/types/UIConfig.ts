@@ -1,5 +1,4 @@
 import type { Icon } from '@tabler/icons-react';
-import type { BadgeProps } from '../components/badge';
 import type { TContactContentType } from '../modules/records/contacts';
 import type { RecordRef } from '../modules/records/openRecord';
 import type { UseQueryOptions } from '@tanstack/react-query';
@@ -168,8 +167,8 @@ export type TFieldGroupLimit = {
 /**
  * A record type a plugin shows in core's side panel. Core draws the panel as it draws a
  * customer's: a bar with Back, the records it was opened from, expand and close; the heading
- * (`Title`, `Subtitle`); the tabs (Detail, the type's own `tabs`, Fields, Activity), with every
- * allowed plugin's relation tabs, listed under Related at the end of Detail from three up; resizing, the address
+ * (`Title`, `Subtitle`); the tabs (Detail, the type's own `tabs`, Fields, Activity, then every
+ * allowed plugin's relation tabs for it), resizing, the address
  * `?panel=/detail/<contentType>/<id>`, drafts. The plugin fills the slots. Open one with
  * `useOpenRecord().open({ contentType, contentId })`, a draft with `openNew(contentType)`.
  */
@@ -234,25 +233,11 @@ export type TPanelRecordType = {
 /** Props of a relation tab: the record it shows on, and its contacts. */
 export type TRelationTabProps = TRecordSlotProps & TRecordContacts;
 
-/** One of a relation tab's records, as a row of the Related list. */
-export type TRelatedRecord = RecordRef & {
-  title: string;
-  /** Under the title: a date, an amount, who it is with. */
-  detail?: string;
-  status?: string;
-  /** The status's colour; grey when left out. */
-  statusVariant?: BadgeProps['variant'];
-};
-
-/** How many records a relation tab holds, and the latest of them. */
-export type TRelatedRecords = { total: number; records: TRelatedRecord[] };
-
 /**
  * A plugin's list of its own records on other records' panels.
  * It lists the plugin's own records of the same customers and companies: a customer's deals.
- * Core shows `component` as a tab. A record with three such lists or more gathers them under
- * Related, at the end of its Detail: the title, and with `related` how many and the latest two;
- * the title opens the tab, which a member can pin.
+ * Core shows `component` as a tab after the record's own; the member drags them into order, and
+ * those a narrow row has no room for wait behind "+N More".
  * Shown on the record types `hosts` names: core's customers or companies (their contacts are
  * themselves), and plugin record types that give `contacts` (a task's deals). A record clicked in it opens
  * on top in the same panel (`useOpenRecord().open`), and Back returns. `core:agent` adds it as a
@@ -270,18 +255,6 @@ export type TRelationTab = {
    */
   hosts?: string[];
   component: React.ComponentType<TRelationTabProps>;
-  /**
-   * How many records it holds and the latest few (two show), as query options: the list's own
-   * query with a small limit. Without it the Related list shows only the title.
-   */
-  related?: (props: TRelationTabProps) => UseQueryOptions<TRelatedRecords, Error, TRelatedRecords>;
-  /**
-   * The record type its "+" opens a draft of, and what the draft starts with: a deal for this
-   * customer. Null hides the "+", e.g. from a member who may not add one.
-   */
-  draft?: (
-    props: TRelationTabProps,
-  ) => { contentType: string; defaults?: Record<string, unknown> } | null;
 };
 
 /** What a draft section saves once its record exists. It gets the new record's id. */

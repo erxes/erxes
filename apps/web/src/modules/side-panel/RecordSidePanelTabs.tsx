@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { PanelTabList } from './PanelTabList';
 import type { IRecordSidePanelTab } from './recordSidePanelTypes';
 import { leadWith } from './tabOrder';
-import type { RecordColumns } from './useRecordColumns';
 import { useTabFit } from './useTabFit';
 
 export const DETAIL_TAB = 'detail';
@@ -112,31 +111,26 @@ const visibleTabs = (tabs: IRecordSidePanelTab[], shownCount: number, selected: 
 
 /**
  * A record's heading and its tabs, `tabs` starting with Detail. In one column the heading tops
- * the tab row; with more, Detail has a column of its own and `related` the last. Visited tabs
- * stay mounted, so an editor keeps what it holds.
+ * the tab row; `split` gives Detail a column of its own. Visited tabs stay mounted, so an
+ * editor keeps what it holds.
  */
 export const RecordSidePanelTabs = ({
   ref,
-  columns,
+  split,
   heading,
   tabs,
-  related,
   value,
   onValueChange,
   pageTab,
 }: {
   ref: Ref<HTMLDivElement>;
-  columns: RecordColumns;
+  split: boolean;
   heading: ReactNode;
   tabs: IRecordSidePanelTab[];
-  /** The third column. */
-  related: ReactNode;
   value: string;
   onValueChange: (value: string) => void;
   pageTab?: string;
 }) => {
-  const split = columns > 1;
-
   const bar = leadWith(
     split ? tabs.filter((tab) => tab.value !== DETAIL_TAB) : tabs,
     pageTab,
@@ -163,8 +157,7 @@ export const RecordSidePanelTabs = ({
       onValueChange={onValueChange}
       className={cn(
         'min-h-0 min-w-0 flex-1',
-        split ? 'grid grid-rows-record' : 'flex flex-col',
-        split && (related ? 'grid-cols-record-related' : 'grid-cols-record'),
+        split ? 'grid grid-cols-record grid-rows-record' : 'flex flex-col',
       )}
     >
       {split ? (
@@ -194,11 +187,6 @@ export const RecordSidePanelTabs = ({
           keepMounted={tab.value === DETAIL_TAB || visited.includes(tab.value)}
         />
       ))}
-      {related && (
-        <div className="col-start-3 row-span-3 row-start-1 flex min-h-0 min-w-0 flex-col border-l">
-          {related}
-        </div>
-      )}
     </Tabs>
   );
 };

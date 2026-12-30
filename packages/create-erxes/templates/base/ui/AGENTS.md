@@ -63,7 +63,7 @@ and renders `./__id__` (the `__Pascal__` export) under `/__id__/*`.
   `useOpenRecord()` opens a record from any other control, and `/__id__/:id` renders erxes-ui's
   `RecordPage` for the expanded record; its `listPath` is the list a deleted or closed record
   goes back to, when that isn't the plugin's first page. A plugin's records of other records'
-  customers are `relationTabs`, a tab of those records or a line of their Related list (the
+  customers are `relationTabs`, a tab of those records (the
   `ui-patterns` skill). A settings page is a route of the plugin's
   (`/__id__/settings/<page>`) that `CONFIG.settings` lists (`{ path, label, icon }`),
   drawn in the plugin's own layout and opened from an `AppLayoutFooterLink` in the

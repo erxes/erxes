@@ -1,6 +1,4 @@
 import type { Icon } from '@tabler/icons-react';
-import type { UseQueryOptions } from '@tanstack/react-query';
-import type { TRelatedRecords } from 'erxes-ui';
 import type { ReactNode } from 'react';
 
 export interface IRecordSidePanelTab {
@@ -10,14 +8,6 @@ export interface IRecordSidePanelTab {
   content: ReactNode;
   /** A plugin's relation tab: the member drags it into place. Core's own tabs stay put. */
   sortable?: boolean;
-}
-
-/** A plugin's list of its own records on this one: a line of Related, and a tab once opened. */
-export interface IRecordRelation extends IRecordSidePanelTab {
-  /** Its count and latest records, read by the line; none shows only the name. */
-  related?: () => UseQueryOptions<TRelatedRecords, Error, TRelatedRecords>;
-  /** What the line's "+" opens a draft of; none or null has no "+". */
-  draft?: () => { contentType: string; defaults?: Record<string, unknown> } | null;
 }
 
 export type RecordSidePanelResizeHandleProps = {

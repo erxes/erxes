@@ -443,12 +443,7 @@
       "Team member": "Багийн гишүүн",
       "Connection": "Холболт"
     },
-    "trail": "Эндээс нээсэн",
-    "related": "Холбоотой",
-    "show-all": "Бүгдийг харах: {{count}}",
-    "pin-tab": "Таб болгож үлдээх",
-    "unpin-tab": "Табаас хасах",
-    "add-related": "{{list}}: нэмэх"
+    "trail": "Эндээс нээсэн"
   },
   "two-factor": {
     "authenticator-code": "Authenticator код",

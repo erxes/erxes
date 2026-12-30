@@ -127,14 +127,10 @@ gives it its fields, and `FILTER_FIELDS` in `api/src/modules/items/items.ts` app
   (`ui/src/__Pascal__.tsx`): the expanded record.
 - A plugin whose records belong to customers or companies lists them on those
   customers' and companies' records with `CONFIG.relationTabs`:
-  `{ name, title, icon, hosts?, component, related, draft }`. Core shows a
-  tab for it. A record with three such lists or more gathers them under Related,
-  at the end of Detail, one line each: its title, and with `related` (query
-  options giving `{ total, records }`, the list's own query with a small limit)
-  how many and the latest two, each a click from its record. `draft` gives the
-  line a "+", a new record for this customer. A click on the title opens
-  `component`, the whole list, as a tab, which a member can keep. The component
-  gets the host record and its `customerIds` and `companyIds`; a record clicked
+  `{ name, title, icon, hosts?, component }`. Core shows it as a tab after the
+  record's own; one list is one tab with a one-word title. The component
+  gets the host record and its `customerIds` and `companyIds`, and starts with
+  its "Add" button; a record clicked
   there opens on top in the same panel, and Back returns. Another
   plugin's record (an order, a task) shows the list only when `hosts` names its
   type and the type gives `contacts`: name it only when a member working on that
@@ -229,7 +225,7 @@ page looks like core's Settings › Profile (`apps/web/src/modules/settings/prof
   `PanelField cell={false}`, given `contacts={contactQueries}` and
   `contactSearch={contactSearchQueries}`: the chip, then a small "Add customer"
   button, sized like core's. `multiple={false}` when the record keeps one.
-- A plugin's records of a customer or company are a list on that record
+- A plugin's records of a customer or company are a tab on that record
   (`relationTabs`, above). `recordSections` draws a section in the customer's
   Detail, for a summary that belongs beside its fields, never for a list.
 

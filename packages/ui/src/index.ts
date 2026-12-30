@@ -486,8 +486,6 @@ export {
   type TRecordSectionProps,
   type TRecordSlotProps,
   type TRecordTab,
-  type TRelatedRecord,
-  type TRelatedRecords,
   type TRelationTab,
   type TRelationTabProps,
 } from './types/UIConfig';

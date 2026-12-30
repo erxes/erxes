@@ -243,11 +243,9 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      saves. Without `dataFields` the tab shows them read only, from the plugin's view. `relationTabs` show on the
      record types their `hosts` name (`core:customer`, `core:company`, a plugin type with
      `contacts`), and on customers and companies when they name none
-     (`apps/web/src/modules/plugins/PluginRelations.tsx`): each is a tab, or on a record with three
-     or more a line of Related at the end of Detail, with the count and latest records its `related(props)` query gives (`TRelatedRecords`)
-     and a "+" for the draft its `draft(props)` names, and its `component` is the whole list, a tab
-     while it is open or kept (kept as `<remote>:<name>`, so renaming one drops it from members'
-     tabs). `recordExtensions`
+     (`apps/web/src/modules/plugins/PluginRelations.tsx`): each is a tab after the record's own, in
+     the order the member drags them into (kept as `<remote>:<name>`, so renaming one puts it
+     last). `recordExtensions`
      (`TRecordExtension`: `name`, `hosts` of plugin record types, `title`, `icon`, `Detail`, `New`,
      `Card`) are a plugin's sections on another plugin's records: the host type's plugin draws them
      where it wants, on its Detail slot with erxes-ui's `RecordExtensions`, in its `New` slot with

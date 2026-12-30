@@ -432,12 +432,7 @@
       "Team member": "Team member",
       "Connection": "Connection"
     },
-    "trail": "Opened from",
-    "related": "Related",
-    "show-all": "Show all {{count}}",
-    "pin-tab": "Keep as a tab",
-    "unpin-tab": "Remove from tabs",
-    "add-related": "Add to {{list}}"
+    "trail": "Opened from"
   },
   "two-factor": {
     "authenticator-code": "Authenticator code",

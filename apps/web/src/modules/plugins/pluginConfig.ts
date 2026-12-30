@@ -128,8 +128,6 @@ const RelationTab = z.object({
   icon: TabIcon,
   hosts: z.array(z.string().min(1)).optional(),
   component: component<TRelationTabProps>(),
-  related: z.custom<NonNullable<TRelationTab['related']>>(isFunction).optional(),
-  draft: z.custom<NonNullable<TRelationTab['draft']>>(isFunction).optional(),
 }) satisfies z.ZodType<TRelationTab>;
 
 /**

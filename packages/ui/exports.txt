@@ -99,8 +99,6 @@ type TRecordSlotProps
 type TRecordTab
 type TRecordTableSort
 type TRecordTone
-type TRelatedRecord
-type TRelatedRecords
 type TRelationTab
 type TRelationTabProps
 type TViewTabsProps

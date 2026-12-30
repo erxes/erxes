@@ -1,7 +1,7 @@
 import { Spinner, type TRecordContacts, type TRelationTab, type TRelationTabProps } from 'erxes-ui';
 import { Suspense } from 'react';
 import { ContactDetailScroll } from '~/modules/side-panel/details/ContactDetailFields';
-import type { IRecordRelation } from '~/modules/side-panel/recordSidePanelTypes';
+import type { IRecordSidePanelTab } from '~/modules/side-panel/recordSidePanelTypes';
 import { useRelationTabOrder } from '~/modules/side-panel/relationTabOrder';
 import { PluginBoundary } from './PluginBoundary';
 import { usePluginText } from './pluginText';
@@ -50,7 +50,7 @@ export const usePluginRelations = ({
   contentType: string;
   contentId: string;
   contacts: TRecordContacts | undefined;
-}): IRecordRelation[] => {
+}): IRecordSidePanelTab[] => {
   const order = useRelationTabOrder();
   const shown = usePluginTabsOn(contentType);
 
@@ -63,19 +63,13 @@ export const usePluginRelations = ({
     companyIds: contacts.companyIds,
   };
 
-  const relations = shown.map(({ value, label, plugin, tab }): IRecordRelation => {
-    const { related, draft } = tab;
-
-    return {
-      value,
-      label,
-      icon: tab.icon,
-      sortable: true,
-      content: <RelationContent plugin={plugin} tab={tab} host={host} />,
-      related: related && (() => related(host)),
-      draft: draft && (() => draft(host)),
-    };
-  });
+  const relations = shown.map(({ value, label, plugin, tab }): IRecordSidePanelTab => ({
+    value,
+    label,
+    icon: tab.icon,
+    sortable: true,
+    content: <RelationContent plugin={plugin} tab={tab} host={host} />,
+  }));
 
   return order.sort(relations, (relation) => relation.value);
 };

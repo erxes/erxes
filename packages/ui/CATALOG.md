@@ -334,9 +334,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type TRecordSectionProps { contentType, contentId }` What a record section is given: the customer or company it shows on.
 - `type TRecordSlotProps` What each slot of a plugin record is given: the record.
 - `type TRecordTab { value, label, icon, after, expandedOnly, … }` A plugin record type's own tab, after core's Detail or Activity tab.
-- `type TRelatedRecord` One of a relation tab's records, as a row of the Related list.
-- `type TRelatedRecords { total, records }` How many records a relation tab holds, and the latest of them.
-- `type TRelationTab { name, title, icon, hosts, component, … }` A plugin's list of its own records on other records' panels.
+- `type TRelationTab { name, title, icon, hosts, component }` A plugin's list of its own records on other records' panels.
 - `type TRelationTabProps` Props of a relation tab: the record it shows on, and its contacts.
 - `useLiveSignal(plugin, topics, onSignal)` Runs `onSignal` when a plugin says one of `topics` changed, to refetch.
 

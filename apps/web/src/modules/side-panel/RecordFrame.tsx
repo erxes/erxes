@@ -1,19 +1,17 @@
 import { IconId } from '@tabler/icons-react';
-import { cn, ScrollArea, Skeleton, Spinner, usePanelExpanded } from 'erxes-ui';
+import { cn, Skeleton, Spinner, usePanelExpanded } from 'erxes-ui';
 import type { ElementType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ContactDetailScroll } from './details/ContactDetailFields';
 import { usePanelRecordType, usePanelTypeWords } from './panelRecordTypes';
-import { usePinnedRelations } from './pinnedRelations';
 import { RecordHeading } from './RecordHeading';
 import { RecordPageHeader } from './RecordPageHeader';
 import { RecordSidePanelHeader } from './RecordSidePanelHeader';
 import { ACTIVITY_TAB, DETAIL_TAB, RecordSidePanelTabs } from './RecordSidePanelTabs';
-import type { IRecordRelation, IRecordSidePanelTab } from './recordSidePanelTypes';
+import type { IRecordSidePanelTab } from './recordSidePanelTypes';
 import { RecordTrail } from './RecordTrail';
 import type { IRecordViewProps } from './recordView';
-import { RelatedList } from './RelatedList';
-import { type RecordColumns, useRecordColumns } from './useRecordColumns';
+import { useRecordSplit } from './useRecordSplit';
 import { useSidePanel } from './useSidePanel';
 
 type FrameBarProps = Omit<IRecordViewProps, 'record'> & {
@@ -44,42 +42,18 @@ const FrameBar = ({ contentType, icon, breadcrumb, actions, onBack, onClose }: F
   );
 };
 
-/**
- * The record's tabs with the relation lists the member keeps as tabs, and the one open now, put
- * before Activity.
- */
-const withRelations = (tabs: IRecordSidePanelTab[], relations: IRecordRelation[]) => {
-  const at = tabs.findIndex((tab) => tab.value === ACTIVITY_TAB);
-
-  return at === -1 ? [...tabs, ...relations] : tabs.toSpliced(at, 0, ...relations);
-};
-
 const NO_TABS: IRecordSidePanelTab[] = [];
-const NO_RELATIONS: IRecordRelation[] = [];
-
-/** Fewer lists than this are plain tabs; from here on Related gathers them, so the tabs stay few. */
-const RELATED_FROM = 3;
 
 /** The key figures and the next step: over the fields, or beside them on a page with columns. */
-const Lead = ({ columns, children }: { columns: RecordColumns; children: ReactNode }) => (
-  <div className={cn('flex flex-col gap-3 empty:hidden', columns === 1 && 'px-4 pt-4')}>
-    {children}
-  </div>
+const Lead = ({ split, children }: { split: boolean; children: ReactNode }) => (
+  <div className={cn('flex flex-col gap-3 empty:hidden', !split && 'px-4 pt-4')}>{children}</div>
 );
-
-/** What the frame shows the relations as: a column of their own when there is room for it. */
-const relatedColumn = (columns: RecordColumns, relations: IRecordRelation[], list: ReactNode) =>
-  columns === 3 && relations.length > 0 ? (
-    <ScrollArea className="min-h-0 flex-1" fitWidth>
-      {list}
-    </ScrollArea>
-  ) : null;
 
 /**
  * Every record's layout, core's and plugins', in the side panel and on its own page.
  * In the panel: a bar with the way back, the heading, then the tabs, Detail first: what to do
- * now, its fields, and Related at the end when it has several lists of other records. A page has
- * the room for columns: Detail, then the heading over the other tabs, then Related beside them.
+ * now, then its fields. Lists of other records are tabs too, after the record's own. A page has
+ * the room for two columns: Detail, and the heading over the other tabs beside it.
  */
 export const RecordFrame = ({
   avatar,
@@ -88,7 +62,7 @@ export const RecordFrame = ({
   summary,
   detail,
   tabs = NO_TABS,
-  relations = NO_RELATIONS,
+  relations = NO_TABS,
   pageTab,
   ...bar
 }: FrameBarProps & {
@@ -100,43 +74,34 @@ export const RecordFrame = ({
   detail: ReactNode;
   /** The tabs beside Detail, which the frame adds. */
   tabs?: IRecordSidePanelTab[];
-  relations?: IRecordRelation[];
+  /** Lists of other records, last, so a narrow row puts them behind "+N More" first. */
+  relations?: IRecordSidePanelTab[];
   /** The tab its page opens on beside Detail; Activity unless it is one of `tabs`. */
   pageTab?: string;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   const expanded = usePanelExpanded();
   const { tab: selected, setTab } = useSidePanel();
-  const { isPinned } = usePinnedRelations();
-  const { ref, columns } = useRecordColumns(expanded && tabs.length > 0);
-
-  const gathered = relations.length < RELATED_FROM ? NO_RELATIONS : relations;
-
-  const open = relations.filter(
-    ({ value }) => gathered.length === 0 || isPinned(value) || value === selected,
-  );
-
-  const others = withRelations(tabs, open);
+  const { ref, split } = useRecordSplit(expanded && tabs.length + relations.length > 0);
+  const others = [...tabs, ...relations];
   const tab = others.some(({ value }) => value === selected) ? selected : DETAIL_TAB;
-  const related = <RelatedList relations={gathered} onOpen={setTab} />;
-
-  const lead = summary && <Lead columns={columns}>{summary}</Lead>;
+  const lead = summary && <Lead split={split}>{summary}</Lead>;
 
   return (
     <>
       <FrameBar {...bar} />
       <RecordSidePanelTabs
         ref={ref}
-        columns={columns}
+        split={split}
         heading={
           <>
             <RecordHeading
               avatar={avatar}
               title={title}
               subtitle={subtitle}
-              className={columns === 1 ? 'px-4 pt-3 pb-2' : undefined}
+              className={split ? undefined : 'px-4 pt-3 pb-2'}
             />
-            {columns > 1 && lead}
+            {split && lead}
           </>
         }
         tabs={[
@@ -146,15 +111,13 @@ export const RecordFrame = ({
             icon: IconId,
             content: (
               <ContactDetailScroll fill>
-                {columns === 1 && lead}
+                {!split && lead}
                 {detail}
-                {columns < 3 && related}
               </ContactDetailScroll>
             ),
           },
           ...others,
         ]}
-        related={relatedColumn(columns, gathered, related)}
         value={tab}
         onValueChange={setTab}
         pageTab={tabs.some(({ value }) => value === pageTab) ? pageTab : ACTIVITY_TAB}
