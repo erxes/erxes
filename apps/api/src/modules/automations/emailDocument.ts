@@ -9,19 +9,22 @@ import type { EmailNode } from '@erxes/core-db';
 import { hasEmailContent } from '~/modules/email/document';
 import { replaceExpressions } from './templates';
 
-type Fill = (expression: string, fallback: string) => string;
+type Fill = (expression: string, fallback: string, kind: 'text' | 'attr') => string;
 
 type Attrs = NonNullable<EmailNode['attrs']>;
 
 const LINK_OPTIONS = /(?:\s+[A-Za-z]+=(?:"(?:[^"\\]|\\.)*"|true|false))+$/;
 const LINK_FALLBACK = /\sfallback="((?:[^"\\]|\\.)*)"/;
 
-const fillLink = (value: string, fill: Fill) =>
+/** Attributes that carry human-readable copy (button labels, alt text), not URLs or machine values. */
+const EMAIL_TEXT_ATTRS: readonly string[] = ['text', 'alt', 'title'];
+
+const fillAttr = (value: string, fill: Fill, kind: 'text' | 'attr') =>
   replaceExpressions(value, (written) => {
     const options = LINK_OPTIONS.exec(written)?.[0] ?? '';
     const fallback = LINK_FALLBACK.exec(options)?.[1]?.replace(/\\(.)/g, '$1') ?? '';
 
-    return fill(written.slice(0, written.length - options.length), fallback);
+    return fill(written.slice(0, written.length - options.length), fallback, kind);
   });
 
 const fillAttrs = (attrs: Attrs, fill: Fill): Attrs =>
@@ -29,7 +32,7 @@ const fillAttrs = (attrs: Attrs, fill: Fill): Attrs =>
     Object.entries(attrs).map(([key, value]) => {
       if (typeof value !== 'string' || !value.includes('{{')) return [key, value];
 
-      const filled = fillLink(value, fill);
+      const filled = fillAttr(value, fill, EMAIL_TEXT_ATTRS.includes(key) ? 'text' : 'attr');
 
       const allowed =
         (!EMAIL_LINK_ATTRS.includes(key) || isEmailLink(filled)) &&
@@ -57,13 +60,13 @@ const fillNode = (node: EmailNode, fill: Fill): EmailNode[] => {
     const { id, fallback } = node.attrs ?? {};
 
     return textNodes(
-      fill(typeof id === 'string' ? id : '', typeof fallback === 'string' ? fallback : ''),
+      fill(typeof id === 'string' ? id : '', typeof fallback === 'string' ? fallback : '', 'text'),
       marks,
     );
   }
 
   if (node.type === 'text') {
-    const text = replaceExpressions(node.text ?? '', (expression) => fill(expression, ''));
+    const text = replaceExpressions(node.text ?? '', (expression) => fill(expression, '', 'text'));
 
     return textNodes(text, marks);
   }

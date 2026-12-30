@@ -7,6 +7,7 @@ import {
 import { describe, expect, it } from 'vite-plus/test';
 import { localDay, nextMidnight } from '~/lib/orgTime';
 import { daysToAnniversary, evaluateRule } from '~/modules/automations/conditions';
+import { fillDocument } from '~/modules/automations/emailDocument';
 import { nextOccurrence } from '~/modules/automations/schedule';
 import { expressionText, render, renderText } from '~/modules/automations/templates';
 
@@ -147,8 +148,8 @@ describe('automation templates', () => {
       invoiceId: 'inv-1',
       amount: 3_300_000,
       currency: 'MNT',
-      method: 'qpay',
-      methodSplit: [{ method: 'qpay', amount: 3_300_000 }],
+      method: 'card',
+      methodSplit: [{ method: 'card', amount: 3_300_000 }],
       source: 'ecommerce',
       referenceType: 'order',
       referenceId: 'ord-1',
@@ -174,9 +175,55 @@ describe('automation templates', () => {
     expect(
       paidPayload?.safeParse({
         ...basePaid,
-        methodSplit: [{ method: 'qpay', amount: 0 }],
+        methodSplit: [{ method: 'card', amount: 0 }],
       }).success,
     ).toBe(false);
+
+    // Rich email documents format visible copy (variables, text, button labels) while keeping URLs raw.
+    const filledDoc = fillDocument(
+      {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: 'Pay {{event.payload.amount}}',
+                marks: [
+                  {
+                    type: 'link',
+                    attrs: { href: 'https://example.com/pay?amount={{event.payload.amount}}' },
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            type: 'button',
+            attrs: {
+              text: 'Total {{event.payload.amount}}',
+              url: 'https://example.com/button?amount={{event.payload.amount}}',
+            },
+          },
+        ],
+      },
+      (expression, fallback, kind) =>
+        expressionText(expression, paid, 'UTC', { formatMoney: kind === 'text' }).trim() ||
+        fallback,
+    );
+
+    expect(filledDoc.content?.[0]?.content?.[0]).toMatchObject({
+      text: 'Pay 33,000.00',
+      marks: [{ type: 'link', attrs: { href: 'https://example.com/pay?amount=3300000' } }],
+    });
+    expect(filledDoc.content?.[1]).toMatchObject({
+      type: 'button',
+      attrs: {
+        text: 'Total 33,000.00',
+        url: 'https://example.com/button?amount=3300000',
+      },
+    });
 
     // Currencies with 0 or 3 decimals and fixed-MNT eBarimt receipts.
     expect(

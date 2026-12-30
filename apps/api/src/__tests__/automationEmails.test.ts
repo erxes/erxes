@@ -180,7 +180,17 @@ describe('automation emails', { timeout: 240_000 }, () => {
                 ' = ',
                 field('event.payload.lines.0.amount'),
               ),
+              paragraph(
+                linkTo('Receipt', 'https://example.com/pay?amount={{event.payload.amount}}'),
+              ),
             ),
+          }),
+          action('hook', 'core.webhook.post', {
+            url: 'https://example.com/accounting?amount={{event.payload.amount}}',
+            body: {
+              amount: '{{event.payload.amount}}',
+              reference: 'payment-{{event.payload.amount}}',
+            },
           }),
         ],
       },
@@ -201,7 +211,14 @@ describe('automation emails', { timeout: 240_000 }, () => {
       stepId: 'mail',
       input: {
         subject: 'Paid 33,000.00 MNT',
-        body: 'Order total: 33,000.00 MNT\n\nQty 1 x 33,000.00 = 33,000.00',
+        body: 'Order total: 33,000.00 MNT\n\nQty 1 x 33,000.00 = 33,000.00\n\nReceipt https://example.com/pay?amount=3300000',
+      },
+    });
+    expect(trace[1]).toMatchObject({
+      stepId: 'hook',
+      input: {
+        url: 'https://example.com/accounting?amount=3300000',
+        body: { amount: 3_300_000, reference: 'payment-3300000' },
       },
     });
   });

@@ -10,12 +10,15 @@ import { loadReferences } from './references';
 import type { RunContext } from './runs';
 import { expressionText, render, renderText } from './templates';
 
-const TEXT_FIELD_TYPES = new Set(['text', 'longtext', 'email_body']);
+const DISPLAY_FIELD_TYPES = new Set(['longtext', 'email_body']);
 
-const textFieldKeys = (action?: string) =>
+const displayFieldKeys = (action?: string) =>
   new Set(
     (action ? coreAction(action)?.fields : undefined)
-      ?.filter((field) => TEXT_FIELD_TYPES.has(field.type) && !field.sameTypeAs)
+      ?.filter(
+        (field) =>
+          (DISPLAY_FIELD_TYPES.has(field.type) || field.displayText === true) && !field.sameTypeAs,
+      )
       .map((field) => field.key) ?? [],
   );
 
@@ -62,7 +65,7 @@ export const renderInput = async (
     input,
     { ...context, refs: await loadReferences(tx, input, context) },
     await orgTimezone(tx),
-    textFieldKeys(action),
+    displayFieldKeys(action),
   );
 
 export const renderActionInput = async (
@@ -71,7 +74,7 @@ export const renderActionInput = async (
   context: RunContext,
 ) => {
   const { key, document, plain } = splitInput(step.action, step.input);
-  const textKeys = textFieldKeys(step.action);
+  const textKeys = displayFieldKeys(step.action);
 
   if (key === null)
     return { input: await renderInput(tx, plain, context, step.action), html: null };
@@ -87,7 +90,9 @@ export const renderActionInput = async (
   const { html, body } = await renderDocument(
     fillDocument(
       parsed,
-      (expression, fallback) => expressionText(expression, filled, timeZone).trim() || fallback,
+      (expression, fallback, kind) =>
+        expressionText(expression, filled, timeZone, { formatMoney: kind === 'text' }).trim() ||
+        fallback,
     ),
     await appLink(tx, ''),
     ({ fallback }) => fallback ?? '',
