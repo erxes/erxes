@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { TRecordSectionProps } from 'erxes-ui';
+import { PanelField, type TRecordSectionProps } from 'erxes-ui';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
@@ -18,6 +18,13 @@ const Broken = () => {
 // A customer who isn't a candidate: the section has nothing to show.
 const NotACandidate = () => null;
 
+// A customer whose travel details nobody filled in yet: every row waits behind "Show empty fields".
+const EmptyRows = () => (
+  <PanelField label="Nationality" empty>
+    Add
+  </PanelField>
+);
+
 // The `./config` each plugin remote exposes.
 const CONFIGS: Record<string, unknown> = {
   'sales_ui/config': {
@@ -26,6 +33,7 @@ const CONFIGS: Record<string, unknown> = {
     recordSections: [
       { contentType: 'core:customer', title: 'Deals', icon: Icon, component: Deals },
       { contentType: 'core:company', title: 'Company deals', icon: Icon, component: Deals },
+      { contentType: 'core:company', title: 'Travel', icon: Icon, component: EmptyRows },
       { contentType: 'core:customer', title: '', icon: Icon, component: Deals },
       { contentType: 'core:customer', title: 'Candidate', icon: Icon, component: NotACandidate },
     ],
@@ -117,6 +125,16 @@ describe('plugin sections on a customer', () => {
     expect(headings(container)).not.toContain('Candidate');
   });
 
+  it('keeps a section whose rows are all empty, with the button that shows them', async () => {
+    const container = await renderSections('core:company');
+
+    const show = container.querySelector<HTMLElement>('section:not([hidden]) [aria-expanded]');
+
+    expect(container.textContent).not.toContain('Nationality');
+    await act(async () => show?.click());
+    expect(container.textContent).toContain('Nationality');
+  });
+
   it('names a section in the member’s language, from the text the plugin added', async () => {
     const { i18n, i18nReady } = await import('~/i18n');
 
@@ -136,7 +154,7 @@ describe('plugin sections on a customer', () => {
   it('shows a company only the sections for companies', async () => {
     const container = await renderSections('core:company');
 
-    expect(headings(container)).toEqual(['Company deals']);
+    expect(headings(container)).toEqual(['Company deals', 'Travel']);
     expect(container.textContent).toContain('deals of core:company c1');
   });
 });

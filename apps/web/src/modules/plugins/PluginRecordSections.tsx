@@ -20,17 +20,20 @@ import { usePlugins } from './usePlugins';
 
 /**
  * Hides the section around `body` while the plugin draws nothing in it (a customer who isn't a
- * candidate), so no heading stands over an empty space; it shows again once the plugin draws.
+ * candidate), so no heading stands over an empty space; it shows again once the plugin draws. A
+ * plugin whose rows are all empty draws nothing yet, but `PanelSection`'s "Show empty fields"
+ * stands after them, so the section stays.
  */
 const useHiddenWhileEmpty = (body: RefObject<HTMLElement | null>) =>
   useLayoutEffect(() => {
     const content = body.current;
+    const rows = content?.parentElement;
     const section = content?.closest('section');
 
-    if (!content || !section) return undefined;
+    if (!content || !rows || !section) return undefined;
 
     const update = () => {
-      section.hidden = !content.hasChildNodes();
+      section.hidden = !content.hasChildNodes() && !content.nextElementSibling;
     };
 
     update();
@@ -38,6 +41,7 @@ const useHiddenWhileEmpty = (body: RefObject<HTMLElement | null>) =>
     const observer = new MutationObserver(update);
 
     observer.observe(content, { childList: true });
+    observer.observe(rows, { childList: true });
 
     return () => observer.disconnect();
   }, [body]);
