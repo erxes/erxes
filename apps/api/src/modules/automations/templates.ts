@@ -107,10 +107,20 @@ const payloadCurrency = (context: Record<string, unknown>, field = 'currency') =
 
 type MoneyEscape = (formatted: string) => string;
 
-const formatMoneyText = (amount: number, currency: string | null, escapeMoney?: MoneyEscape) => {
-  const formatted = formatMinorAmount(amount, currency);
+const formatMoneyValue = (
+  value: unknown,
+  arg: string | number | undefined,
+  context: Record<string, unknown>,
+): string | null => {
+  if (value === null || value === undefined || value === '') return null;
 
-  return escapeMoney ? escapeMoney(formatted) : formatted;
+  const amount = typeof value === 'number' ? value : Number(value);
+
+  if (!Number.isFinite(amount)) return null;
+
+  const currency = typeof arg === 'string' && arg.trim() ? arg : payloadCurrency(context);
+
+  return formatMinorAmount(amount, currency);
 };
 
 /**
@@ -124,7 +134,6 @@ const FILTERS: Record<
     arg: string | number | undefined,
     timeZone: string,
     context: Record<string, unknown>,
-    escapeMoney?: MoneyEscape,
   ) => unknown
 > = {
   default: (value, arg) =>
@@ -146,17 +155,7 @@ const FILTERS: Record<
 
     return Number.isFinite(number) ? Number(number.toFixed(digits)) : value;
   },
-  money: (value, arg, _timeZone, context, escapeMoney) => {
-    if (value === null || value === undefined || value === '') return value;
-
-    const amount = typeof value === 'number' ? value : Number(value);
-
-    if (!Number.isFinite(amount)) return value;
-
-    const currency = typeof arg === 'string' && arg.trim() ? arg : payloadCurrency(context);
-
-    return formatMoneyText(amount, currency, escapeMoney);
-  },
+  money: (value, arg, _timeZone, context) => formatMoneyValue(value, arg, context) ?? value,
   add_days: (value, arg) => {
     const date = asDate(value);
 
@@ -207,11 +206,11 @@ const evaluateDetailed = (
   expression: string,
   context: Record<string, unknown>,
   timeZone: string,
-  escapeMoney?: MoneyEscape,
 ) => {
   const [path = '', ...filters] = expression.split('|');
   const name = path.trim();
   const applied: string[] = [];
+  let moneyFormatted = false;
   // `now` is the moment the step runs.
   let value: unknown = name === 'now' ? new Date().toISOString() : lookup(context, name);
 
@@ -222,18 +221,23 @@ const evaluateDetailed = (
     if (!filter || !apply) throw new Error(`Unknown filter "${raw.trim()}" in {{${expression}}}`);
 
     applied.push(filter.name);
-    value = apply(value, filter.arg, timeZone, context, escapeMoney);
+
+    if (filter.name === 'money') {
+      const formatted = formatMoneyValue(value, filter.arg, context);
+
+      if (formatted !== null) {
+        value = formatted;
+        moneyFormatted = true;
+      }
+    } else {
+      value = apply(value, filter.arg, timeZone, context);
+    }
   }
 
-  return { name, value, applied };
+  return { name, value, applied, moneyFormatted };
 };
 
-const formatEventMoney = (
-  name: string,
-  amount: number,
-  context: Record<string, unknown>,
-  escapeMoney?: MoneyEscape,
-) => {
+const formatEventMoney = (name: string, amount: number, context: Record<string, unknown>) => {
   if (!name.startsWith(PAYLOAD_PREFIX) || !Number.isFinite(amount)) return null;
 
   const eventType = valueAt(context, 'event.type');
@@ -247,7 +251,7 @@ const formatEventMoney = (
   const currency =
     'currency' in spec ? spec.currency : payloadCurrency(context, spec.currencyField);
 
-  return formatMoneyText(amount, currency, escapeMoney);
+  return formatMinorAmount(amount, currency);
 };
 
 export const expressionText = (
@@ -260,29 +264,34 @@ export const expressionText = (
     name,
     value: found,
     applied,
-  } = evaluateDetailed(expression, context, timeZone, formatMoney ? escapeMoney : undefined);
+    moneyFormatted,
+  } = evaluateDetailed(expression, context, timeZone);
 
   if (found === undefined || found === null) return '';
 
-  if (typeof found === 'string') return found;
+  const finalize = (text: string, formatted: boolean) =>
+    formatted && formatMoney && escapeMoney ? escapeMoney(text) : text;
+
+  if (typeof found === 'string') return finalize(found, moneyFormatted);
 
   if (
     formatMoney &&
     typeof found === 'number' &&
     applied.every((filter) => PASSTHROUGH_FILTERS.has(filter))
   ) {
-    const formatted = formatEventMoney(name, found, context, escapeMoney);
+    const formatted = formatEventMoney(name, found, context);
 
-    if (formatted !== null) return formatted;
+    if (formatted !== null) return finalize(formatted, true);
   }
 
-  return typeof found === 'number' || typeof found === 'boolean'
-    ? String(found)
-    : JSON.stringify(found);
+  const text =
+    typeof found === 'number' || typeof found === 'boolean' ? String(found) : JSON.stringify(found);
+
+  return finalize(text, moneyFormatted);
 };
 
 const URL_BREAK = /[\s<>"'`|]/g;
-const URL_START = /(?:^|[([=])(?:https?:\/\/|mailto:|tel:)/i;
+const URL_START = /(?:^|[^a-z0-9+.-])(?:https?:\/\/|mailto:|tel:)/i;
 
 /** Updates whether the end of `text` sits inside an inline URL span. */
 export const advanceUrlState = (inUrl: boolean, text: string): boolean => {

@@ -97,6 +97,9 @@ describe('automation money formatting', () => {
         paid,
       ),
     ).toBe('Paid 33,000.00 MNT; https://example.com/pay?amount=3300000');
+    expect(renderText('Pay:https://example.com/pay?amount={{event.payload.amount}}', paid)).toBe(
+      'Pay:https://example.com/pay?amount=3300000',
+    );
     expect(
       renderText(
         '<https://example.com/pay?amount={{event.payload.amount}}|Paid {{event.payload.amount}} MNT>',
@@ -228,6 +231,19 @@ describe('automation money formatting', () => {
     expect(renderText('*Paid* {{event.payload.amount | money}}', paid, 'UTC', md)).toBe(
       '*Paid* 33,000\\.00',
     );
+
+    const usdSmall = {
+      event: { type: 'core.payment.paid', payload: { amount: 1250, currency: 'USD' } },
+      subject: { note: 'v1.2' },
+    };
+
+    expect(renderText('{{event.payload.amount | money | number}}', usdSmall, 'UTC', md)).toBe(
+      '12\\.5',
+    );
+    expect(renderText('{{event.payload.amount | money | round: 0}}', usdSmall, 'UTC', md)).toBe(
+      '13',
+    );
+    expect(renderText('{{subject.note | money}}', usdSmall, 'UTC', md)).toBe('v1.2');
     expect(
       renderText(
         '*Refund* {{event.payload.amount}}',
