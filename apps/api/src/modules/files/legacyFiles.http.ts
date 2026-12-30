@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { config } from '~/config';
 import { notFound } from '~/http/errors';
-import { imageAddress } from './cloudflare';
+import { imageAddress, MAX_IMAGE_WIDTH } from './cloudflare';
 import { canShowInline, isCoreKey, storage } from './storage';
 
 /**
@@ -23,7 +23,7 @@ const Query = z.object({
     // A plain object key: printable, no traversal, no leading slash.
     .regex(/^[^/\\][\x20-\x7e -￿]*$/)
     .refine((key) => !key.includes('..') && !isCoreKey(key)),
-  width: z.coerce.number().int().min(1).max(4096).optional(),
+  width: z.coerce.number().int().min(1).max(MAX_IMAGE_WIDTH).optional(),
   inline: z.enum(BOOLEAN_STRINGS).optional(),
   name: z.string().max(255).optional(),
 });
