@@ -131,7 +131,10 @@ const setTitle = appAction<TelegramKeys, z.output<typeof TitleInput>>({
   key: 'set_chat_title',
   label: 'Rename a chat',
   description: 'Change the title of a group or channel where the bot is an admin',
-  fields: [groupField, { key: 'title', label: 'New title', type: 'text', required: true }],
+  fields: [
+    groupField,
+    { key: 'title', label: 'New title', type: 'text', required: true, displayText: true },
+  ],
   input: TitleInput,
   run: ({ client: bot, input }) =>
     done(call(bot, 'setChatTitle', z.literal(true), { chat_id: input.chatId, title: input.title })),
@@ -152,6 +155,7 @@ const setDescription = appAction<TelegramKeys, z.output<typeof DescriptionInput>
       label: 'New description',
       type: 'longtext',
       required: false,
+      displayText: true,
       description: 'Up to 255 characters. Blank: no description.',
     },
   ],

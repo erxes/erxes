@@ -56,7 +56,7 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
       { key: 'userIds', label: 'Members', type: 'members', required: false },
       { key: 'owner', label: "Also the record's owner", type: 'boolean', required: false },
       { key: 'title', label: 'Title', type: 'text', required: true, displayText: true },
-      { key: 'body', label: 'Message', type: 'longtext', required: false },
+      { key: 'body', label: 'Message', type: 'longtext', required: false, displayText: true },
       {
         key: 'link',
         label: 'Link',

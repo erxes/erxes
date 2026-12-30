@@ -5,22 +5,25 @@ import { renderDocument } from '~/modules/email/document';
 import { appLink } from '~/modules/email/email';
 import { coreAction } from './actions/catalog';
 import { checked } from './actions/context';
+import { findPluginAction } from './actions/plugin';
 import { fillDocument, isDocument, placeholdersIn } from './emailDocument';
 import { loadReferences } from './references';
 import type { RunContext } from './runs';
 import { expressionText, render, renderText } from './templates';
 
-const DISPLAY_FIELD_TYPES = new Set(['longtext', 'email_body']);
+const displayFieldKeys = async (tx: Db, action?: string) => {
+  const fields = action
+    ? (coreAction(action)?.fields ?? (await findPluginAction(tx, action))?.action.fields)
+    : undefined;
 
-const displayFieldKeys = (action?: string) =>
-  new Set(
-    (action ? coreAction(action)?.fields : undefined)
+  return new Set(
+    fields
       ?.filter(
-        (field) =>
-          (DISPLAY_FIELD_TYPES.has(field.type) || field.displayText === true) && !field.sameTypeAs,
+        (field) => (field.type === 'email_body' || field.displayText === true) && !field.sameTypeAs,
       )
       .map((field) => field.key) ?? [],
   );
+};
 
 const splitInput = (action: string, input: Record<string, unknown>) => {
   const key = coreAction(action)?.fields.find((field) => field.type === 'email_body')?.key;
@@ -65,7 +68,7 @@ export const renderInput = async (
     input,
     { ...context, refs: await loadReferences(tx, input, context) },
     await orgTimezone(tx),
-    displayFieldKeys(action),
+    await displayFieldKeys(tx, action),
   );
 
 export const renderActionInput = async (
@@ -74,10 +77,11 @@ export const renderActionInput = async (
   context: RunContext,
 ) => {
   const { key, document, plain } = splitInput(step.action, step.input);
-  const textKeys = displayFieldKeys(step.action);
 
   if (key === null)
     return { input: await renderInput(tx, plain, context, step.action), html: null };
+
+  const textKeys = await displayFieldKeys(tx, step.action);
 
   const parsed = checked(AutomationEmailDocument, document);
   const timeZone = await orgTimezone(tx);

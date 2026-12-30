@@ -117,7 +117,7 @@ const sendMessage = appAction<WebhookKeys, z.output<typeof SendInput>>({
   label: 'Send a message',
   description: "Posts a message to the app's incoming webhook",
   fields: [
-    { key: 'text', label: 'Message', type: 'longtext', required: true },
+    { key: 'text', label: 'Message', type: 'longtext', required: true, displayText: true },
     { key: 'name', label: 'Sender name', type: 'text', required: false, placeholder: 'erxes' },
   ],
   input: SendInput,

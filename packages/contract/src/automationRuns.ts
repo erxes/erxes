@@ -82,6 +82,12 @@ export const ActionField = z
     /** The key of a `data_field` input: this value takes that field's type (a date, a choice …). */
     sameTypeAs: z.string().optional(),
     /**
+     * Human-readable copy (message body, subject, title, note, caption): schema-declared
+     * minor-unit money fields format into major units outside URLs unless a filter says otherwise.
+     * Machine-readable inputs (URLs, JSON, file contents, ids) leave this unset.
+     */
+    displayText: z.boolean().optional(),
+    /**
      * A `plugin_record` input's records (`pipeline`): web lists them from
      * `GET <api.url>/automations/records/<recordType>`, which answers `[{ value, label }]`,
      * and offers the run's values of that `recordType` (the trigger's task, a created deal).

@@ -192,6 +192,27 @@ describe('automation emails', { timeout: 240_000 }, () => {
               reference: 'payment-{{event.payload.amount}}',
             },
           }),
+          action('plain', 'core.email.send', {
+            to: 'buyer@mail.mn',
+            subject: 'Receipt',
+            body: 'Paid {{event.payload.amount}} MNT; https://example.com/pay?amount={{event.payload.amount}}',
+          }),
+          action('slack', 'slack.send_message', {
+            channelId: 'C0123456789',
+            text: '<https://example.com/pay?amount={{event.payload.amount}}|Paid {{event.payload.amount}} MNT>',
+          }),
+          action('file', 'github.create_file', {
+            owner: 'acme',
+            repository: 'ledger',
+            path: 'pay.json',
+            message: 'Record payment',
+            content: '{"amount": {{event.payload.amount}}}',
+          }),
+          action('album', 'telegram.send_album', {
+            chatId: '12345',
+            files:
+              'https://example.com/a.jpg?amount={{event.payload.amount}}\nhttps://example.com/b.jpg?amount={{event.payload.amount}}',
+          }),
         ],
       },
     });
@@ -219,6 +240,30 @@ describe('automation emails', { timeout: 240_000 }, () => {
       input: {
         url: 'https://example.com/accounting?amount=3300000',
         body: { amount: 3_300_000, reference: 'payment-3300000' },
+      },
+    });
+    expect(trace[2]).toMatchObject({
+      stepId: 'plain',
+      input: {
+        body: 'Paid 33,000.00 MNT; https://example.com/pay?amount=3300000',
+      },
+    });
+    expect(trace[3]).toMatchObject({
+      stepId: 'slack',
+      input: {
+        text: '<https://example.com/pay?amount=3300000|Paid 33,000.00 MNT>',
+      },
+    });
+    expect(trace[4]).toMatchObject({
+      stepId: 'file',
+      input: {
+        content: '{"amount": 3300000}',
+      },
+    });
+    expect(trace[5]).toMatchObject({
+      stepId: 'album',
+      input: {
+        files: 'https://example.com/a.jpg?amount=3300000\nhttps://example.com/b.jpg?amount=3300000',
       },
     });
   });

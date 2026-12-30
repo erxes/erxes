@@ -71,7 +71,7 @@ const sendMessage = appAction<DiscordKeys, z.output<typeof SendInput>>({
       placeholder: '123456789012345678',
       description: 'In Discord, with Developer Mode on: right-click the channel › Copy Channel ID',
     },
-    { key: 'text', label: 'Message', type: 'longtext', required: true },
+    { key: 'text', label: 'Message', type: 'longtext', required: true, displayText: true },
   ],
   outputs: [{ key: 'messageId', label: 'Message id', type: 'text' }],
   input: SendInput,

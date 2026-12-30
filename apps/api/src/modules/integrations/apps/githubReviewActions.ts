@@ -79,6 +79,7 @@ export const reviewPullRequest = appAction<GithubKeys, z.output<typeof CreateInp
       label: 'Text',
       type: 'longtext',
       required: false,
+      displayText: true,
       description: 'Needed to request changes or comment',
     },
     {
@@ -187,7 +188,7 @@ export const editReview = appAction<GithubKeys, z.output<typeof UpdateInput>>({
     ...REPO_FIELDS,
     PULL_NUMBER,
     REVIEW_ID,
-    { key: 'body', label: 'Text', type: 'longtext', required: true },
+    { key: 'body', label: 'Text', type: 'longtext', required: true, displayText: true },
   ],
   outputs: [...REVIEW_OUTPUTS],
   input: UpdateInput,

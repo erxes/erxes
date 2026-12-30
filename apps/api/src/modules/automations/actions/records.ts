@@ -62,7 +62,13 @@ export const RECORD_ACTIONS: CoreAction[] = [
         ],
       },
       { key: 'ownerId', label: 'Owner', type: 'members', required: false },
-      { key: 'description', label: 'Description', type: 'longtext', required: false },
+      {
+        key: 'description',
+        label: 'Description',
+        type: 'longtext',
+        required: false,
+        displayText: true,
+      },
     ],
     run: async (ctx) => {
       const id = needSubject(ctx, 'customer');
@@ -80,7 +86,13 @@ export const RECORD_ACTIONS: CoreAction[] = [
     fields: [
       { key: 'primaryName', label: 'Name', type: 'text', required: false },
       { key: 'ownerId', label: 'Owner', type: 'members', required: false },
-      { key: 'description', label: 'Description', type: 'longtext', required: false },
+      {
+        key: 'description',
+        label: 'Description',
+        type: 'longtext',
+        required: false,
+        displayText: true,
+      },
     ],
     run: async (ctx) => {
       const id = needSubject(ctx, 'company');
@@ -123,7 +135,7 @@ export const RECORD_ACTIONS: CoreAction[] = [
     label: 'Add a note',
     description: "Write a note on the customer's or company's timeline",
     subject: 'any',
-    fields: [{ key: 'body', label: 'Note', type: 'longtext', required: true }],
+    fields: [{ key: 'body', label: 'Note', type: 'longtext', required: true, displayText: true }],
     run: async (ctx) => {
       if (!ctx.subject)
         throw fail(

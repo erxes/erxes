@@ -46,13 +46,9 @@ export type CoreAction = ActionSpec & {
 /** The options of a `select` input. */
 export type ActionChoices = NonNullable<ActionInfo['fields'][number]['options']>;
 
-/** One input of a core action; `displayText` opts a single-line `text` field into human copy formatting. */
-type CoreActionField = ActionInfo['fields'][number] & { displayText?: true };
-
 /** What an action is, apart from its type and how it runs. */
-export type ActionSpec = Pick<ActionInfo, 'label' | 'description' | 'subject'> & {
-  fields: CoreActionField[];
-} & Partial<Pick<ActionInfo, 'outputs'>> & {
+export type ActionSpec = Pick<ActionInfo, 'label' | 'description' | 'subject' | 'fields'> &
+  Partial<Pick<ActionInfo, 'outputs'>> & {
     /** Problems with the step's input found when the automation is saved, beyond required fields. */
     check?: (input: Record<string, unknown>) => string[];
     /** Options of its `select` inputs, by key, read from the organisation (its programmes). */

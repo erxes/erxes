@@ -51,7 +51,7 @@ const coreInfo = (action: CoreAction, connections: Connections, choices: Choices
     integration: action.integration?.key ?? null,
     integrationName: action.integration?.name ?? null,
     subject: action.subject,
-    fields: action.fields.map(({ displayText: _displayText, ...field }) => {
+    fields: action.fields.map((field) => {
       if (field.type === 'connection') return { ...field, options: connected };
 
       const options = chosen[field.key];

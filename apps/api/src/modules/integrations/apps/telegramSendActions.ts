@@ -37,6 +37,7 @@ const captionField: ActionField = {
   label: 'Caption',
   type: 'longtext',
   required: false,
+  displayText: true,
 };
 
 const captionFields = [captionField, formattingField];
@@ -55,7 +56,7 @@ const sendMessage = appAction<TelegramKeys, z.output<typeof MessageInput>>({
   description: 'The bot sends a message to a chat',
   fields: [
     chatField(),
-    { key: 'text', label: 'Message', type: 'longtext', required: true },
+    { key: 'text', label: 'Message', type: 'longtext', required: true, displayText: true },
     formattingField,
     buttonsField,
     { key: 'noPreview', label: 'Hide link previews', type: 'boolean', required: false },

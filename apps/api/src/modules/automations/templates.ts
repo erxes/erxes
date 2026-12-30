@@ -262,12 +262,68 @@ export const expressionText = (
     : JSON.stringify(found);
 };
 
+const URL_CONT = /^(?:\{\{[^{}]*\}\}|[^\s<>"'`|])+/;
+const URL_SPAN = /(?:https?:\/\/|mailto:|tel:)(?:\{\{[^{}]*\}\}|[^\s<>"'`|])*/gi;
+
 export const replaceExpressions = (value: string, fill: (expression: string) => string) =>
   value.replace(PART, (_match, expression: string) => fill(expression));
 
-/** Renders a human-readable string, formatting even a single whole placeholder as text. */
+/**
+ * Replaces placeholders in human-readable text, passing `'attr'` inside inline URLs so
+ * machine parameters stay raw while surrounding prose formats as `'text'`.
+ */
+export const replaceTextExpressions = (
+  value: string,
+  fill: (expression: string, kind: 'text' | 'attr') => string,
+  continuesUrl = false,
+): { text: string; inUrl: boolean } => {
+  if (!value) return { text: '', inUrl: continuesUrl };
+
+  let offset = 0;
+  let output = '';
+
+  if (continuesUrl) {
+    const rest = URL_CONT.exec(value)?.[0];
+
+    if (rest) {
+      output += replaceExpressions(rest, (expression) => fill(expression, 'attr'));
+      offset = rest.length;
+
+      if (offset === value.length) return { text: output, inUrl: true };
+    }
+  }
+
+  const base = offset;
+  let inUrl = false;
+
+  for (const match of value.slice(base).matchAll(URL_SPAN)) {
+    const start = base + match.index;
+    const end = start + match[0].length;
+
+    if (start > offset) {
+      output += replaceExpressions(value.slice(offset, start), (expression) =>
+        fill(expression, 'text'),
+      );
+    }
+
+    output += replaceExpressions(match[0], (expression) => fill(expression, 'attr'));
+    offset = end;
+    inUrl = end === value.length;
+  }
+
+  if (offset < value.length) {
+    output += replaceExpressions(value.slice(offset), (expression) => fill(expression, 'text'));
+    inUrl = false;
+  }
+
+  return { text: output, inUrl };
+};
+
+/** Renders a human-readable string, formatting prose outside inline URLs. */
 export const renderText = (value: string, context: Record<string, unknown>, timeZone = 'UTC') =>
-  replaceExpressions(value, (expression) => expressionText(expression, context, timeZone));
+  replaceTextExpressions(value, (expression, kind) =>
+    expressionText(expression, context, timeZone, { formatMoney: kind === 'text' }),
+  ).text;
 
 /**
  * Fills `{{path | filter}}` placeholders from the run's context. A string that
