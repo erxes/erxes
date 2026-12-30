@@ -20,6 +20,7 @@ import {
 } from 'erxes-ui/modules/blocks/constant/imageProps';
 import { useBlockEditorEditable } from 'erxes-ui/modules/blocks/hooks/useBlockEditorEditable';
 import { useImageZoom } from 'erxes-ui/modules/blocks/hooks/useImageZoom';
+import { imageAlt, ownAltOf } from 'erxes-ui/modules/blocks/utils/imageAlt';
 import { parseImageElement } from 'erxes-ui/modules/blocks/utils/parseImageElement';
 import { ImageExternalHtml } from './ImageExternalHtml';
 import { MediaBlockWrapper } from './MediaBlockWrapper';
@@ -48,7 +49,7 @@ const ImageLightbox = ({ block, src }: Pick<ImageRenderProps, 'block'> & { src: 
         </Dialog.Title>
         <img
           src={src}
-          alt={block.props.caption || block.props.name || ''}
+          alt={imageAlt(block.props)}
           className="max-h-lightbox max-w-lightbox rounded object-contain shadow-2xl"
         />
       </Dialog.Content>
@@ -78,7 +79,7 @@ const CustomImagePreview: FC<Pick<ImageRenderProps, 'block' | 'editor'>> = ({ bl
       )}
       style={{ '--image-ratio': aspectRatio }}
       src={src}
-      alt={block.props.caption || block.props.name || ''}
+      alt={imageAlt(block.props)}
       draggable={false}
       onLoad={(event) => {
         const { naturalWidth, naturalHeight } = event.currentTarget;
@@ -206,7 +207,9 @@ export const customImageBlock = createReactBlockSpec(customImageBlockConfig, {
   toExternalHTML: ImageExternalHtml,
   parse: (element) => {
     if (element instanceof HTMLImageElement) {
-      return element.closest('figure') ? undefined : parseImageElement(element, element);
+      return element.closest('figure')
+        ? undefined
+        : { ...parseImageElement(element, element), alt: ownAltOf(element) };
     }
 
     if (element.tagName === 'FIGURE') {
@@ -214,9 +217,12 @@ export const customImageBlock = createReactBlockSpec(customImageBlockConfig, {
 
       if (!img) return undefined;
 
+      const caption = element.querySelector('figcaption')?.textContent || undefined;
+
       return {
         ...parseImageElement(element, img),
-        caption: element.querySelector('figcaption')?.textContent || undefined,
+        caption,
+        alt: ownAltOf(img, caption),
         textAlignment: getImageAlignment(element.getAttribute('data-text-alignment')),
       };
     }

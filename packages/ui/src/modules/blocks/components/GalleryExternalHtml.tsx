@@ -8,6 +8,7 @@ import {
   parseGalleryLayout,
   type GalleryLayout,
 } from 'erxes-ui/modules/blocks/utils/galleryImages';
+import { imageAlt } from 'erxes-ui/modules/blocks/utils/imageAlt';
 
 // Exported HTML is read without erxes-ui's stylesheet, so it carries its layout inline.
 const GRID_IMAGE_STYLE: CSSProperties = {
@@ -62,7 +63,7 @@ export const GalleryExternalHtml = ({ block }: GalleryRenderProps) => {
           <figure key={key} style={itemStyle}>
             <img
               src={readImage(image.url)}
-              alt={image.caption ?? ''}
+              alt={imageAlt(image)}
               style={imageStyle}
               data-watermark={watermark}
             />
@@ -72,7 +73,7 @@ export const GalleryExternalHtml = ({ block }: GalleryRenderProps) => {
           <img
             key={key}
             src={readImage(image.url)}
-            alt=""
+            alt={imageAlt(image)}
             style={imageStyle}
             data-watermark={watermark}
           />

@@ -2,6 +2,7 @@ import { createReactBlockSpec } from '@blocknote/react';
 import { galleryBlockConfig } from 'erxes-ui/modules/blocks/constant/galleryBlockConfig';
 import { getWatermark } from 'erxes-ui/modules/blocks/constant/imageProps';
 import { parseGalleryLayout, type GalleryImage } from 'erxes-ui/modules/blocks/utils/galleryImages';
+import { ownAltOf } from 'erxes-ui/modules/blocks/utils/imageAlt';
 import { GalleryBlockContent } from './GalleryBlockContent';
 import { GalleryExternalHtml } from './GalleryExternalHtml';
 
@@ -14,13 +15,12 @@ const parseGalleryElement = (element: HTMLElement) => {
       const img = el.querySelector('img');
 
       if (img?.src) {
-        images.push({
-          url: img.src,
-          caption: el.querySelector('figcaption')?.textContent ?? undefined,
-        });
+        const caption = el.querySelector('figcaption')?.textContent ?? undefined;
+
+        images.push({ url: img.src, caption, alt: ownAltOf(img, caption) });
       }
     } else if (el instanceof HTMLImageElement && !el.closest('figure') && el.src) {
-      images.push({ url: el.src });
+      images.push({ url: el.src, alt: ownAltOf(el) });
     }
   });
 

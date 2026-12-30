@@ -1,9 +1,17 @@
 import { z } from 'zod';
 import { jsonOf } from 'erxes-ui/utils/json';
 
-const galleryImageSchema = z.object({ url: z.string(), caption: z.string().optional() });
+const galleryImageSchema = z.object({
+  url: z.string(),
+  caption: z.string().optional(),
+  /** What the image shows, in words; the caption stands in without one. */
+  alt: z.string().optional(),
+});
 
 export type GalleryImage = z.infer<typeof galleryImageSchema>;
+
+/** The words of a gallery's image; empty when it has none. */
+export type GalleryImageText = { caption: string; alt: string };
 
 /** A gallery block stores its images as a JSON string prop; anything unreadable is no images. */
 export const parseGalleryImages = (raw: string): GalleryImage[] => {
