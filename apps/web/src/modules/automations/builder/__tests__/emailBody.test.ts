@@ -1,8 +1,14 @@
-import { type ActionInfo, type AutomationStep, BROADCAST_PLACEHOLDERS } from '@erxes/core-contract';
+import {
+  type ActionInfo,
+  type AutomationStep,
+  BROADCAST_PLACEHOLDERS,
+  CORE_EVENT_TYPES,
+  payloadFields,
+} from '@erxes/core-contract';
 import { describe, expect, it } from 'vite-plus/test';
 import type { EmailNode } from '~/modules/email/emailDocument';
-import { emailBodyDocument, templateDocument, type TemplateTarget } from '../emailBody';
-import { flowProblems } from '../flowChecks';
+import { emailBodyDocument, itemsTable, templateDocument, type TemplateTarget } from '../emailBody';
+import { eventDataFields, flowProblems } from '../flowChecks';
 import { describeStep } from '../flowText';
 
 const fields: TemplateTarget['fields'] = [
@@ -132,6 +138,35 @@ describe('an automation email’s message', () => {
       ],
     });
     expect(emailBodyDocument('', fields)).toBeNull();
+  });
+});
+
+/** What each cell of a table's row holds. */
+const cells = (row?: EmailNode) => row?.content?.map((cell) => cell.content?.[0]?.content?.[0]);
+
+describe('a list of objects in an email', () => {
+  const paid = CORE_EVENT_TYPES.find(({ type }) => type === 'core.payment.paid');
+
+  const paidFields = eventDataFields({
+    label: 'Invoice paid',
+    fields: paid && 'payload' in paid ? payloadFields(paid.payload) : [],
+  });
+
+  it('becomes a table: a heading per column and a row of each item’s fields', () => {
+    const table = itemsTable('event.payload.lines', paidFields);
+    const [headings, row] = table?.content ?? [];
+
+    expect(cells(headings)).toEqual(['Product', 'Quantity', 'Unit price', 'Amount'].map(text));
+    expect(cells(row)).toEqual([
+      variable('event.payload.lines.*.name', 'Product'),
+      variable('event.payload.lines.*.quantity', 'Quantity'),
+      variable('event.payload.lines.*.unitPrice', 'Unit price'),
+      variable('event.payload.lines.*.amount', 'Amount'),
+    ]);
+  });
+
+  it('leaves a single value a field', () => {
+    expect(itemsTable('event.payload.amount', paidFields)).toBeNull();
   });
 });
 

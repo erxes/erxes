@@ -294,6 +294,7 @@
     "delete": "Delete table",
     "background": "Background color",
     "no-color": "No color",
+    "repeats": "This row repeats for every item in the list",
     "scope": {
       "label": "Paint",
       "cell": "Cell",

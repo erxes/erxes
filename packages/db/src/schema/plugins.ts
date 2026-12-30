@@ -25,6 +25,7 @@ interface StoredDataField {
   label: string;
   type: (typeof AUTOMATION_FIELD_TYPES)[number];
   recordType?: string;
+  items?: { key: string; label: string; type: (typeof AUTOMATION_FIELD_TYPES)[number] }[];
 }
 
 /** A relation of a plugin's manifest (`PluginRelation` in the contract). */

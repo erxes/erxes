@@ -8,7 +8,7 @@ import { TemplatePicker } from '~/modules/email/TemplatePicker';
 import type { ActionInputProps } from './actionFieldSelects';
 import { InsertData } from './DataPicker';
 import { isInsertable } from './dataSources';
-import { emailBodyDocument, fieldOf, templateDocument } from './emailBody';
+import { emailBodyDocument, fieldOf, itemsTable, templateDocument } from './emailBody';
 import { useDataDrop } from './useDataDrop';
 
 const useBodyDraft = ({
@@ -36,8 +36,12 @@ export const EmailBodyInput = (props: ActionInputProps) => {
   const [picking, setPicking] = useState(false);
   const { content, change } = useBodyDraft(props);
 
-  const insert = (path: string, at?: Range | null) =>
-    editor.current?.insertField(fieldOf(path, dataFields), at);
+  const insert = (path: string, at?: Range | null) => {
+    const table = itemsTable(path, dataFields);
+
+    if (table) editor.current?.insertTable(table, at);
+    else editor.current?.insertField(fieldOf(path, dataFields), at);
+  };
 
   const {
     dropping,
@@ -67,7 +71,9 @@ export const EmailBodyInput = (props: ActionInputProps) => {
         value={content}
         onChange={change}
         disabled={disabled}
-        fields={dataFields.filter(isInsertable).map(({ path, label }) => ({ id: path, label }))}
+        fields={dataFields
+          .filter((item) => isInsertable(item) && !item.items)
+          .map(({ path, label }) => ({ id: path, label }))}
       >
         {!disabled && (
           <div className="flex items-center justify-end">

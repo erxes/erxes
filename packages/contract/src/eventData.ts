@@ -34,6 +34,8 @@ const Stage = (title: string) =>
     .nullable();
 
 const InvoiceLineEvent = InvoiceLine.extend({
+  name: InvoiceLine.shape.name.meta({ title: 'Product' }),
+  quantity: InvoiceLine.shape.quantity.meta({ title: 'Quantity' }),
   unitPrice: InvoiceLine.shape.unitPrice.meta({
     title: 'Unit price',
     money: { currencyField: 'currency' },
@@ -45,6 +47,7 @@ const InvoiceLineEvent = InvoiceLine.extend({
 });
 
 const MethodShareEvent = MethodShare.extend({
+  method: MethodShare.shape.method.meta({ title: 'Method' }),
   amount: MethodShare.shape.amount.meta({
     title: 'Amount',
     money: { currencyField: 'currency' },

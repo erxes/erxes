@@ -3,6 +3,7 @@ import { StyleExtension } from '@maily-to/core/extensions';
 import type { Command, EditorState } from '@tiptap/pm/state';
 import { isInTable, selectedRect } from '@tiptap/pm/tables';
 import type { Editor, Range } from '@tiptap/react';
+import type { EmailNode } from './emailDocument';
 
 const CELL = 'border: 1px solid #e5e7eb; padding: 8px 12px; text-align: left; vertical-align: top;';
 
@@ -41,25 +42,47 @@ export const EmailTableStyle = StyleExtension.extend({
   },
 });
 
-/** Maily's "/table", with a line under a table that ends the email: a place to go on writing. */
+/** A line under the table the cursor is in when it ends the email: a place to go on writing. */
+const addLineAfter = ({ state, commands }: Editor) => {
+  if (!isInTable(state)) return;
+
+  const { table, tableStart } = selectedRect(state);
+  const after = tableStart + table.content.size + 1;
+
+  if (state.doc.resolve(after).nodeAfter) return;
+
+  commands.insertContentAt(after, { type: 'paragraph' }, { updateSelection: false });
+};
+
+/** Puts a filled table where the cursor is. */
+export const insertTable = (editor: Editor, table: EmailNode) => {
+  editor.commands.insertContent(table);
+  addLineAfter(editor);
+};
+
+/** Whether the row the cursor is in reads a list's items, so it is sent once for each of them. */
+export const isRepeatedRow = (state: EditorState) => {
+  if (!isInTable(state)) return false;
+
+  const { table, top } = selectedRect(state);
+  let repeated = false;
+
+  table.child(top).descendants(({ type, attrs }) => {
+    if (type.name === 'variable' && String(attrs.id).includes('.*.')) repeated = true;
+  });
+
+  return repeated;
+};
+
+/** Maily's "/table", with a line under a table that ends the email. */
 export const tableBlock = {
   title: mailyTable.title,
   description: mailyTable.description,
   icon: mailyTable.icon,
   searchTerms: mailyTable.searchTerms,
   command: (at: { editor: Editor; range: Range }) => {
-    const { editor } = at;
-
     mailyTable.command?.(at);
-
-    if (!isInTable(editor.state)) return;
-
-    const { table, tableStart } = selectedRect(editor.state);
-    const after = tableStart + table.content.size + 1;
-
-    if (editor.state.doc.resolve(after).nodeAfter) return;
-
-    editor.commands.insertContentAt(after, { type: 'paragraph' }, { updateSelection: false });
+    addLineAfter(at.editor);
   },
 };
 

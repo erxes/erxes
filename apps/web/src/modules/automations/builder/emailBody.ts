@@ -50,6 +50,49 @@ const textDocument = (text: string, fields: FieldInfo[]): EmailNode => ({
   })),
 });
 
+const cellNode = (type: 'tableHeader' | 'tableCell', content: EmailNode, isNumber: boolean) => ({
+  type,
+  content: [
+    {
+      type: 'paragraph',
+      ...(isNumber && { attrs: { style: 'text-align:right' } }),
+      content: [content],
+    },
+  ],
+});
+
+/**
+ * A list of objects (an order's lines) as a table: a heading per column and one row, which core
+ * repeats for every item. Null for any other value.
+ */
+export const itemsTable = (path: string, fields: FieldInfo[]): EmailNode | null => {
+  const list = fields.find((field) => field.path === path);
+
+  if (!list?.items) return null;
+
+  return {
+    type: 'table',
+    content: [
+      {
+        type: 'tableRow',
+        content: list.items.map(({ label, type }) =>
+          cellNode('tableHeader', { type: 'text', text: label }, type === 'number'),
+        ),
+      },
+      {
+        type: 'tableRow',
+        content: list.items.map(({ key, label, type }) =>
+          cellNode(
+            'tableCell',
+            fieldNode({ id: `${path}.*.${key}`, label }, null),
+            type === 'number',
+          ),
+        ),
+      },
+    ],
+  };
+};
+
 export const emailBodyDocument = (value: unknown, fields: FieldInfo[]) => {
   if (isEmailDocument(value)) return value;
 
