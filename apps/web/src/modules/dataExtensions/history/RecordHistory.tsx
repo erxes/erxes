@@ -2,8 +2,9 @@ import type { DataExtensionChange, DataExtensionField } from '@erxes/core-contra
 import { orpc } from '@erxes/core-contract/client';
 import { IconClockEdit } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Button, Empty, RelativeDateDisplay, Spinner } from 'erxes-ui';
+import { Empty, RelativeDateDisplay } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { ListEnd } from '~/components/ListEnd';
 import { QueryState } from '~/components/QueryState';
 import { forwardPaging } from '~/lib/cursorList';
 import { useFields } from '../dataQueries';
@@ -54,7 +55,7 @@ const NoHistory = () => {
   );
 };
 
-/** Who changed a record's values, when and from what, newest first; older ones load on demand. */
+/** Who changed a record's values, when and from what, newest first; older ones load as the list scrolls. */
 export const RecordHistory = ({
   recordType,
   recordId,
@@ -62,7 +63,6 @@ export const RecordHistory = ({
   recordType: string;
   recordId: string;
 }) => {
-  const { t } = useTranslation('data', { keyPrefix: 'history' });
   // The fields' options and links, so changes read as labels and names, not stored values.
   const { fields } = useFields(recordType);
 
@@ -88,17 +88,7 @@ export const RecordHistory = ({
                 <Entry key={entry.id} entry={entry} fields={fields} />
               ))}
           </ul>
-          {history.hasNextPage && (
-            <Button
-              variant="outline"
-              className="self-center"
-              disabled={history.isFetchingNextPage}
-              onClick={() => void history.fetchNextPage()}
-            >
-              {history.isFetchingNextPage && <Spinner size="sm" />}
-              {t('more', 'Show older changes')}
-            </Button>
-          )}
+          <ListEnd pages={history} />
         </div>
       )}
     </QueryState>

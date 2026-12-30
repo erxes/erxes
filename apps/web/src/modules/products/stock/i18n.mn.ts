@@ -31,7 +31,6 @@ export const mn: typeof en = {
     'title-in': '{{place}} дахь хөдөлгөөн',
     'all-places': 'Бүх байршил',
     empty: 'Хөдөлгөөн алга.',
-    older: 'Өмнөхийг харах',
     reserved: '{{count}} захиалагдсан',
     coming: '{{count}} ирж буй',
     documents: {

@@ -209,7 +209,7 @@ export const BalanceSection = ({
         <BalanceValue points={balance.balance} pointValue={program.pointValue} />
       </PanelField>
       {balance.balance < 0 && (
-        <p className="px-1 text-xs text-muted-foreground">{t('tab.below-zero')}</p>
+        <p className="text-sm text-muted-foreground">{t('tab.below-zero')}</p>
       )}
       {program.tiers.length > 0 && (
         <PanelField icon={IconStairsUp} label={t('tab.tier')}>

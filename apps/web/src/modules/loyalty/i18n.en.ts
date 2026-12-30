@@ -111,7 +111,6 @@ export const en = {
     adjust: 'Adjust points',
     history: 'History',
     'history-empty': 'No points yet. Each change shows here, newest first.',
-    older: 'Show older',
     'tier-set': 'Tier set',
     'tier-failed': 'Could not set the tier',
     'by-threshold': 'This programme’s tiers follow the points earned.',

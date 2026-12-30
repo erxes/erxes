@@ -2,15 +2,14 @@ import type { LoyaltyEntry, LoyaltyProgram } from '@erxes/core-contract';
 import { memberQueries, orpc } from '@erxes/core-contract/client';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
-  Button,
   cn,
   memberName,
   PanelSection,
   RelativeDateDisplay,
-  Spinner,
   useFormat,
   useMembersById,
 } from 'erxes-ui';
+import { ListEnd } from '~/components/ListEnd';
 import { QueryState } from '~/components/QueryState';
 import { forwardPaging } from '~/lib/cursorList';
 import { pluginTitle, useInstalledPlugins } from '~/modules/products/useCatalogContext';
@@ -51,7 +50,7 @@ const EntryRow = ({
     .join(' · ');
 
   return (
-    <li className="flex flex-col gap-0.5 py-2 text-xs">
+    <li className="flex flex-col gap-0.5 py-2 text-sm">
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate font-medium">
           {kindOf(entry, t)}
@@ -96,7 +95,7 @@ const EntryList = ({
   };
 
   return (
-    <ul className="divide-y px-1">
+    <ul className="divide-y">
       {entries.map((entry) => (
         <EntryRow
           key={entry.id}
@@ -114,8 +113,8 @@ const EntryList = ({
 };
 
 /**
- * Every change to the owner's points, newest first, in all programmes; older ones load on
- * demand. `quiet` leaves out the line saying there is none (the tab already says why).
+ * Every change to the owner's points, newest first, in all programmes; older ones load as
+ * the list scrolls. `quiet` leaves out the line saying there is none (the tab already says why).
  */
 export const PointsHistory = ({
   owner,
@@ -144,23 +143,12 @@ export const PointsHistory = ({
       <QueryState
         query={history}
         isEmpty={() => !entries.length}
-        empty={<p className="px-1 py-2 text-xs text-muted-foreground">{t('tab.history-empty')}</p>}
+        empty={<p className="py-2 text-sm text-muted-foreground">{t('tab.history-empty')}</p>}
       >
         {() => (
           <>
             <EntryList entries={entries} programs={programs} />
-            {history.hasNextPage && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="self-center"
-                disabled={history.isFetchingNextPage}
-                onClick={() => void history.fetchNextPage()}
-              >
-                {history.isFetchingNextPage && <Spinner size="sm" />}
-                {t('tab.older')}
-              </Button>
-            )}
+            <ListEnd pages={history} />
           </>
         )}
       </QueryState>
