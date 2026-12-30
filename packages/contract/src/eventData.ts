@@ -9,6 +9,15 @@ const maybeText = (title: string) => z.string().nullable().meta({ title });
 
 const number = (title: string) => z.number().meta({ title });
 
+const money = (title: string, currencyField: string) =>
+  z.number().meta({ title, money: { currencyField } });
+
+const maybeMoney = (title: string, currencyField: string) =>
+  z.number().nullable().meta({ title, money: { currencyField } });
+
+const fixedMoney = (title: string, currency: string) =>
+  z.number().meta({ title, money: { currency } });
+
 const ids = (title: string, fieldType: 'list' | 'tags' = 'list') =>
   z.array(z.string()).meta({ title, fieldType });
 
@@ -24,20 +33,29 @@ const Stage = (title: string) =>
     })
     .nullable();
 
+const InvoiceLineEvent = InvoiceLine.extend({
+  unitPrice: money('Unit price', 'currency'),
+  amount: money('Amount', 'currency'),
+});
+
+const MethodShareEvent = MethodShare.extend({
+  amount: money('Amount', 'currency'),
+});
+
 const InvoicePayload = z.object({
   invoiceId: text('Invoice'),
-  amount: number('Amount'),
+  amount: money('Amount', 'currency'),
   currency: text('Currency'),
   method: text('Method'),
   // A recorded payment taken with several methods: each one's share (`method` is the largest).
-  methodSplit: z.array(MethodShare).nullable().meta({ title: 'Method split' }),
+  methodSplit: z.array(MethodShareEvent).nullable().meta({ title: 'Method split' }),
   source: text('Created by'),
   referenceType: text('For (record type)'),
   referenceId: text('For (record id)'),
   metadata: z.record(z.string(), z.unknown()),
-  lines: z.array(InvoiceLine).meta({ title: 'Lines' }),
+  lines: z.array(InvoiceLineEvent).meta({ title: 'Lines' }),
   // What loyalty points paid of `amount`, in money (the caller spent them first); null: none.
-  pointsAmount: z.number().nullable().meta({ title: 'Paid with points' }),
+  pointsAmount: maybeMoney('Paid with points', 'currency'),
 });
 
 export const INVOICE_DATA = { record: 'Invoice', payload: InvoicePayload } as const;
@@ -45,7 +63,7 @@ export const INVOICE_DATA = { record: 'Invoice', payload: InvoicePayload } as co
 export const INVOICE_PAID_DATA = {
   record: 'Invoice',
   payload: InvoicePayload.extend({
-    paidAmount: number('Paid amount'),
+    paidAmount: money('Paid amount', 'currency'),
     gateway: maybeText('Paid through'),
     // The invoice's status when the payment came: `pending`, or `cancelled` or `expired` when the
     // payer paid after it ended. By then the caller had given the points back, so `paidAmount` is
@@ -61,9 +79,9 @@ export const INVOICE_REFUNDED_DATA = {
     refundId: text('Refund'),
     // The money this refund sent back; what it gave back in points is `refundPointsAmount`, and
     // `refundedAmount` counts both.
-    refundAmount: number('Refunded now'),
-    refundPointsAmount: z.number().nullable().meta({ title: 'Refunded now in points' }),
-    refundedAmount: number('Refunded in all'),
+    refundAmount: money('Refunded now', 'currency'),
+    refundPointsAmount: maybeMoney('Refunded now in points', 'currency'),
+    refundedAmount: money('Refunded in all', 'currency'),
     full: z.boolean().meta({ title: 'Refunded in full' }),
     method: text('Refunded through'),
   }),
@@ -80,9 +98,9 @@ export const RECEIPT_DATA = {
     buyerType: text('Buyer type'),
     customerTin: maybeText('Buyer TIN'),
     customerName: maybeText('Buyer name'),
-    totalAmount: number('Total'),
-    totalVat: number('VAT'),
-    totalCityTax: number('City tax'),
+    totalAmount: fixedMoney('Total', 'MNT'),
+    totalVat: fixedMoney('VAT', 'MNT'),
+    totalCityTax: fixedMoney('City tax', 'MNT'),
     previousId: maybeText('Replaces receipt'),
     source: text('Invoice created by'),
     referenceType: text('For (record type)'),
@@ -156,7 +174,7 @@ export const PRODUCT_DATA = {
     status: text('Status'),
     categoryId: maybeText('Category'),
     unit: text('Unit'),
-    price: number('Price'),
+    price: money('Price', 'currency'),
     currency: text('Currency'),
     changed: z.array(z.string()).meta({ title: 'Changed fields' }),
   }),

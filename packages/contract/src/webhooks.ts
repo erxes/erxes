@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { CursorQuery, cursorPageOf, httpUrl, Id, isoDate, listOf } from './common';
 import { EventTypeInfo } from './eventTypeInfo';
 
-export { CORE_EVENT_TYPES } from './eventTypes';
+export { CORE_EVENT_TYPES, eventMoneySpec } from './eventTypes';
 
 export { DATE_TRIGGER_DATA, SCHEDULE_TRIGGER_DATA } from './eventData';
 

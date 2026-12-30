@@ -156,6 +156,56 @@ describe('automation emails', { timeout: 240_000 }, () => {
     expect(emailsTo('dry@mail.mn')).toEqual([]);
   });
 
+  it('formats minor-unit invoice amounts and line prices in rich automation emails', async () => {
+    const { id } = await t.owner().automations.create({
+      name: 'Paid receipt',
+      definition: {
+        trigger: { kind: 'event', event: 'core.payment.paid' },
+        steps: [
+          action('mail', 'core.email.send', {
+            to: 'buyer@mail.mn',
+            subject: 'Paid {{event.payload.amount}} {{event.payload.currency}}',
+            body: emailDoc(
+              paragraph(
+                'Order total: ',
+                field('event.payload.amount'),
+                ' ',
+                field('event.payload.currency'),
+              ),
+              paragraph(
+                'Qty ',
+                field('event.payload.lines.0.quantity'),
+                ' x ',
+                field('event.payload.lines.0.unitPrice'),
+                ' = ',
+                field('event.payload.lines.0.amount'),
+              ),
+            ),
+          }),
+        ],
+      },
+    });
+
+    const { trace } = await t.owner().automations.test({
+      id,
+      payload: {
+        invoiceId: 'inv_1',
+        amount: 3_300_000,
+        paidAmount: 3_300_000,
+        currency: 'MNT',
+        lines: [{ name: 'Tea', quantity: 1, unitPrice: 3_300_000, amount: 3_300_000 }],
+      },
+    });
+
+    expect(trace[0]).toMatchObject({
+      stepId: 'mail',
+      input: {
+        subject: 'Paid 33,000.00 MNT',
+        body: 'Order total: 33,000.00 MNT\n\nQty 1 x 33,000.00 = 33,000.00',
+      },
+    });
+  });
+
   it('refuses raw HTML and a value with an unknown filter when the automation is turned on', async () => {
     const refused: (EmailNode | string)[] = [
       emailDoc({ type: 'htmlCodeBlock', content: [{ type: 'text', text: '<script>' }] }),

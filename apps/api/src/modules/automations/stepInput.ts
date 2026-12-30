@@ -8,7 +8,16 @@ import { checked } from './actions/context';
 import { fillDocument, isDocument, placeholdersIn } from './emailDocument';
 import { loadReferences } from './references';
 import type { RunContext } from './runs';
-import { expressionText, render } from './templates';
+import { expressionText, render, renderText } from './templates';
+
+const TEXT_FIELD_TYPES = new Set(['text', 'longtext', 'email_body']);
+
+const textFieldKeys = (action?: string) =>
+  new Set(
+    (action ? coreAction(action)?.fields : undefined)
+      ?.filter((field) => TEXT_FIELD_TYPES.has(field.type))
+      .map((field) => field.key) ?? [],
+  );
 
 const splitInput = (action: string, input: Record<string, unknown>) => {
   const key = coreAction(action)?.fields.find((field) => field.type === 'email_body')?.key;
@@ -27,17 +36,33 @@ export const inputPlaceholders = (action: string, input: Record<string, unknown>
   return [plain, ...(parsed.success ? placeholdersIn(parsed.data) : [])];
 };
 
-const fillPlain = (plain: Record<string, unknown>, context: RunContext, timeZone: string) =>
+const fillPlain = (
+  plain: Record<string, unknown>,
+  context: RunContext,
+  timeZone: string,
+  textKeys: ReadonlySet<string> = new Set(),
+) =>
   Object.fromEntries(
-    Object.entries(plain).map(([key, value]) => [key, render(value, context, timeZone)]),
+    Object.entries(plain).map(([key, value]) => [
+      key,
+      typeof value === 'string' && textKeys.has(key)
+        ? renderText(value, context, timeZone)
+        : render(value, context, timeZone),
+    ]),
   );
 
 /** An action step's input with its placeholders filled from the run's context. */
-export const renderInput = async (tx: Db, input: Record<string, unknown>, context: RunContext) =>
+export const renderInput = async (
+  tx: Db,
+  input: Record<string, unknown>,
+  context: RunContext,
+  action?: string,
+) =>
   fillPlain(
     input,
     { ...context, refs: await loadReferences(tx, input, context) },
     await orgTimezone(tx),
+    textFieldKeys(action),
   );
 
 export const renderActionInput = async (
@@ -46,8 +71,10 @@ export const renderActionInput = async (
   context: RunContext,
 ) => {
   const { key, document, plain } = splitInput(step.action, step.input);
+  const textKeys = textFieldKeys(step.action);
 
-  if (key === null) return { input: await renderInput(tx, plain, context), html: null };
+  if (key === null)
+    return { input: await renderInput(tx, plain, context, step.action), html: null };
 
   const parsed = checked(AutomationEmailDocument, document);
   const timeZone = await orgTimezone(tx);
@@ -66,5 +93,5 @@ export const renderActionInput = async (
     ({ fallback }) => fallback ?? '',
   );
 
-  return { input: { ...fillPlain(plain, filled, timeZone), [key]: body }, html };
+  return { input: { ...fillPlain(plain, filled, timeZone, textKeys), [key]: body }, html };
 };

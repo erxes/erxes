@@ -1,4 +1,5 @@
 import { TZDate } from '@date-fns/tz';
+import { eventMoneySpec, formatMinorAmount } from '@erxes/core-contract';
 import { valueAt } from './conditions';
 
 const WHOLE = /^\{\{\s*([^{}]+?)\s*\}\}$/;
@@ -98,13 +99,24 @@ const formatDate = (date: Date, pattern: string, timeZone: string) => {
   );
 };
 
+const payloadCurrency = (context: Record<string, unknown>, field = 'currency') => {
+  const currency = valueAt(context, `event.payload.${field}`);
+
+  return typeof currency === 'string' && currency.trim() ? currency.trim() : null;
+};
+
 /**
  * Filters a placeholder can apply, left to right. Only these: nothing is
  * ever evaluated as code.
  */
 const FILTERS: Record<
   string,
-  (value: unknown, arg: string | number | undefined, timeZone: string) => unknown
+  (
+    value: unknown,
+    arg: string | number | undefined,
+    timeZone: string,
+    context: Record<string, unknown>,
+  ) => unknown
 > = {
   default: (value, arg) =>
     value === undefined || value === null || value === '' ? (arg ?? '') : value,
@@ -124,6 +136,17 @@ const FILTERS: Record<
     const digits = typeof arg === 'number' ? arg : 0;
 
     return Number.isFinite(number) ? Number(number.toFixed(digits)) : value;
+  },
+  money: (value, arg, _timeZone, context) => {
+    if (value === null || value === undefined || value === '') return value;
+
+    const amount = typeof value === 'number' ? value : Number(value);
+
+    if (!Number.isFinite(amount)) return value;
+
+    const currency = typeof arg === 'string' && arg.trim() ? arg : payloadCurrency(context);
+
+    return formatMinorAmount(amount, currency);
   },
   add_days: (value, arg) => {
     const date = asDate(value);
@@ -167,14 +190,18 @@ const FILTERS: Record<
   json: (value) => JSON.stringify(value),
 };
 
-/** `subject.firstName | default: "there" | upper` → its value. Unknown filters are a mistake, reported. */
-const evaluateExpression = (
+const PASSTHROUGH_FILTERS = new Set(['default']);
+const PAYLOAD_PREFIX = 'event.payload.';
+
+/** `subject.firstName | default: "there" | upper` → its value and applied filters. */
+const evaluateDetailed = (
   expression: string,
   context: Record<string, unknown>,
   timeZone: string,
 ) => {
   const [path = '', ...filters] = expression.split('|');
   const name = path.trim();
+  const applied: string[] = [];
   // `now` is the moment the step runs.
   let value: unknown = name === 'now' ? new Date().toISOString() : lookup(context, name);
 
@@ -184,10 +211,28 @@ const evaluateExpression = (
 
     if (!filter || !apply) throw new Error(`Unknown filter "${raw.trim()}" in {{${expression}}}`);
 
-    value = apply(value, filter.arg, timeZone);
+    applied.push(filter.name);
+    value = apply(value, filter.arg, timeZone, context);
   }
 
-  return value;
+  return { name, value, applied };
+};
+
+const formatEventMoney = (name: string, amount: number, context: Record<string, unknown>) => {
+  if (!name.startsWith(PAYLOAD_PREFIX) || !Number.isFinite(amount)) return null;
+
+  const eventType = valueAt(context, 'event.type');
+
+  if (typeof eventType !== 'string') return null;
+
+  const spec = eventMoneySpec(eventType, name.slice(PAYLOAD_PREFIX.length));
+
+  if (!spec) return null;
+
+  const currency =
+    'currency' in spec ? spec.currency : payloadCurrency(context, spec.currencyField);
+
+  return formatMinorAmount(amount, currency);
 };
 
 export const expressionText = (
@@ -195,11 +240,17 @@ export const expressionText = (
   context: Record<string, unknown>,
   timeZone = 'UTC',
 ) => {
-  const found = evaluateExpression(expression, context, timeZone);
+  const { name, value: found, applied } = evaluateDetailed(expression, context, timeZone);
 
   if (found === undefined || found === null) return '';
 
   if (typeof found === 'string') return found;
+
+  if (typeof found === 'number' && applied.every((filter) => PASSTHROUGH_FILTERS.has(filter))) {
+    const formatted = formatEventMoney(name, found, context);
+
+    if (formatted !== null) return formatted;
+  }
 
   return typeof found === 'number' || typeof found === 'boolean'
     ? String(found)
@@ -208,6 +259,10 @@ export const expressionText = (
 
 export const replaceExpressions = (value: string, fill: (expression: string) => string) =>
   value.replace(PART, (_match, expression: string) => fill(expression));
+
+/** Renders a human-readable string, formatting even a single whole placeholder as text. */
+export const renderText = (value: string, context: Record<string, unknown>, timeZone = 'UTC') =>
+  replaceExpressions(value, (expression) => expressionText(expression, context, timeZone));
 
 /**
  * Fills `{{path | filter}}` placeholders from the run's context. A string that
@@ -223,9 +278,9 @@ export const render = (
   if (typeof value === 'string') {
     const whole = WHOLE.exec(value)?.[1];
 
-    if (whole) return evaluateExpression(whole, context, timeZone) ?? null;
+    if (whole) return evaluateDetailed(whole, context, timeZone).value ?? null;
 
-    return replaceExpressions(value, (expression) => expressionText(expression, context, timeZone));
+    return renderText(value, context, timeZone);
   }
 
   if (Array.isArray(value)) return value.map((item) => render(item, context, timeZone));

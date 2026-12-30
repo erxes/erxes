@@ -1,9 +1,9 @@
-import type { ConditionRule } from '@erxes/core-contract';
+import { type ConditionRule, eventMoneySpec, formatMinorAmount } from '@erxes/core-contract';
 import { describe, expect, it } from 'vite-plus/test';
 import { localDay, nextMidnight } from '~/lib/orgTime';
 import { daysToAnniversary, evaluateRule } from '~/modules/automations/conditions';
 import { nextOccurrence } from '~/modules/automations/schedule';
-import { render } from '~/modules/automations/templates';
+import { expressionText, render, renderText } from '~/modules/automations/templates';
 
 /** Whether one rule on the date `d` holds. */
 const holds = (op: ConditionRule['op'], value: unknown, d: string) =>
@@ -60,6 +60,77 @@ describe('automation templates', () => {
     // Only known paths and filters: nothing else is read or run.
     expect(render('{{process.env.SECRET}}', context)).toBeNull();
     expect(() => render('{{subject.firstName | exec: "rm"}}', context)).toThrow(/Unknown filter/);
+  });
+
+  it('formats minor-unit money fields from event schemas and via the money filter', () => {
+    expect(formatMinorAmount(3_300_000, 'MNT')).toBe('33,000.00');
+    expect(formatMinorAmount(1250, 'USD')).toBe('12.50');
+    expect(formatMinorAmount(500, 'JPY')).toBe('500');
+    expect(formatMinorAmount(12_500, 'KWD')).toBe('12.500');
+
+    expect(eventMoneySpec('core.payment.paid', 'amount')).toEqual({ currencyField: 'currency' });
+    expect(eventMoneySpec('core.payment.paid', 'lines.0.unitPrice')).toEqual({
+      currencyField: 'currency',
+    });
+    expect(eventMoneySpec('core.payment.paid', 'lines.0.quantity')).toBeNull();
+    expect(eventMoneySpec('core.ebarimt.receipt_issued', 'totalAmount')).toEqual({
+      currency: 'MNT',
+    });
+    expect(eventMoneySpec('core.product.updated', 'price')).toEqual({ currencyField: 'currency' });
+    expect(eventMoneySpec('core.loyalty.changed', 'balance')).toBeNull();
+
+    const paid = {
+      event: {
+        type: 'core.payment.paid',
+        payload: {
+          amount: 3_300_000,
+          paidAmount: 3_000_000,
+          pointsAmount: 300_000,
+          currency: 'MNT',
+          methodSplit: [{ method: 'qpay', amount: 3_000_000 }],
+          lines: [{ name: 'Tea', quantity: 1, unitPrice: 3_300_000, amount: 3_300_000 }],
+        },
+      },
+      subject: null,
+      steps: {},
+    };
+
+    // Mixed text and expressionText auto-format schema-declared money fields without duplicating currency.
+    expect(render('Total: {{event.payload.amount}} {{event.payload.currency}}', paid)).toBe(
+      'Total: 33,000.00 MNT',
+    );
+    expect(expressionText('event.payload.lines.0.unitPrice', paid)).toBe('33,000.00');
+    expect(expressionText('event.payload.lines.0.amount', paid)).toBe('33,000.00');
+    expect(expressionText('event.payload.paidAmount', paid)).toBe('30,000.00');
+    expect(expressionText('event.payload.pointsAmount', paid)).toBe('3,000.00');
+    expect(expressionText('event.payload.methodSplit.0.amount', paid)).toBe('30,000.00');
+    // Non-money numbers stay raw.
+    expect(expressionText('event.payload.lines.0.quantity', paid)).toBe('1');
+    // Explicit | money filter never double-divides and works on arbitrary paths & currencies.
+    expect(expressionText('event.payload.amount | money', paid)).toBe('33,000.00');
+    expect(expressionText('event.payload.lines.0.quantity | money: "JPY"', paid)).toBe('1');
+    expect(render('{{event.payload.amount | money: "USD"}}', paid)).toBe('33,000.00');
+    expect(renderText('{{event.payload.amount}}', paid)).toBe('33,000.00');
+    // Whole-placeholder render keeps raw minor units for typed/JSON step inputs; numeric filters keep numbers.
+    expect(render('{{event.payload.amount}}', paid)).toBe(3_300_000);
+    expect(expressionText('event.payload.amount | round: 0', paid)).toBe('3300000');
+
+    // Currencies with 0 or 3 decimals and fixed-MNT eBarimt receipts.
+    expect(
+      expressionText('event.payload.amount', {
+        event: { type: 'core.payment.paid', payload: { amount: 500, currency: 'JPY' } },
+      }),
+    ).toBe('500');
+    expect(
+      expressionText('event.payload.price', {
+        event: { type: 'core.product.updated', payload: { price: 12_500, currency: 'KWD' } },
+      }),
+    ).toBe('12.500');
+    expect(
+      expressionText('event.payload.totalAmount', {
+        event: { type: 'core.ebarimt.receipt_issued', payload: { totalAmount: 3_300_000 } },
+      }),
+    ).toBe('33,000.00');
   });
 });
 
