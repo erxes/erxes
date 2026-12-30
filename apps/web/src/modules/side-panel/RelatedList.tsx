@@ -106,7 +106,7 @@ const RelationLine = ({
         <span className="truncate font-medium">{relation.label}</span>
         <span className="text-muted-foreground tabular-nums">{count}</span>
         <IconChevronRight
-          className="ml-auto size-4 flex-none text-muted-foreground opacity-60"
+          className="size-4 flex-none text-muted-foreground opacity-60"
           aria-hidden="true"
         />
       </button>

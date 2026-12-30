@@ -1,5 +1,5 @@
 import { DESCRIPTION_MAX } from '@erxes/core-contract';
-import { expect, expectAccessible, test, unique } from './fixtures';
+import { expect, expectAccessible, showEmptyFields, test, unique } from './fixtures';
 
 test('a member creates a contact and changes its description', async ({ page, api }) => {
   const name = `Ada ${unique()}`;
@@ -21,6 +21,7 @@ test('a member creates a contact and changes its description', async ({ page, ap
   await page.getByRole('textbox', { name: 'Last name' }).fill('Lovelace');
   await page.getByRole('textbox', { name: 'Email' }).fill(`${name.replace(' ', '.')}@example.test`);
   await expectAccessible(page);
+  await page.getByRole('button', { name: 'More details' }).click();
   // The form holds the description to the contract's limit before it sends anything.
   const description = page.getByRole('textbox', { name: 'Description' });
 
@@ -63,6 +64,7 @@ test('a member edits a contact, tags it and adds a note', async ({ page, api }) 
   await page.goto(`/contacts/customers/${id}`);
 
   // Click a value to edit it; Enter saves, as in the list.
+  await showEmptyFields(page);
   await page.getByRole('button', { name: 'Position' }).click();
   await expect(page.getByRole('textbox', { name: 'Empty' })).toBeFocused();
   await page.keyboard.type('Analyst');

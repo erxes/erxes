@@ -158,11 +158,14 @@ export const MemberPanelDetail = ({ user }: { user: User }) => {
         </PanelField>
       </PanelSection>
       <PanelSection title={t('description')}>
-        <MemberDescriptionField
-          value={user.description ?? ''}
-          disabled={readOnly}
-          onSave={(description) => edit.mutate({ id, description: description || null })}
-        />
+        {/* The text lines up with the section's title; the box shows under the pointer. */}
+        <div className="-mx-3">
+          <MemberDescriptionField
+            value={user.description ?? ''}
+            disabled={readOnly}
+            onSave={(description) => edit.mutate({ id, description: description || null })}
+          />
+        </div>
       </PanelSection>
       <MemberLinks user={user} />
     </>

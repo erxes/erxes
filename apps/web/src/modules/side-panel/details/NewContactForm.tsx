@@ -107,7 +107,6 @@ export const ContactOwnerRow = ({ label }: { label: string }) => {
         render={({ field }) => (
           <Form.Control>
             <SelectMember.Field
-              placeholder={label}
               value={field.value}
               members={memberQueries}
               onValueChange={(value) => field.onChange(value ?? '')}

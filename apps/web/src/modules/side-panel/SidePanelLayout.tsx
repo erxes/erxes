@@ -44,7 +44,7 @@ const SidePanelDraft = ({
 }) => (
   <>
     <RecordSidePanel.Header
-      title={<RecordTrail label={<h2 className="contents">{title}</h2>} />}
+      title={<RecordTrail label={<h2 className="contents text-base font-semibold">{title}</h2>} />}
       heading={false}
       onBack={onBack}
       onClose={onClose}

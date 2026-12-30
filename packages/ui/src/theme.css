@@ -370,6 +370,13 @@
   }
 }
 
+/* A form row: a control edged by the `xs` shadow gets the plain 1px edge of a `bordered` one, so
+   every field of a form looks the same. */
+@utility form-edges {
+  --border-shadow: var(--input);
+  --shadow: transparent;
+}
+
 /* A dnd-kit sortable item. useSortable's transform and transition reach it as
    --sortable-transform and --sortable-transition. The element's own transition-* classes
    come after this rule, so an element that has them sets them only while no drag runs. */

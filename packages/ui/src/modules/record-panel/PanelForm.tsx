@@ -66,8 +66,9 @@ export const PanelFormRow = ({
       </LabelTag>
       {/* A form's own controls are 36px, alone or in one box, as an amount and its currency are.
         `data-panel-inline` keeps a smaller control's height, and a row's composite control (a
-        rich text editor, a table) lays out its own. */}
-      <div className="relative flex min-h-9 min-w-0 flex-col justify-center text-sm [&>button:not([role=switch],[role=checkbox],[data-panel-inline])]:min-h-9 [&>div>[role=combobox]]:min-h-9 [&>div>input:not([type=checkbox],[type=radio])]:min-h-9 [&>input:not([type=checkbox],[type=radio])]:min-h-9">
+        rich text editor, a table) lays out its own. `form-edges` gives every control the
+        edge of a `bordered` one. */}
+      <div className="form-edges relative flex min-h-9 min-w-0 flex-col justify-center text-sm [&>button:not([role=switch],[role=checkbox],[data-panel-inline])]:min-h-9 [&>div>[role=combobox]]:min-h-9 [&>div>input:not([type=checkbox],[type=radio])]:min-h-9 [&>input:not([type=checkbox],[type=radio])]:min-h-9">
         {/* Pickers in the row are named by the label, then their value ("Category No category"). */}
         <RecordTableInlineCell.LabelledBy value={labelId}>
           <FieldControlContext value={field}>{children}</FieldControlContext>

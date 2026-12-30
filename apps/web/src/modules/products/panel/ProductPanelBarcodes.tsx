@@ -66,7 +66,7 @@ export const ProductBarcodesRow = ({ product }: { product: Product }) => {
   };
 
   return (
-    <PanelField icon={IconBarcode} label={t('fields.barcodes', 'Barcodes')} empty={!first}>
+    <PanelField icon={IconBarcode} label={t('fields.barcodes', 'Barcodes')}>
       <PopoverScoped
         scope={`${PRODUCT_PANEL_SCOPE}.${product.id}.barcodes`}
         open={open}

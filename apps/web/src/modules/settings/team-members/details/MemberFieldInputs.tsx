@@ -143,7 +143,7 @@ export const MemberDescriptionField = ({
       placeholder={empty}
       variant="flat"
       text="sm"
-      className="min-h-20"
+      rows={1}
       onChange={(event) => setDescription(event.currentTarget.value)}
       onKeyDown={(event) => {
         if (event.key === 'Escape') setDescription(value);

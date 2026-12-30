@@ -116,7 +116,7 @@ test('a reply links each customer it lists, and a link shows the customer in pla
     'Top customers this quarter',
   );
 
-  const chip = panel.getByRole('table').getByRole('button').first();
+  const chip = panel.getByRole('table').getByRole('link').first();
   const name = (await chip.getAttribute('title')) ?? '';
 
   expect(name).not.toBe('');

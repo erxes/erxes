@@ -25,11 +25,12 @@ export const RecordHeading = ({
     <div className={cn('flex flex-none items-start gap-3', className)}>
       {avatar && <div className="flex min-h-9 flex-none items-center">{avatar}</div>}
       <div className="min-w-0 flex-1">
-        {/* An editable name's button has padding of its own: the text still lines up. */}
+        {/* An editable name's button, alone or in a fieldset, has padding of its own: the text still
+          lines up. */}
         <h2
           ref={nameRef}
           data-record-title
-          className="flex min-h-9 min-w-0 items-center text-lg leading-6 font-semibold wrap-anywhere has-[>button]:-ml-1"
+          className="flex min-h-9 min-w-0 items-center text-lg leading-6 font-semibold wrap-anywhere has-[>button,>fieldset>button]:-ml-1"
         >
           {title}
         </h2>
