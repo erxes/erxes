@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AvatarEditor } from '~/components/AvatarEditor';
 import { paths } from '~/lib/paths';
 import { useSession } from '~/modules/auth/session';
-import { useMessageMember } from '~/modules/chat/useMessageMember';
+import { canMessage, useMessageMember } from '~/modules/chat/useMessageMember';
 import { RecordFrame, RecordFrameLoading } from '~/modules/side-panel/RecordFrame';
 import { ACTIVITY_TAB } from '~/modules/side-panel/RecordSidePanelTabs';
 import type { IRecordViewProps } from '~/modules/side-panel/recordView';
@@ -88,7 +88,7 @@ const MemberActions = ({ user }: { user: User }) => {
 
   return (
     <>
-      {user.id !== me.id && user.status !== 'disabled' && (
+      {canMessage(user, me) && (
         <IconTip label={label}>
           <Button
             variant="ghost"

@@ -12,6 +12,8 @@ it.each([
   ['an empty child', inside(null)],
   ['a child without a type', inside({ content: [] })],
   ['a type that is no text', inside({ type: 7 })],
+  ['content that is no text', inside({ type: 'paragraph', content: 7 })],
+  ['an empty piece of content', inside({ type: 'paragraph', content: [null] })],
 ])('leaves %s to be read as text', (_, content) => {
   expect(editorBlocks(content)).toBe(false);
 });
