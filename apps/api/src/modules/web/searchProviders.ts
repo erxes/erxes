@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { load } from 'cheerio';
 import { z } from 'zod';
 import { config } from '~/config';
-import { OutboundError, requestOutbound } from '~/lib/outbound';
+import { OutboundError, type OutboundRequest, requestOutbound } from '~/lib/outbound';
 import { logger } from '~/logger';
 import { BROWSER, getPage } from './getPage';
 
@@ -148,37 +148,53 @@ const readCappedText = async (response: Response, maxBytes: number) => {
   }
 };
 
-const fetchSearxng = async (url: URL) => {
-  try {
-    return await fetch(url, {
-      method: 'GET',
-      headers: { accept: 'application/json' },
-      redirect: 'error',
-      signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
-    });
-  } catch (error) {
-    if (error instanceof Error && error.name === 'TimeoutError') {
-      throw new OutboundError(`Web search timed out after ${SEARCH_TIMEOUT_MS / 1000} s`);
-    }
+const fetchSearxng = async (url: URL, timeoutMs: number) =>
+  fetch(url, {
+    method: 'GET',
+    headers: { accept: 'application/json' },
+    redirect: 'error',
+    signal: AbortSignal.timeout(timeoutMs),
+  });
 
-    throw new OutboundError('Web search service could not be reached');
-  }
-};
+const searxngFetchError = (error: unknown) =>
+  error instanceof Error && error.name === 'TimeoutError'
+    ? new OutboundError(`Web search timed out after ${SEARCH_TIMEOUT_MS / 1000} s`)
+    : new OutboundError('Web search service could not be reached');
 
 const fetchSearxngWithRetry = async (url: URL) => {
-  try {
-    const first = await fetchSearxng(url);
+  const deadline = Date.now() + SEARCH_TIMEOUT_MS;
 
-    if (!TRANSIENT_STATUSES.has(first.status)) return first;
+  try {
+    const first = await fetchSearxng(url, SEARCH_TIMEOUT_MS);
+
+    if (!TRANSIENT_STATUSES.has(first.status) || deadline - Date.now() <= SEARXNG_RETRY_MS) {
+      return first;
+    }
 
     await first.body?.cancel().catch(() => undefined);
-  } catch {
-    // Retry once on transient transport/timeout failure (e.g. rolling pod restart).
+  } catch (error) {
+    // Only retry fast transport failures (e.g. rolling pod restart); a timeout already spent the budget.
+    if (
+      (error instanceof Error && error.name === 'TimeoutError') ||
+      deadline - Date.now() <= SEARXNG_RETRY_MS
+    ) {
+      throw searxngFetchError(error);
+    }
   }
 
   await sleep(SEARXNG_RETRY_MS);
 
-  return fetchSearxng(url);
+  const remaining = deadline - Date.now();
+
+  if (remaining <= 0) {
+    throw new OutboundError(`Web search timed out after ${SEARCH_TIMEOUT_MS / 1000} s`);
+  }
+
+  try {
+    return await fetchSearxng(url, remaining);
+  } catch (error) {
+    throw searxngFetchError(error);
+  }
 };
 
 export const searchSearxng = async (
@@ -254,12 +270,34 @@ const resultsIn = (html: string, limit: number) => {
     .slice(0, limit);
 };
 
+const requestSearchApi = async (
+  url: string,
+  request: Pick<OutboundRequest, 'method' | 'body' | 'headers'>,
+) => {
+  try {
+    return await requestOutbound(url, {
+      ...request,
+      timeoutMs: SEARCH_TIMEOUT_MS,
+      maxBytes: API_MAX_BYTES,
+      overflow: 'fail',
+    });
+  } catch (error) {
+    if (error instanceof OutboundError) throw error;
+
+    if (error instanceof Error && 'code' in error) {
+      throw new OutboundError(error.message || 'Web search service could not be reached');
+    }
+
+    throw error;
+  }
+};
+
 export const searchTavily = async (
   apiKey: string,
   query: string,
   limit: number,
 ): Promise<SearchResult[]> => {
-  const answer = await requestOutbound(config.web.tavilyUrl, {
+  const answer = await requestSearchApi(config.web.tavilyUrl, {
     method: 'POST',
     body: JSON.stringify({ query, max_results: limit, search_depth: 'basic' }),
     headers: {
@@ -267,9 +305,6 @@ export const searchTavily = async (
       'content-type': 'application/json',
       authorization: `Bearer ${apiKey}`,
     },
-    timeoutMs: SEARCH_TIMEOUT_MS,
-    maxBytes: API_MAX_BYTES,
-    overflow: 'fail',
   });
 
   if (answer.status !== 200) throw new OutboundError(`Web search failed (${answer.status})`);
@@ -298,13 +333,10 @@ export const searchBrave = async (
   url.searchParams.set('q', query);
   url.searchParams.set('count', String(limit));
 
-  const answer = await requestOutbound(url.href, {
+  const answer = await requestSearchApi(url.href, {
     method: 'GET',
     body: '',
     headers: { accept: 'application/json', 'x-subscription-token': apiKey },
-    timeoutMs: SEARCH_TIMEOUT_MS,
-    maxBytes: API_MAX_BYTES,
-    overflow: 'fail',
   });
 
   if (answer.status !== 200) throw new OutboundError(`Web search failed (${answer.status})`);
