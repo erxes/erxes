@@ -1,9 +1,13 @@
-import type { Block } from '@blocknote/core';
 import { BLOCK_SCHEMA } from '../constant/blockEditorSchema';
-import { parseBlocks } from './parseBlocks';
+import { isRecord, parseBlocks } from './parseBlocks';
 
-const isKnown = ({ type, children }: Block): boolean =>
-  Object.hasOwn(BLOCK_SCHEMA.blockSpecs, type) && children.every(isKnown);
+/** Whether a block, and every one inside it, is of a type the editor has. */
+const isKnown = (block: unknown): boolean =>
+  isRecord(block) &&
+  typeof block.type === 'string' &&
+  Object.hasOwn(BLOCK_SCHEMA.blockSpecs, block.type) &&
+  Array.isArray(block.children) &&
+  block.children.every(isKnown);
 
 /**
  * Stored content as blocks the editor can load. False when it isn't blocks or holds a type the

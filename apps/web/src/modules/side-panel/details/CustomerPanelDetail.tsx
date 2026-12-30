@@ -10,12 +10,12 @@ import {
   DateField,
   PopoverScoped,
   RecordTableInlineCell,
-  SexDisplay,
   SexField,
   PanelField,
   PanelFieldTrigger,
   PanelSection,
   usePanelExpanded,
+  useSexLabels,
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -74,6 +74,7 @@ const CustomerSexField = ({ customer }: { customer: Customer }) => {
   const empty = useEmptyText();
   const [open, setOpen] = useState(false);
   const value = sexCodeOf(customer);
+  const labels = useSexLabels();
 
   return (
     <PopoverScoped scope={`${SCOPE}.sex`} open={open} onOpenChange={setOpen}>
@@ -81,7 +82,7 @@ const CustomerSexField = ({ customer }: { customer: Customer }) => {
         {customer.sex === null ? (
           <span className="text-muted-foreground">{empty}</span>
         ) : (
-          <SexDisplay value={value} />
+          labels[value]
         )}
       </PanelFieldTrigger>
       <RecordTableInlineCell.Content>

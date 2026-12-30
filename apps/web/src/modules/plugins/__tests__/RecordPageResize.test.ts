@@ -57,7 +57,11 @@ it('keeps what was typed when a record’s page goes from two columns to one and
 
   await vi.waitFor(() => expect(tabNames(container)).toEqual(['Summary', 'Notes']));
 
-  const typed = { 'Why it is refunded': 'Broken in transit', Number: '42' };
+  const typed = {
+    'Renamed to': 'March invoice',
+    'Why it is refunded': 'Broken in transit',
+    Number: '42',
+  };
 
   for (const [label, text] of Object.entries(typed)) {
     const input = field(label);

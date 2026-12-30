@@ -124,6 +124,7 @@ export const CONFIGS: Record<string, unknown> = {
       {
         ...deal,
         contentType: 'sales:invoice',
+        Subtitle: () => createElement('input', { 'aria-label': 'Renamed to' }),
         Summary: () => createElement('input', { 'aria-label': 'Why it is refunded' }),
         Detail: InvoiceDetail,
         detailPath: (id: string) => `/sales/invoices/${id}`,

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { jsonOf } from '../../../utils/json';
 import { upgradeImageProps } from './parseImageElement';
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The ids blocks, and those inside them, already have. */

@@ -1,5 +1,5 @@
 import type { User } from '@erxes/core-contract';
-import { isApiError } from '@erxes/core-contract/client';
+import { isApiError, messageOf } from '@erxes/core-contract/client';
 import { IconMail, IconMessage, IconPhone, IconUser } from '@tabler/icons-react';
 import {
   Button,
@@ -9,11 +9,12 @@ import {
   useOpenRecord,
   usePhoneFormatter,
 } from 'erxes-ui';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { useSession } from '~/modules/auth/session';
 import { useMessageMember } from '~/modules/chat/useMessageMember';
-import { useRoleAccess } from '../../roles/useRoles';
+import { rolesQuery, useRoles } from '../../roles/useRoles';
 import { MemberAvatar } from '../record/TeamMemberColumns';
 import { useTeamMember } from '../useTeamMembers';
 
@@ -33,10 +34,30 @@ export const MemberCard = ({ memberId, onClose }: MemberCardProps) => {
   );
 };
 
+/** The member's role, and why its name could not be read. */
+const MemberRole = ({ role }: { role: string }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'query-state' });
+  const { roleName } = useRoles();
+  const { error, refetch } = useQuery(rolesQuery());
+
+  return (
+    <>
+      <p className="truncate text-sm text-muted-foreground">{roleName(role)}</p>
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+          <p className="text-destructive-text">{messageOf(error)}</p>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            {t('retry')}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+};
+
 const MemberFacts = ({ member, onClose }: { member: User; onClose: () => void }) => {
   const { t } = useTranslation('common', { keyPrefix: 'member-card' });
   const { open } = useOpenRecord();
-  const { roleName } = useRoleAccess();
   const message = useMessageMember();
   const formatPhone = usePhoneFormatter();
   const { user: me } = useSession();
@@ -47,7 +68,7 @@ const MemberFacts = ({ member, onClose }: { member: User; onClose: () => void })
         <MemberAvatar user={member} className="size-10 flex-none" />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{memberName(member)}</p>
-          <p className="truncate text-sm text-muted-foreground">{roleName(member.role)}</p>
+          <MemberRole role={member.role} />
         </div>
       </div>
       {(member.email || member.phone) && (

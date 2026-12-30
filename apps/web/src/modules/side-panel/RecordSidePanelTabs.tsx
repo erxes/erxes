@@ -163,14 +163,17 @@ export const RecordSidePanelTabs = ({
         split ? 'grid grid-cols-record grid-rows-record' : 'flex flex-col',
       )}
     >
-      {split ? (
-        // Past 60% of the page a tall next step scrolls on its own, so the tab under it keeps its room.
-        <div className="col-start-2 row-start-1 flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-3">
-          {heading}
-        </div>
-      ) : (
-        heading
-      )}
+      {/* One element in both layouts, so a name being typed outlives the change. Past 60% of the page
+          a tall next step scrolls on its own, so the tab under it keeps its room. */}
+      <div
+        className={
+          split
+            ? 'col-start-2 row-start-1 flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-3'
+            : 'contents'
+        }
+      >
+        {heading}
+      </div>
       {showsBar && (
         <TabBar
           barRef={barRef}
