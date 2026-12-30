@@ -99,6 +99,8 @@ export interface AppAction<C> {
   description: string;
   fields: ActionField[];
   outputs?: DataField[];
+  /** Escapes formatted money values in display-text fields when a syntax mode requires it. */
+  escapeMoney?: (input: Record<string, unknown>) => ((formatted: string) => string) | undefined;
   input: z.ZodType;
   run(call: ActionCall<C, unknown>): Promise<Record<string, unknown>>;
 }
@@ -109,6 +111,7 @@ export const appAction = <C, T>(definition: {
   description: string;
   fields: ActionField[];
   outputs?: DataField[];
+  escapeMoney?: (input: Record<string, unknown>) => ((formatted: string) => string) | undefined;
   input: z.ZodType<T>;
   run(call: ActionCall<C, T>): Promise<Record<string, unknown>>;
 }): AppAction<C> => ({

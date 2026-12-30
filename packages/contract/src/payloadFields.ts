@@ -34,6 +34,62 @@ const RecordType = z.string().min(1);
 
 const RefersTo = z.enum(CORE_RECORD_REFERENCES);
 
+const MoneyMeta = z.union([
+  z.object({ currencyField: z.string().min(1) }),
+  z.object({ currency: z.string().min(1) }),
+]);
+
+/** Where a minor-unit money payload field gets its currency: from a payload path or a fixed code. */
+export type MoneySpec = z.infer<typeof MoneyMeta>;
+
+const readMoneyMeta = (schema: z.core.$ZodType): MoneySpec | null => {
+  const direct = MoneyMeta.safeParse(z.globalRegistry.get(schema)?.money);
+
+  if (direct.success) return direct.data;
+
+  const inner = unwrapped(schema);
+
+  if (inner === schema) return null;
+
+  return MoneyMeta.safeParse(z.globalRegistry.get(inner)?.money).data ?? null;
+};
+
+/**
+ * Resolves a dot path inside an event payload schema (including numeric array indices such as
+ * `lines.0.unitPrice`) to its minor-unit money metadata, or null if the path is not money.
+ */
+export const moneySpecAt = (payload: z.ZodObject, path: string): MoneySpec | null => {
+  const segments = path.split('.').filter(Boolean);
+
+  if (!segments.length) return null;
+
+  let current: z.core.$ZodType = payload;
+
+  for (const segment of segments) {
+    const inner = unwrapped(current);
+
+    if (inner instanceof z.ZodObject) {
+      const next = Object.entries<z.core.$ZodType>(inner.shape).find(
+        ([key]) => key === segment,
+      )?.[1];
+
+      if (!next) return null;
+
+      current = next;
+      continue;
+    }
+
+    if (inner instanceof z.ZodArray && /^\d+$/.test(segment)) {
+      current = inner.element;
+      continue;
+    }
+
+    return null;
+  }
+
+  return readMoneyMeta(current);
+};
+
 const MAX_PATH_KEYS = 4;
 
 export const payloadFields = (payload: z.ZodObject, prefix = ''): DataField[] =>

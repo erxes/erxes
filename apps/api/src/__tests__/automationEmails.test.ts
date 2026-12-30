@@ -156,6 +156,140 @@ describe('automation emails', { timeout: 240_000 }, () => {
     expect(emailsTo('dry@mail.mn')).toEqual([]);
   });
 
+  it('formats minor-unit invoice amounts and line prices in rich automation emails', async () => {
+    const { id } = await t.owner().automations.create({
+      name: 'Paid receipt',
+      definition: {
+        trigger: { kind: 'event', event: 'core.payment.paid' },
+        steps: [
+          action('mail', 'core.email.send', {
+            to: 'buyer@mail.mn',
+            subject: 'Paid {{event.payload.amount}} {{event.payload.currency}}',
+            body: emailDoc(
+              paragraph(
+                'Order total: ',
+                field('event.payload.amount'),
+                ' ',
+                field('event.payload.currency'),
+              ),
+              paragraph(
+                'Qty ',
+                field('event.payload.lines.0.quantity'),
+                ' x ',
+                field('event.payload.lines.0.unitPrice'),
+                ' = ',
+                field('event.payload.lines.0.amount'),
+              ),
+              paragraph(
+                linkTo('Receipt', 'https://example.com/pay?amount={{event.payload.amount}}'),
+              ),
+            ),
+          }),
+          action('hook', 'core.webhook.post', {
+            url: 'https://example.com/accounting?amount={{event.payload.amount}}',
+            body: {
+              amount: '{{event.payload.amount}}',
+              reference: 'payment-{{event.payload.amount}}',
+            },
+          }),
+          action('plain', 'core.email.send', {
+            to: 'buyer@mail.mn',
+            subject: 'Receipt',
+            body: 'Paid {{event.payload.amount}} MNT; https://example.com/pay?amount={{event.payload.amount}}',
+          }),
+          action('slack', 'slack.send_message', {
+            channelId: 'C0123456789',
+            text: '<https://example.com/pay?amount={{event.payload.amount}}|Paid {{event.payload.amount}} MNT>',
+          }),
+          action('file', 'github.create_file', {
+            owner: 'acme',
+            repository: 'ledger',
+            path: 'pay.json',
+            message: 'Record payment',
+            content: '{"amount": {{event.payload.amount}}}',
+          }),
+          action('album', 'telegram.send_album', {
+            chatId: '12345',
+            parseMode: 'MarkdownV2',
+            caption: '*Paid* {{event.payload.amount}} MNT',
+            files:
+              'https://example.com/a.jpg?amount={{event.payload.amount}}\nhttps://example.com/b.jpg?amount={{event.payload.amount}}',
+          }),
+          action('tgMd', 'telegram.send_message', {
+            chatId: '12345',
+            parseMode: 'MarkdownV2',
+            text: '*Paid* {{event.payload.amount}} MNT',
+          }),
+          action('tgEdit', 'telegram.edit_message', {
+            chatId: '12345',
+            messageId: 1,
+            parseMode: 'MarkdownV2',
+            text: '*Updated* {{event.payload.amount}} MNT',
+          }),
+        ],
+      },
+    });
+
+    const { trace } = await t.owner().automations.test({
+      id,
+      payload: {
+        invoiceId: 'inv_1',
+        amount: 3_300_000,
+        paidAmount: 3_300_000,
+        currency: 'MNT',
+        lines: [{ name: 'Tea', quantity: 1, unitPrice: 3_300_000, amount: 3_300_000 }],
+      },
+    });
+
+    expect(trace[0]).toMatchObject({
+      stepId: 'mail',
+      input: {
+        subject: 'Paid 33,000.00 MNT',
+        body: 'Order total: 33,000.00 MNT\n\nQty 1 x 33,000.00 = 33,000.00\n\nReceipt https://example.com/pay?amount=3300000',
+      },
+    });
+    expect(trace[1]).toMatchObject({
+      stepId: 'hook',
+      input: {
+        url: 'https://example.com/accounting?amount=3300000',
+        body: { amount: 3_300_000, reference: 'payment-3300000' },
+      },
+    });
+    expect(trace[2]).toMatchObject({
+      stepId: 'plain',
+      input: {
+        body: 'Paid 33,000.00 MNT; https://example.com/pay?amount=3300000',
+      },
+    });
+    expect(trace[3]).toMatchObject({
+      stepId: 'slack',
+      input: {
+        text: '<https://example.com/pay?amount=3300000|Paid 33,000.00 MNT>',
+      },
+    });
+    expect(trace[4]).toMatchObject({
+      stepId: 'file',
+      input: {
+        content: '{"amount": 3300000}',
+      },
+    });
+    expect(trace[5]).toMatchObject({
+      stepId: 'album',
+      input: {
+        caption: '*Paid* 33,000\\.00 MNT',
+        files: 'https://example.com/a.jpg?amount=3300000\nhttps://example.com/b.jpg?amount=3300000',
+      },
+    });
+    expect(trace[6]).toMatchObject({
+      stepId: 'tgMd',
+      input: { text: '*Paid* 33,000\\.00 MNT' },
+    });
+    expect(trace[7]).toMatchObject({
+      stepId: 'tgEdit',
+      input: { text: '*Updated* 33,000\\.00 MNT' },
+    });
+  });
+
   it('refuses raw HTML and a value with an unknown filter when the automation is turned on', async () => {
     const refused: (EmailNode | string)[] = [
       emailDoc({ type: 'htmlCodeBlock', content: [{ type: 'text', text: '<script>' }] }),

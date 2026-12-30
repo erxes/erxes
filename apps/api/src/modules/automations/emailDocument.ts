@@ -7,29 +7,37 @@ import {
 } from '@erxes/core-contract';
 import type { EmailNode } from '@erxes/core-db';
 import { hasEmailContent } from '~/modules/email/document';
-import { replaceExpressions } from './templates';
+import { advanceUrlState, replaceExpressions, replaceTextExpressions } from './templates';
 
-type Fill = (expression: string, fallback: string) => string;
+type Fill = (expression: string, fallback: string, kind: 'text' | 'attr') => string;
 
 type Attrs = NonNullable<EmailNode['attrs']>;
 
 const LINK_OPTIONS = /(?:\s+[A-Za-z]+=(?:"(?:[^"\\]|\\.)*"|true|false))+$/;
 const LINK_FALLBACK = /\sfallback="((?:[^"\\]|\\.)*)"/;
 
-const fillLink = (value: string, fill: Fill) =>
-  replaceExpressions(value, (written) => {
-    const options = LINK_OPTIONS.exec(written)?.[0] ?? '';
-    const fallback = LINK_FALLBACK.exec(options)?.[1]?.replace(/\\(.)/g, '$1') ?? '';
+/** Attributes that carry human-readable copy (button labels, alt text), not URLs or machine values. */
+const EMAIL_TEXT_ATTRS: readonly string[] = ['text', 'alt', 'title'];
 
-    return fill(written.slice(0, written.length - options.length), fallback);
-  });
+const fillWritten = (written: string, fill: Fill, kind: 'text' | 'attr') => {
+  const options = LINK_OPTIONS.exec(written)?.[0] ?? '';
+  const fallback = LINK_FALLBACK.exec(options)?.[1]?.replace(/\\(.)/g, '$1') ?? '';
+
+  return fill(written.slice(0, written.length - options.length), fallback, kind);
+};
+
+const fillAttr = (value: string, fill: Fill, kind: 'text' | 'attr') =>
+  kind === 'text'
+    ? replaceTextExpressions(value, (written, spanKind) => fillWritten(written, fill, spanKind))
+        .text
+    : replaceExpressions(value, (written) => fillWritten(written, fill, 'attr'));
 
 const fillAttrs = (attrs: Attrs, fill: Fill): Attrs =>
   Object.fromEntries(
     Object.entries(attrs).map(([key, value]) => {
       if (typeof value !== 'string' || !value.includes('{{')) return [key, value];
 
-      const filled = fillLink(value, fill);
+      const filled = fillAttr(value, fill, EMAIL_TEXT_ATTRS.includes(key) ? 'text' : 'attr');
 
       const allowed =
         (!EMAIL_LINK_ATTRS.includes(key) || isEmailLink(filled)) &&
@@ -39,6 +47,12 @@ const fillAttrs = (attrs: Attrs, fill: Fill): Attrs =>
     }),
   );
 
+const fillMarks = (marks: EmailNode['marks'], fill: Fill) =>
+  marks?.map((mark) => ({
+    ...mark,
+    ...(mark.attrs && { attrs: fillAttrs(mark.attrs, fill) }),
+  }));
+
 const textNodes = (text: string, marks: EmailNode['marks']): EmailNode[] =>
   text
     .split('\n')
@@ -47,40 +61,54 @@ const textNodes = (text: string, marks: EmailNode['marks']): EmailNode[] =>
       ...(line ? [{ type: 'text', text: line, ...(marks && { marks }) }] : []),
     ]);
 
-const fillNode = (node: EmailNode, fill: Fill): EmailNode[] => {
-  const marks = node.marks?.map((mark) => ({
-    ...mark,
-    ...(mark.attrs && { attrs: fillAttrs(mark.attrs, fill) }),
-  }));
+const fillChildren = (children: EmailNode[], fill: Fill): EmailNode[] => {
+  let inUrl = false;
 
-  if (node.type === 'variable') {
-    const { id, fallback } = node.attrs ?? {};
+  return children.flatMap((child) => {
+    const marks = fillMarks(child.marks, fill);
 
-    return textNodes(
-      fill(typeof id === 'string' ? id : '', typeof fallback === 'string' ? fallback : ''),
-      marks,
-    );
-  }
+    if (child.type === 'variable') {
+      const { id, fallback } = child.attrs ?? {};
 
-  if (node.type === 'text') {
-    const text = replaceExpressions(node.text ?? '', (expression) => fill(expression, ''));
+      const filled = fill(
+        typeof id === 'string' ? id : '',
+        typeof fallback === 'string' ? fallback : '',
+        inUrl ? 'attr' : 'text',
+      );
 
-    return textNodes(text, marks);
-  }
+      inUrl = advanceUrlState(inUrl, filled);
 
-  return [
-    {
-      ...node,
-      ...(node.attrs && { attrs: fillAttrs(node.attrs, fill) }),
-      ...(marks && { marks }),
-      ...(node.content && { content: node.content.flatMap((child) => fillNode(child, fill)) }),
-    },
-  ];
+      return textNodes(filled, marks);
+    }
+
+    if (child.type === 'text') {
+      const replaced = replaceTextExpressions(
+        child.text ?? '',
+        (expression, kind) => fill(expression, '', kind),
+        inUrl,
+      );
+
+      inUrl = replaced.inUrl;
+
+      return textNodes(replaced.text, marks);
+    }
+
+    inUrl = false;
+
+    return [
+      {
+        ...child,
+        ...(child.attrs && { attrs: fillAttrs(child.attrs, fill) }),
+        ...(marks && { marks }),
+        ...(child.content && { content: fillChildren(child.content, fill) }),
+      },
+    ];
+  });
 };
 
 export const fillDocument = (document: EmailNode, fill: Fill): EmailNode => ({
   ...document,
-  content: (document.content ?? []).flatMap((child) => fillNode(child, fill)),
+  content: fillChildren(document.content ?? [], fill),
 });
 
 export const placeholdersIn = (document: EmailNode) => {

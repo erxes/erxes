@@ -15,6 +15,12 @@ export const UserId = z.coerce.number().int().positive();
 
 export const ParseMode = z.enum(TELEGRAM_PARSE_MODES).optional();
 
+/** Telegram's MarkdownV2 rejects unescaped `.` and `-` in formatted money amounts outside markup. */
+export const escapeTelegramMoney = (input: Record<string, unknown>) =>
+  input.parseMode === 'MarkdownV2'
+    ? (formatted: string) => formatted.replace(/[.-]/g, '\\$&')
+    : undefined;
+
 const ButtonValue = Text.pipe(
   z
     .string()

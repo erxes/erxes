@@ -175,7 +175,10 @@ const sendMessage = appAction<SlackKeys, z.output<typeof SendInput>>({
   key: 'send_message',
   label: 'Send a message',
   description: 'The app posts a message in a channel',
-  fields: [channelField, { key: 'text', label: 'Message', type: 'longtext', required: true }],
+  fields: [
+    channelField,
+    { key: 'text', label: 'Message', type: 'longtext', required: true, displayText: true },
+  ],
   outputs: [
     { key: 'messageTs', label: 'Message timestamp', type: 'text' },
     { key: 'channelId', label: 'Channel id', type: 'text' },
