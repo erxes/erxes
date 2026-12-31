@@ -178,7 +178,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<IconsProvider>` Loads the Tabler icon set in the background for `IconComponent`.
 - `isAiMember(member)` An agent or a plugin's bot on the team: an AI employee, not a person.
 - `isRule(rule)` Whether a condition entry is a rule rather than a nested group.
-- `<LookupPicker lookup value onValueChange multiple placeholder>` A button that picks members or tags, one or several with `multiple`.
+- `<LookupPicker id lookup value onValueChange multiple>` A button that picks members or tags, one or several with `multiple`.
 - `meFirst(items, meId)` The members with `meId` moved to the top: most picks are your own.
 - `type Member { id, email, fullName, username, avatarUrl, … }` A team member as the pickers show one.
 - `<MemberInline memberId members placeholder size>` A member's avatar and name by id, or a placeholder without one.

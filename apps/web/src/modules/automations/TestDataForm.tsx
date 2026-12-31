@@ -34,8 +34,10 @@ const Value = ({ field, payload, onChange }: Editing & { field: TestField }) => 
   const id = useId();
   const labelOf = useDataLabel();
   // Emptied, a value nothing declares no longer tells its kind: its control stays.
-  const [kind] = useState(field.kind);
-  const shown = field.value === '' && !field.known ? { ...field, kind } : field;
+  const [emptiedKind, setEmptiedKind] = useState<TestField['kind']>();
+
+  const shown =
+    emptiedKind && field.value === '' && !field.known ? { ...field, kind: emptiedKind } : field;
 
   return (
     <div className={cn('min-w-0 space-y-1.5', shown.kind === 'text' && 'col-span-2')}>
@@ -46,7 +48,11 @@ const Value = ({ field, payload, onChange }: Editing & { field: TestField }) => 
       <TestDataInput
         id={id}
         field={shown}
-        onChange={(value) => onChange(setAt(payload, field.path, value))}
+        onChange={(value) => {
+          if (value === '') setEmptiedKind(shown.kind);
+
+          onChange(setAt(payload, field.path, value));
+        }}
       />
     </div>
   );
