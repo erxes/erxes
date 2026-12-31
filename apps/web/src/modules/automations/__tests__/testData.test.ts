@@ -199,6 +199,31 @@ describe('automation test data', () => {
       lines: [{ a: 1 }, null, { a: 3 }],
     });
     expect(setAt({ lines: [] }, ['lines', '900000000', 'a'], 3)).toEqual({ lines: [] });
+
+    const long = { lines: Array.from({ length: 1001 }, () => 1) };
+
+    expect(setAt(long, ['lines', '1000'], 2).lines).toEqual([...long.lines.slice(1), 2]);
+    expect(setAt(long, ['lines', '1001'], 2)).toEqual(long);
+  });
+
+  it('adds a row with its dotted columns nested, as the form reads them', () => {
+    const declaredRows = eventDataFields({
+      type: 'shop.order.paid',
+      label: 'Order paid',
+      source: 'shop',
+      fields: [
+        {
+          key: 'lines',
+          label: 'Lines',
+          type: 'list',
+          items: [{ key: 'detail.quantity', label: 'Quantity', type: 'number' }],
+        },
+      ],
+    });
+
+    const rows = find(testFields({ lines: [{ detail: { quantity: 2 } }] }, declaredRows), 'lines');
+
+    expect(blankItem(rows)).toEqual({ detail: { quantity: 0 } });
   });
 
   it('keeps what only looks like a date as text', () => {

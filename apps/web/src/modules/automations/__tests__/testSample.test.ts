@@ -147,6 +147,34 @@ describe('automation test sample helpers', () => {
     expect(sample).toEqual({ currency: 'MNT', lines: [{ amount: 1_000_000 }] });
   });
 
+  it('keeps lists as lists, and nests the dotted columns of their rows', () => {
+    const sample = synthesizeTriggerPayload(
+      {
+        kind: 'event',
+        event: 'core.stock.changed',
+        conditions: {
+          match: 'all',
+          rules: [
+            { path: 'event.payload.productIds', op: 'contains', value: 'p1' },
+            { path: 'event.payload.productIds', op: 'contains', value: 'p2' },
+          ],
+        },
+      },
+      [
+        { key: 'productIds', label: 'Products', type: 'list', pickFrom: 'product' },
+        {
+          key: 'lines',
+          label: 'Lines',
+          type: 'list',
+          items: [{ key: 'detail.quantity', label: 'Quantity', type: 'number' }],
+        },
+      ],
+      WORDS,
+    );
+
+    expect(sample).toEqual({ productIds: ['p1', 'p2'], lines: [{ detail: { quantity: 1 } }] });
+  });
+
   it('builds stable trigger identities independent of app param key order', () => {
     expect(
       triggerIdentity({

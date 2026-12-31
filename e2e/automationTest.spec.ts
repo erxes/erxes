@@ -201,6 +201,17 @@ test('Try it builds a webhook request field by field', async ({ page, api }) => 
   await data.getByLabel('Start').fill('');
   await data.getByLabel('Start').fill('2026-02-01');
   await expect(data.getByLabel('Start')).toHaveAttribute('type', 'date');
+
+  // A date with a time keeps both, and a removed row takes what its inputs remembered along.
+  await data.getByRole('button', { name: 'Edit as JSON' }).click();
+  await json.fill('{"body":{"at":"2026-02-01T10:00:00Z","rows":[{"size":1},{"size":""}]}}');
+  await data.getByRole('button', { name: 'Back to the form' }).click();
+  await data.getByLabel('At', { exact: true }).fill('');
+  await expect(data.getByLabel('At', { exact: true })).toHaveAttribute('type', 'datetime-local');
+  await data.getByLabel('Size').first().fill('');
+  await data.getByRole('button', { name: 'Remove Rows 1' }).click();
+  await data.getByLabel('Size').fill('large');
+  await expect(data.getByLabel('Size')).toHaveValue('large');
 });
 
 test('Try it starts from an example before the event ever happened', async ({ page, api }) => {

@@ -51,16 +51,21 @@ const NumberInput = ({ id, field, onChange }: InputProps) => {
 
 const DateValueInput = ({ id, field, onChange }: InputProps) => {
   const text = textOfValue(field.value);
-  const timed = text.includes('T');
+  // Cleared, a date no longer tells whether it had a time: its input stays.
+  const [clearedTimed, setClearedTimed] = useState(false);
+  const timed = text ? text.includes('T') : clearedTimed;
 
   return (
     <Input
       id={id}
       type={timed ? 'datetime-local' : 'date'}
-      value={timed ? format(text, "yyyy-MM-dd'T'HH:mm") : text}
+      value={text && timed ? format(text, "yyyy-MM-dd'T'HH:mm") : text}
       onChange={({ target }) => {
         if (target.value) onChange(timed ? new Date(target.value).toISOString() : target.value);
-        else onChange(emptied(field));
+        else {
+          setClearedTimed(timed);
+          onChange(emptied(field));
+        }
       }}
     />
   );
@@ -114,7 +119,7 @@ const RecordInput = ({ id, field, onChange }: InputProps) => {
   const { t } = useTranslation('automations');
   const [search, setSearch] = useState('');
   const { ids, lookup, searches, heldValue } = useTestRecords(field, search);
-  const multiple = Array.isArray(field.value) || field.known?.type === 'tags';
+  const multiple = Array.isArray(field.value) || ['tags', 'list'].includes(field.known?.type ?? '');
 
   return (
     <LookupPicker

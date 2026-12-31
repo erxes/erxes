@@ -6,7 +6,14 @@ import type {
 } from '@erxes/core-contract';
 import { safeCurrencyDigits } from '@erxes/core-contract';
 import { z } from 'zod';
-import { currencyPathsOf, heldRecord, setAt, type TestPayload, valueAt } from './testData';
+import {
+  currencyPathsOf,
+  heldRecord,
+  setAt,
+  type TestPayload,
+  valueAt,
+  withKeys,
+} from './testData';
 
 const JsonRecord = z.record(z.string(), z.unknown());
 
@@ -51,7 +58,7 @@ const sampleForField = (field: SampleField, words: SampleWords): unknown => {
   }
 
   if (field.items)
-    return [Object.fromEntries(field.items.map((item) => [item.key, sampleForField(item, words)]))];
+    return [withKeys(field.items.map((item) => [item.key, sampleForField(item, words)]))];
 
   switch (field.type) {
     case 'number':
@@ -128,9 +135,15 @@ const withConditions = (
 
     if (!path.length || path.some((key) => UNSAFE_KEYS.has(key))) return current;
 
-    const next = valueForRule(rule, valueAt(current, path));
+    const held = valueAt(current, path);
+    const { set, value } = valueForRule(rule, held);
 
-    return next.set ? setAt(current, path, next.value) : current;
+    if (!set) return current;
+
+    // A list a condition names one entry of stays a list.
+    const entries: unknown[] | null = Array.isArray(held) && value !== null ? held : null;
+
+    return setAt(current, path, entries ? [...entries, value] : value);
   }, payload);
 
 /**

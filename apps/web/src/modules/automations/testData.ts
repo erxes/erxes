@@ -73,7 +73,7 @@ export const valueAt = (target: unknown, path: Path): unknown =>
     return isObject(value) && Object.hasOwn(value, key) ? value[key] : undefined;
   }, target);
 
-/** As far as a path may grow a list: a condition can name any index. */
+/** As long as a path may grow a list: a condition can name any index. */
 const MAX_ITEMS = 1000;
 
 const replaced = (target: unknown, [key, ...rest]: Path, value: unknown): unknown => {
@@ -83,7 +83,7 @@ const replaced = (target: unknown, [key, ...rest]: Path, value: unknown): unknow
     const items: unknown[] = target;
     const at = Number(key);
 
-    if (!Number.isInteger(at) || at < 0 || at >= MAX_ITEMS) return items;
+    if (!Number.isInteger(at) || at < 0 || at >= Math.max(items.length, MAX_ITEMS)) return items;
 
     return Array.from({ length: Math.max(items.length, at + 1) }, (_, index) =>
       index === at ? replaced(items[index], rest, value) : (items[index] ?? null),
@@ -102,6 +102,12 @@ export const setAt = (payload: TestPayload, path: Path, value: unknown): TestPay
 
   return isObject(next) ? next : payload;
 };
+
+/** `base` with each value at its declared key, which may be dotted (`detail.quantity`). */
+export const withKeys = (
+  entries: readonly (readonly [string, unknown])[],
+  base: TestPayload = {},
+) => entries.reduce((item, [key, value]) => setAt(item, key.split('.'), value), base);
 
 const leaves = (value: unknown, path: Path): Path[] =>
   isObject(value)
@@ -264,10 +270,10 @@ export const blankItem = ({ value, known }: TestField): unknown => {
 
   if (!known?.items) return first === undefined ? '' : blankOf(first);
 
-  return {
-    ...(isObject(first) ? Object.fromEntries(Object.entries(first).map(([k]) => [k, null])) : {}),
-    ...Object.fromEntries(known.items.map(({ key, type }) => [key, BLANK_OF_TYPE[type] ?? ''])),
-  };
+  return withKeys(
+    known.items.map(({ key, type }) => [key, BLANK_OF_TYPE[type] ?? '']),
+    isObject(first) ? Object.fromEntries(Object.keys(first).map((key) => [key, null])) : {},
+  );
 };
 
 /** The payload paths a definition's conditions and steps read. */

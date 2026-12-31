@@ -65,6 +65,8 @@ const ListValue = ({ field, payload, onChange }: Editing & { field: TestField })
   const label = labelOf(field.label);
   const items: unknown[] = Array.isArray(field.value) ? field.value : [];
   const rows = holdsRows(field);
+  // Removing a row renumbers the rest: new keys, so none keeps what its input remembered.
+  const [removals, setRemovals] = useState(0);
   const setItems = (next: unknown[]) => onChange(setAt(payload, field.path, next));
 
   return (
@@ -72,17 +74,21 @@ const ListValue = ({ field, payload, onChange }: Editing & { field: TestField })
       <FieldLabel>{label}</FieldLabel>
       {items.map((item, index) => {
         const path = [...field.path, String(index)];
+        const key = `${removals}.${path.join('.')}`;
         const name = `${label} ${index + 1}`;
 
         const remove = (
           <RemoveButton
             label={t('test-remove-row', 'Remove {{name}}', { name })}
-            onClick={() => setItems(items.filter((_, at) => at !== index))}
+            onClick={() => {
+              setRemovals(removals + 1);
+              setItems(items.filter((_, at) => at !== index));
+            }}
           />
         );
 
         return rows ? (
-          <div key={path.join('.')} className="flex items-start gap-1 rounded-md border p-3">
+          <div key={key} className="flex items-start gap-1 rounded-md border p-3">
             <div className="min-w-0 flex-1">
               <Values
                 fields={rowFields(payload, field, index)}
@@ -93,7 +99,7 @@ const ListValue = ({ field, payload, onChange }: Editing & { field: TestField })
             {remove}
           </div>
         ) : (
-          <div key={path.join('.')} className="flex items-center gap-1">
+          <div key={key} className="flex items-center gap-1">
             <Input
               aria-label={name}
               value={textOf(item)}
