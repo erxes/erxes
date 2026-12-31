@@ -33,16 +33,19 @@ const RemoveButton = ({ label, onClick }: { label: string; onClick: () => void }
 const Value = ({ field, payload, onChange }: Editing & { field: TestField }) => {
   const id = useId();
   const labelOf = useDataLabel();
+  // Emptied, a value nothing declares no longer tells its kind: its control stays.
+  const [kind] = useState(field.kind);
+  const shown = field.value === '' && !field.known ? { ...field, kind } : field;
 
   return (
-    <div className={cn('min-w-0 space-y-1.5', field.kind === 'text' && 'col-span-2')}>
+    <div className={cn('min-w-0 space-y-1.5', shown.kind === 'text' && 'col-span-2')}>
       <FieldLabel htmlFor={id}>
         {labelOf(field.label)}
         {field.kind === 'money' && field.currency && ` (${field.currency})`}
       </FieldLabel>
       <TestDataInput
         id={id}
-        field={field}
+        field={shown}
         onChange={(value) => onChange(setAt(payload, field.path, value))}
       />
     </div>

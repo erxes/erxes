@@ -122,6 +122,31 @@ describe('automation test sample helpers', () => {
     });
   });
 
+  it('finds the currency of amounts only rows hold', () => {
+    const sample = synthesizeTriggerPayload(
+      { kind: 'event', event: 'sales.order.paid' },
+      [
+        { key: 'currency', label: 'Currency', type: 'text' },
+        {
+          key: 'lines',
+          label: 'Lines',
+          type: 'list',
+          items: [
+            {
+              key: 'amount',
+              label: 'Amount',
+              type: 'number',
+              money: { currencyField: 'currency' },
+            },
+          ],
+        },
+      ],
+      WORDS,
+    );
+
+    expect(sample).toEqual({ currency: 'MNT', lines: [{ amount: 1_000_000 }] });
+  });
+
   it('builds stable trigger identities independent of app param key order', () => {
     expect(
       triggerIdentity({

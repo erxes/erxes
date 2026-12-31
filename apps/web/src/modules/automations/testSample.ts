@@ -6,7 +6,7 @@ import type {
 } from '@erxes/core-contract';
 import { safeCurrencyDigits } from '@erxes/core-contract';
 import { z } from 'zod';
-import { heldRecord, setAt, type TestPayload, valueAt } from './testData';
+import { currencyPathsOf, heldRecord, setAt, type TestPayload, valueAt } from './testData';
 
 const JsonRecord = z.record(z.string(), z.unknown());
 
@@ -143,9 +143,7 @@ export const synthesizeTriggerPayload = (
   fields: readonly DataField[],
   words: SampleWords,
 ): TestPayload => {
-  const currencyKeys = new Set(
-    fields.flatMap(({ money }) => (money && 'currencyField' in money ? [money.currencyField] : [])),
-  );
+  const currencyKeys = currencyPathsOf(fields);
 
   const records = new Set(fields.map(heldRecord));
 

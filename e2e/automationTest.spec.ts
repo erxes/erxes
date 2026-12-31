@@ -150,7 +150,11 @@ test('Try it builds a webhook request field by field', async ({ page, api }) => 
         kind: 'webhook',
         conditions: {
           match: 'all',
-          rules: [{ path: 'event.payload.body.plan', op: 'eq', value: 'pro' }],
+          rules: [
+            { path: 'event.payload.body.plan', op: 'eq', value: 'pro' },
+            { path: 'event.payload.body.seats', op: 'gte', value: 3 },
+            { path: 'event.payload.body.start', op: 'gte', value: '2026-01-15' },
+          ],
         },
       },
       steps: [
@@ -181,6 +185,22 @@ test('Try it builds a webhook request field by field', async ({ page, api }) => 
   await page.getByRole('button', { name: 'Run the test' }).click();
   await expect(page.getByText('The trigger’s conditions hold')).toBeVisible();
   await expect(page.getByRole('list').getByText('buyer@mail.mn')).toBeVisible();
+
+  // An emptied value is empty, not zero, and its input stays to fill again.
+  await data.getByRole('button', { name: 'Edit', exact: true }).click();
+  await data.getByLabel('Seats').fill('');
+  await data.getByLabel('Start').fill('');
+  await data.getByRole('button', { name: 'Edit as JSON' }).click();
+
+  const json = data.getByRole('textbox', { name: 'Test data (JSON)' });
+
+  await expect(json).toHaveValue(/"seats": ""/);
+  await expect(json).toHaveValue(/"start": ""/);
+  await data.getByRole('button', { name: 'Reset' }).click();
+  await data.getByRole('button', { name: 'Back to the form' }).click();
+  await data.getByLabel('Start').fill('');
+  await data.getByLabel('Start').fill('2026-02-01');
+  await expect(data.getByLabel('Start')).toHaveAttribute('type', 'date');
 });
 
 test('Try it starts from an example before the event ever happened', async ({ page, api }) => {
@@ -209,7 +229,7 @@ test('Try it starts from an example before the event ever happened', async ({ pa
   await data.getByLabel('Change').click();
   await page.getByRole('option', { name: 'Removed', exact: true }).click();
   await data.getByRole('button', { name: 'More fields (1)' }).click();
-  await data.getByText('Choose…').click();
+  await data.getByLabel('Integration').click();
   await page.getByRole('option', { name: 'QPay', exact: true }).click();
   await expect(data.getByRole('textbox')).toHaveCount(0);
   await expectAccessible(page);
@@ -251,7 +271,7 @@ test('Try it picks a lead stage, and the steps read its name', async ({ page, ap
 
   await data.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(data.getByRole('textbox')).toHaveCount(0);
-  await data.getByText('Choose…').click();
+  await data.getByLabel('To stage').click();
   await page.getByRole('option', { name: stage.name, exact: true }).click();
   await page.getByRole('button', { name: 'Run the test' }).click();
   await expect(page.getByText(`Now ${stage.name}`)).toBeVisible();

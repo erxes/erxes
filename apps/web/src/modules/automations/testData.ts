@@ -45,6 +45,9 @@ const PAYLOAD = 'event.payload.';
 
 const DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}\S*)?$/;
 
+/** 31 February parses, `99:99` doesn't: what can't be shown as a date stays text. */
+const isDate = (text: string) => DATE.test(text) && !Number.isNaN(Date.parse(text));
+
 const ID_KEY = /(^|_)ids?$|Ids?$|ID$/;
 
 const NAME_KEY = /(name|title|label|subject|description|message|text|body|email|address)$/i;
@@ -70,13 +73,22 @@ export const valueAt = (target: unknown, path: Path): unknown =>
     return isObject(value) && Object.hasOwn(value, key) ? value[key] : undefined;
   }, target);
 
+/** As far as a path may grow a list: a condition can name any index. */
+const MAX_ITEMS = 1000;
+
 const replaced = (target: unknown, [key, ...rest]: Path, value: unknown): unknown => {
   if (key === undefined) return value;
 
-  if (Array.isArray(target))
-    return target.map((item: unknown, index) =>
-      String(index) === key ? replaced(item, rest, value) : item,
+  if (Array.isArray(target)) {
+    const items: unknown[] = target;
+    const at = Number(key);
+
+    if (!Number.isInteger(at) || at < 0 || at >= MAX_ITEMS) return items;
+
+    return Array.from({ length: Math.max(items.length, at + 1) }, (_, index) =>
+      index === at ? replaced(items[index], rest, value) : (items[index] ?? null),
     );
+  }
 
   return {
     ...(isObject(target) ? target : {}),
@@ -129,7 +141,7 @@ const kindOf = (value: unknown, known: FieldInfo | undefined): TestField['kind']
 
   if (typeof value === 'boolean') return 'boolean';
 
-  if (typeof value === 'string' && DATE.test(value)) return 'date';
+  if (typeof value === 'string' && isDate(value)) return 'date';
 
   return (!hasValue(value) && known && KIND_OF_TYPE[known.type]) || 'text';
 };
@@ -191,7 +203,8 @@ const fieldsAt = (
   });
 };
 
-const currencyPathsOf = (known: readonly FieldInfo[]) =>
+/** Where the declared amounts, in rows too, find their currency. */
+export const currencyPathsOf = (known: readonly Pick<DataField, 'money' | 'items'>[]) =>
   new Set(
     known
       .flatMap((field) => [field.money, ...(field.items ?? []).map((item) => item.money)])

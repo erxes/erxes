@@ -1,3 +1,4 @@
+import { messageOf } from '@erxes/core-contract/client';
 import { useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import {
@@ -34,9 +35,16 @@ const usePlainText = () => {
 const RecordNames = ({ field }: { field: TestField }) => {
   const { ids, lookup } = useTestRecords(field);
 
-  return ids
-    .map((id) => lookup.options.find((option) => option.value === id)?.label ?? id)
-    .join(', ');
+  return (
+    <>
+      {ids
+        .map((id) => lookup.options.find((option) => option.value === id)?.label ?? id)
+        .join(', ')}
+      {lookup.error && (
+        <span className="block text-xs text-destructive-text">{messageOf(lookup.error)}</span>
+      )}
+    </>
+  );
 };
 
 const ListText = ({ field, payload }: { field: TestField; payload: TestPayload }) => {

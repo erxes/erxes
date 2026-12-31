@@ -194,6 +194,18 @@ describe('automation test data', () => {
     });
   });
 
+  it('grows a list to the row a condition names, within reason', () => {
+    expect(setAt({ lines: [{ a: 1 }] }, ['lines', '2', 'a'], 3)).toEqual({
+      lines: [{ a: 1 }, null, { a: 3 }],
+    });
+    expect(setAt({ lines: [] }, ['lines', '900000000', 'a'], 3)).toEqual({ lines: [] });
+  });
+
+  it('keeps what only looks like a date as text', () => {
+    expect(testFields({ when: '2026-12-31' }, [])[0]?.kind).toBe('date');
+    expect(testFields({ when: '2026-13-45T99:99' }, [])[0]?.kind).toBe('text');
+  });
+
   it('reads a webhook request nothing declares by what it holds', () => {
     const request = {
       method: 'POST',
