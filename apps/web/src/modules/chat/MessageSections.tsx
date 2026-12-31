@@ -1,7 +1,7 @@
 import type { ChatSection } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconArrowUpRight, IconPhotoOff, IconPointer } from '@tabler/icons-react';
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { cn, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useOpenSection } from './sectionJump';
@@ -31,16 +31,18 @@ const pageName = (path: string) => decodeURIComponent(path.split('?')[0] ?? path
 export const MessageSections = ({ sections }: { sections: ChatSection[] }) => {
   const { t } = useTranslation('chat');
   const open = useOpenSection();
-  const ids = sections.map((section) => section.snapshot);
 
   const pictures = useQuery(
     orpc.files.list.queryOptions({
-      input: ids.length ? { ids: ids.toSorted().join(',') } : skipToken,
+      input: {
+        ids: sections
+          .map((section) => section.snapshot)
+          .toSorted()
+          .join(','),
+      },
       select: (page) => new Map(page.data.map((file) => [file.id, file.url])),
     }),
   );
-
-  if (!sections.length) return null;
 
   return (
     <ul aria-label={t('sections', 'Parts of the page')} className="flex flex-wrap gap-2">
