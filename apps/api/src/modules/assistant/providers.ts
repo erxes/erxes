@@ -20,7 +20,6 @@ import { anthropicProvider } from '@earendil-works/pi-ai/providers/anthropic';
 import { kimiCodingProvider } from '@earendil-works/pi-ai/providers/kimi-coding';
 import { moonshotaiProvider } from '@earendil-works/pi-ai/providers/moonshotai';
 import { openaiProvider } from '@earendil-works/pi-ai/providers/openai';
-import { openrouterProvider } from '@earendil-works/pi-ai/providers/openrouter';
 import { xaiProvider } from '@earendil-works/pi-ai/providers/xai';
 import {
   type AssistantProvider,
@@ -32,6 +31,7 @@ import { config } from '~/config';
 import type { CustomProvider } from '~/envFields';
 import { lockedProvider, redactIdentity } from './locked';
 import { findModelsDevModel, listModelsDevModels } from './modelsDev';
+import { openrouterChats, trustedrouterChats } from './openrouterChats';
 
 /** On SaaS the platform signs each workspace's erxes AI key, so nobody connects one. */
 export const platformManaged = (provider: string) => config.saas.enabled && provider === 'erxes';
@@ -78,6 +78,7 @@ const DEFAULT_MODELS: Record<BuiltinAssistantProvider, string> = {
   openai: 'gpt-5.6-luna',
   anthropic: 'claude-sonnet-5-5',
   openrouter: 'anthropic/claude-sonnet-5.5',
+  trustedrouter: 'anthropic/claude-sonnet-5.5',
   kimi: 'kimi-k3',
   'kimi-code': 'kimi-for-coding',
   grok: 'grok-4.5',
@@ -104,16 +105,12 @@ interface BuiltinEndpoint extends Endpoint {
   provider: BuiltinAssistantProvider;
 }
 
-const openrouterChats = () =>
-  openrouterProvider()
-    .getModels()
-    .filter((model) => hasApi(model, 'openai-completions'));
-
 /** The pi-ai catalog and API each erxes provider speaks with. */
 const BASES = {
   openai: () => ({ known: openaiProvider().getModels(), api: openAIResponsesApi() }),
   anthropic: () => ({ known: anthropicProvider().getModels(), api: anthropicMessagesApi() }),
   openrouter: () => ({ known: openrouterChats(), api: openAICompletionsApi() }),
+  trustedrouter: () => ({ known: trustedrouterChats(), api: openAICompletionsApi() }),
   kimi: () => ({ known: moonshotaiProvider().getModels(), api: openAICompletionsApi() }),
   'kimi-code': () => ({ known: kimiCodingProvider().getModels(), api: openAICompletionsApi() }),
   grok: () => ({ known: xaiProvider().getModels(), api: openAIResponsesApi() }),
@@ -283,6 +280,9 @@ export const runAuth = ({
 
 type RunEndpoint = Endpoint & RunKey;
 
+/** Providers whose own list names models the catalogs here lack: a picked one runs by its id. */
+const RUNS_UNLISTED: ReadonlySet<string> = new Set(['erxes', 'trustedrouter']);
+
 const servedModel = (keys: readonly RunEndpoint[], provider: string, id: string) => {
   const custom = customProviderOf(provider);
   const key = keys.find((entry) => entry.provider === provider);
@@ -291,7 +291,7 @@ const servedModel = (keys: readonly RunEndpoint[], provider: string, id: string)
 
   if (custom) return customModel(custom, key.baseUrl, id);
 
-  return provider === 'erxes' ? modelOf(key, id) : undefined;
+  return RUNS_UNLISTED.has(provider) ? modelOf(key, id) : undefined;
 };
 
 /** The connected providers as pi-ai sees them, each with its key and its connection's address. */

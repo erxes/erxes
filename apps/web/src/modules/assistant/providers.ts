@@ -7,6 +7,7 @@ const PROVIDER_LABELS: Partial<Record<AssistantProvider, string>> = {
   openai: 'OpenAI',
   anthropic: 'Anthropic',
   openrouter: 'OpenRouter',
+  trustedrouter: 'TrustedRouter',
   kimi: 'Kimi Moonshot API',
   'kimi-code': 'Kimi For Coding',
   grok: 'Grok',

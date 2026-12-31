@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { formatModelLabel, offeredHere, providerName } from '~/modules/assistant/providers';
 
-const OWN_KEY = ['openai', 'anthropic', 'openrouter', 'kimi', 'kimi-code', 'grok'];
+const OWN_KEY = ['openai', 'anthropic', 'openrouter', 'trustedrouter', 'kimi', 'kimi-code', 'grok'];
 
 describe('the AI providers each deployment offers', () => {
   it('offers erxes AI on SaaS and self-hosted, and own-key providers only self-hosted', () => {

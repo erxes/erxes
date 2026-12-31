@@ -6,12 +6,16 @@ export interface ProviderModelEntry {
   created?: number;
   ownedBy?: string;
   name?: string;
+  /** Whether the provider's list says the model takes tools. */
+  tools?: boolean;
 }
 
 interface CatalogRules {
   deny: RegExp[];
   families: RegExp[];
   notRecommended: RegExp[];
+  /** The provider's list names what each model takes, so one without tools is left out. */
+  listsTools?: boolean;
 }
 
 const RECOMMENDED_MODEL_LIMIT = 4;
@@ -71,6 +75,7 @@ const RULES: Record<BuiltinAssistantProvider, CatalogRules> = {
     notRecommended: [],
   },
   openrouter: OPENROUTER,
+  trustedrouter: { ...OPENROUTER, listsTools: true },
   erxes: OPENROUTER,
   grok: {
     deny: NON_CHAT_MODELS,
@@ -182,6 +187,8 @@ export const buildModelCatalog = (
 
   for (const entry of entries) {
     const id = entry.id.trim();
+
+    if (rules.listsTools && !entry.tools) continue;
 
     if (id && !usable.has(id) && (preferred.includes(id) || isUsableModel(provider, id)))
       usable.set(id, { ...entry, id });

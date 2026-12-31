@@ -32,6 +32,7 @@ const assistantEndpoints: Partial<Record<string, string>> = {
   openai: env.ASSISTANT_OPENAI_URL,
   anthropic: env.ASSISTANT_ANTHROPIC_URL,
   openrouter: env.ASSISTANT_OPENROUTER_URL,
+  trustedrouter: env.ASSISTANT_TRUSTEDROUTER_URL,
   kimi: env.ASSISTANT_KIMI_URL,
   'kimi-code': env.ASSISTANT_KIMI_CODE_URL,
   grok: env.ASSISTANT_GROK_URL,
