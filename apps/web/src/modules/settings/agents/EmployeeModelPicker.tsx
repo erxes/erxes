@@ -1,5 +1,6 @@
 import { orpc } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
+import { QueryState } from '~/components/QueryState';
 import { AgentModelPicker, useAgentModels } from './AgentModelPicker';
 import type { SavedAgent } from './savedAgent';
 import { useSaveAgent } from './useSaveAgent';
@@ -37,5 +38,9 @@ export const EmployeeModelPicker = ({
 }) => {
   const agent = useQuery(orpc.agents.get.queryOptions({ input: { id: agentId } }));
 
-  return agent.data ? <SavedModel saved={agent.data} disabled={disabled} /> : null;
+  return (
+    <QueryState query={agent} loading={<></>} className="min-w-0 flex-row p-0 text-left text-xs">
+      {(saved) => <SavedModel saved={saved} disabled={disabled} />}
+    </QueryState>
+  );
 };

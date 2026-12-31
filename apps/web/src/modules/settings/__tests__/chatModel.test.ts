@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement } from 'react';
+import { act, createElement, useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
@@ -48,6 +48,8 @@ const START = {
   models: TWO_PROVIDERS as unknown[],
   plan: { saas: false, aiLocked: false },
   refuses: false,
+  /** The path that answers with an error. */
+  fails: '',
 };
 
 const server = { ...START, saved: [] as unknown[], answered: new Set<string>() };
@@ -83,7 +85,7 @@ const answer = async (request: Request) => {
     server.agent = { ...server.agent, ...pick, runsOn: pick.provider ? pick : GPT };
   }
 
-  const reply = ANSWERS[pathname];
+  const reply = pathname === server.fails ? undefined : ANSWERS[pathname];
 
   server.answered.add(pathname);
 
@@ -194,6 +196,52 @@ describe("an AI employee's model in its message box", () => {
     await vi.waitFor(() => expect(shownModel()).toBe('OpenAI · GPT-5'));
   });
 
+  it('says why the models did not load', async () => {
+    server.fails = '/core/v1/assistant/models';
+
+    await openChat();
+    await vi.waitFor(() => expect(modelTrigger()).not.toBeNull());
+    await openModelPicker();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[role="listbox"]')?.textContent).toContain('Not Found'),
+    );
+  });
+
+  it('says why the employee did not load, with a retry', async () => {
+    const { EmployeeModel } = await import('../agents/EmployeeModel');
+
+    server.fails = `/core/v1/agents/${EMPLOYEE.id}`;
+    await mount('/', 'Not Found', createElement(EmployeeModel, { userId: EMPLOYEE.userId }));
+
+    server.fails = '';
+    await press('Try again');
+    await vi.waitFor(() => expect(shownModel()).toBe('OpenAI · GPT-5'));
+  });
+
+  it('closes its menu when an answer starts, and keeps it closed after', async () => {
+    const { EmployeeModelPicker } = await import('../agents/EmployeeModelPicker');
+    const answering = { set: (_busy: boolean) => undefined as void };
+
+    const Chat = () => {
+      const [busy, setBusy] = useState(false);
+
+      answering.set = setBusy;
+
+      return createElement(EmployeeModelPicker, { agentId: EMPLOYEE.id, disabled: busy });
+    };
+
+    await mount('/', 'GPT-5', createElement(Chat));
+    await openModelPicker();
+    await vi.waitFor(() => expect(document.querySelector('[role="option"]')).not.toBeNull());
+
+    await act(async () => answering.set(true));
+    await vi.waitFor(() => expect(document.querySelector('[role="option"]')).toBeNull());
+
+    await act(async () => answering.set(false));
+    expect(modelTrigger()?.disabled).toBe(false);
+    expect(document.querySelector('[role="option"]')).toBeNull();
+  });
+
   it('is left out for a member who does not manage AI employees', async () => {
     member.manages = false;
 
@@ -210,6 +258,10 @@ describe("an AI employee's model in its message box", () => {
         models: [ONE_MODEL],
         agent: { ...EMPLOYEE, runsOn: ERXES },
       },
+    ],
+    [
+      'a self-hosted organization has one model',
+      { models: [ONE_MODEL], agent: { ...EMPLOYEE, runsOn: ERXES } },
     ],
     ['no AI provider is connected', { models: [], agent: { ...EMPLOYEE, runsOn: null } }],
   ])('is left out when %s', async (_why, given) => {

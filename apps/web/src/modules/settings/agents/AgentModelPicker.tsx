@@ -30,7 +30,6 @@ export const useAgentModels = () => {
   const catalog = useQuery(orpc.assistant.models.queryOptions());
   const providers = useAssistantProviders();
   const offered = useOffered();
-  const erxesAiOnly = useErxesAiOnly();
   const aiLocked = usePlan().data?.aiLocked === true;
   const entries = catalog.data?.data ?? [];
   const listed = providers.data?.data ?? [];
@@ -42,10 +41,10 @@ export const useAgentModels = () => {
     failed: entries.filter((entry) => entry.error),
     providersError: providers.error,
     locked,
-    /** Whether an agent that runs on `runsOn` has another model to move to. */
+    /** Whether an agent that runs on `runsOn` has another model to move to, or a failure to read. */
     choosable: (runsOn: Picked | null) =>
-      (runsOn !== null || entries.length > 0) &&
-      hasChoices({ entries, locked, canManageProviders: !erxesAiOnly, run: runsOn }),
+      (catalog.isError && !locked) ||
+      hasChoices({ entries, locked, canManageProviders: false, run: runsOn }),
     pickedOf: ({ provider, model }: ModelChoice): Picked | null =>
       provider && model && offered(provider) ? { provider, model } : null,
     nameOf: (choice: Picked) => catalogModelLabel(entries, listed, choice),
@@ -150,6 +149,9 @@ export const AgentModelPicker = ({
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const [open, setOpen] = useState(false);
   const name = shown ? models.nameOf(shown) : t('model-default', "The organization's default");
+
+  // An answer someone else starts closes the menu; it stays closed when the answer ends.
+  if (disabled && open) setOpen(false);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
