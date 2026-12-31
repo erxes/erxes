@@ -27,6 +27,9 @@ overrides:
   # Cheerio and its adapters request domutils 3.x (CVE-2026-145164 and CVE-2026-145165, fixed
   # in 4.1.0). The patch keeps the domhandler exports they use, which 4.0 dropped.
   'domutils': '4.1.2'
+  # @remotion/renderer and @module-federation/dts-plugin pin older ws 8 releases (CVE-2026-162250
+  # to CVE-2026-162253, fixed in 8.23.4).
+  'ws@8': '^8.23.4'
 
 patchedDependencies:
   '@dnd-kit/core@6.3.1': patches/@dnd-kit__core@6.3.1.patch
