@@ -239,7 +239,7 @@ const EditorShell = ({
         className={cn(
           'flex min-w-0 flex-col rounded-md bg-background text-sm text-foreground *:data-mly-editor-root:flex *:data-mly-editor-root:min-h-0 *:data-mly-editor-root:min-w-0 *:data-mly-editor-root:flex-1 *:data-mly-editor-root:flex-col',
           expanded
-            ? 'fixed inset-4 z-40 border shadow-lg [&_.ProseMirror]:min-h-full'
+            ? 'fixed inset-4 z-40 border shadow-lg *:data-mly-editor-root:bg-muted'
             : 'min-h-64 px-4 py-3 shadow-xs focus-within:shadow-focus [&_.ProseMirror]:min-h-48',
         )}
       >
@@ -315,10 +315,8 @@ export const EmailEditor = ({
       >
         <Editor.Frame
           tabIndex={disabled ? 0 : undefined}
-          className={cn(
-            'min-w-0 flex-1 overflow-x-auto',
-            expanded && 'min-h-0 overflow-y-auto px-6 py-4',
-          )}
+          data-expanded={expanded || undefined}
+          className="@container min-w-0 flex-1 overflow-x-auto"
         >
           <Editor.Content />
           <Editor.BubbleMenus />

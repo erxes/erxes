@@ -69,7 +69,7 @@ export const EmailTableToolbar = () => {
   };
 
   return (
-    <div className="pointer-events-none sticky bottom-2 z-10 flex justify-center pt-2">
+    <div className="pointer-events-none sticky bottom-0 z-10 flex justify-center py-2">
       <div
         role="toolbar"
         aria-label={t('label', 'Table')}

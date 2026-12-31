@@ -78,7 +78,8 @@ services:
       - postgres:/var/lib/postgresql
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U erxes -d erxes']
+      # Over TCP: while it initialises, the image runs a server on the socket only.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U erxes -d erxes']
       interval: 5s
       timeout: 5s
       retries: 20
