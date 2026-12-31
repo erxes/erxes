@@ -17,8 +17,8 @@ const SavedModel = ({ saved, disabled }: { saved: SavedAgent; disabled: boolean 
       look="toolbar"
       models={models}
       picked={picked}
-      // Until a change is saved, the model it ran on before says nothing about the default.
-      shown={picked ?? (pending ? null : saved.runsOn)}
+      // What it runs on, which may not be the model picked; not known until a change is saved.
+      shown={pending ? picked : (saved.runsOn ?? picked)}
       disabled={disabled || pending}
       onPick={change}
     />

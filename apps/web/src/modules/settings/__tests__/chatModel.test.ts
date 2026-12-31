@@ -196,8 +196,15 @@ describe("an AI employee's model in its message box", () => {
     await vi.waitFor(() => expect(shownModel()).toBe('OpenAI · GPT-5'));
   });
 
-  it('says why the models did not load', async () => {
-    server.fails = '/core/v1/assistant/models';
+  it('names the model it runs on when that is not the one picked', async () => {
+    server.agent = { ...pinned(GPT), runsOn: SONNET };
+
+    await openChat();
+    await vi.waitFor(() => expect(shownModel()).toBe('Anthropic · Claude Sonnet 4'));
+  });
+
+  it.each(['models', 'providers'])('says why the %s did not load', async (list) => {
+    server.fails = `/core/v1/assistant/${list}`;
 
     await openChat();
     await vi.waitFor(() => expect(modelTrigger()).not.toBeNull());

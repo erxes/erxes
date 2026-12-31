@@ -12,7 +12,7 @@ type AgentModels = ReturnType<typeof useAgentModels>;
 
 /** Why a connected provider offers no model here, and where to fix it. */
 const ProviderNotes = ({
-  models: { catalog, failed, providersError },
+  models: { error, failed },
   manages,
 }: {
   models: AgentModels;
@@ -20,7 +20,6 @@ const ProviderNotes = ({
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const erxesAiOnly = useErxesAiOnly();
-  const error = catalog.error ?? providersError;
 
   if (!error && !failed.length) return null;
 

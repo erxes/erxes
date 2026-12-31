@@ -34,16 +34,17 @@ export const useAgentModels = () => {
   const entries = catalog.data?.data ?? [];
   const listed = providers.data?.data ?? [];
   const locked = aiLocked || providers.data?.locked === true;
+  const error = catalog.error ?? providers.error;
 
   return {
-    catalog,
+    loading: catalog.isPending,
+    error,
     entries,
     failed: entries.filter((entry) => entry.error),
-    providersError: providers.error,
     locked,
     /** Whether an agent that runs on `runsOn` has another model to move to, or a failure to read. */
     choosable: (runsOn: Picked | null) =>
-      (catalog.isError && !locked) ||
+      (error !== null && !locked) ||
       hasChoices({ entries, locked, canManageProviders: false, run: runsOn }),
     pickedOf: ({ provider, model }: ModelChoice): Picked | null =>
       provider && model && offered(provider) ? { provider, model } : null,
@@ -54,7 +55,7 @@ export const useAgentModels = () => {
 type AgentModels = ReturnType<typeof useAgentModels>;
 
 const ModelMenu = ({
-  models: { catalog, entries },
+  models: { loading, error, entries },
   picked,
   onPick,
 }: {
@@ -78,10 +79,10 @@ const ModelMenu = ({
             </span>
             {!picked && <IconCheck aria-hidden className="size-4" />}
           </Command.Item>
-          {(catalog.isPending || catalog.isError) && (
+          {(loading || error) && (
             <Command.Item disabled value="status">
-              {catalog.isError ? (
-                <span className="text-destructive-text">{messageOf(catalog.error)}</span>
+              {error ? (
+                <span className="text-destructive-text">{messageOf(error)}</span>
               ) : (
                 t('model-loading', 'Loading models…')
               )}
