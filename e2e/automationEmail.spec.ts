@@ -97,6 +97,11 @@ const wideCell = (type: 'tableHeader' | 'tableCell', text: string) => ({
   content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
 });
 
+const longText = (type: 'paragraph' | 'footer', text: string) => ({
+  type,
+  content: [{ type: 'text', text: text.repeat(12) }],
+});
+
 const wideTableDoc = () => ({
   type: 'doc',
   content: [
@@ -111,10 +116,9 @@ const wideTableDoc = () => ({
         },
       ],
     },
-    {
-      type: 'paragraph',
-      content: [{ type: 'text', text: 'Thank you for your order. '.repeat(8) }],
-    },
+    longText('paragraph', 'Thank you for your order. '),
+    { type: 'blockquote', content: [longText('paragraph', 'Quoted from the customer. ')] },
+    longText('footer', 'Sent by the shop. '),
   ],
 });
 
@@ -203,7 +207,11 @@ test('a member scrolls a wide email table horizontally and expands the inspector
   // Too narrow for the table: it scrolls, and the text still reads without scrolling.
   await page.setViewportSize({ width: 800, height: 720 });
   expect((await layoutOf(dialog, table)).scrolls).toBeGreaterThan(0);
-  expect((await layoutOf(dialog, dialog.getByText('Thank you'))).right).toBeGreaterThan(0);
+
+  for (const text of ['Thank you', 'Quoted from', 'Sent by']) {
+    expect((await layoutOf(dialog, dialog.getByText(text))).right, text).toBeGreaterThan(0);
+  }
+
   await page.setViewportSize({ width: 1280, height: 720 });
 
   await page.keyboard.press('Shift+Tab');

@@ -342,8 +342,16 @@
   overflow-wrap: anywhere;
 }
 
-[data-mly-editor-content] [data-node-type='container'] > :is(p, h1, h2, h3, ul, ol) {
-  max-width: calc(100cqi - 2 * var(--email-gutter, 0rem));
+[data-mly-editor-content]
+  [data-node-type='container']
+  > :is(p, h1, h2, h3, ul, ol, blockquote, small) {
+  display: block;
+  max-width: calc(100cqi - 2 * var(--email-gutter, 0rem) - var(--block-margins, 0px));
+}
+
+/* The browser's 40px on each side of a quote. */
+[data-mly-editor-content] blockquote {
+  --block-margins: 80px;
 }
 
 [data-mly-editor-content] :where(td, th) {
