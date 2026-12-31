@@ -23,6 +23,18 @@ export const HOOK_COMPANY_KEYS = ['id', 'primaryName'] as const;
 /** How the values of a path conditions and placeholders read compare. */
 export const CORE_RECORD_REFERENCES = ['customer', 'company', 'product'] as const;
 
+/** Core's own lists an event's value can be picked from: it holds the id, or the name for the last two. */
+export const CORE_PICK_LISTS = [
+  'product',
+  'category',
+  'branch',
+  'department',
+  'lead_stage',
+  'portal',
+  'plugin',
+  'integration',
+] as const;
+
 export const AUTOMATION_FIELD_TYPES = [
   'text',
   'number',

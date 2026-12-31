@@ -164,6 +164,7 @@ export const useTagOptions = (tags: TagsQuery | undefined, enabled = true) =>
 
 /** A button that picks members or tags, one or several with `multiple`. */
 export const LookupPicker = ({
+  id,
   lookup: { options, loading, error },
   value,
   onValueChange,
@@ -173,6 +174,7 @@ export const LookupPicker = ({
   className,
   onSearchChange,
 }: {
+  id?: string;
   lookup: LookupOptions;
   value: string[];
   onValueChange: (values: string[]) => void;
@@ -187,15 +189,18 @@ export const LookupPicker = ({
   // A picked id that no longer loads (a deleted tag, a member past the first page) stays as a
   // row under its id, so it can still be unpicked.
   const missing = value
-    .filter((id) => !options.some((option) => option.value === id))
-    .map((id) => ({ value: id, label: id }));
+    .filter((picked) => !options.some((option) => option.value === picked))
+    .map((picked) => ({ value: picked, label: picked }));
 
   const items = [...missing, ...options];
-  const labels = value.map((id) => items.find((option) => option.value === id)?.label ?? id);
+
+  const labels = value.map(
+    (picked) => items.find((option) => option.value === picked)?.label ?? picked,
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <Combobox.Trigger disabled={disabled} className={className}>
+      <Combobox.Trigger id={id} disabled={disabled} className={className}>
         <Combobox.Value value={labels.join(', ')} placeholder={placeholder} />
       </Combobox.Trigger>
       <Combobox.Content>

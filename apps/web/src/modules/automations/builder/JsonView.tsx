@@ -14,12 +14,14 @@ const Json = z.record(z.string(), z.unknown());
 
 const List = z.array(z.unknown());
 
-const rowsOf = (value: unknown, prefix = ''): Row[] => {
+const NO_LABELS: ReadonlyMap<string, string> = new Map();
+
+const rowsOf = (value: unknown, labels = NO_LABELS, prefix = ''): Row[] => {
   const object = Json.safeParse(value).data;
 
   if (object && !Array.isArray(value))
     return Object.entries(object).flatMap(([key, item]) =>
-      rowsOf(item, prefix ? `${prefix} › ${key}` : key),
+      rowsOf(item, labels, prefix ? `${prefix} › ${key}` : (labels.get(key) ?? key)),
     );
 
   return [{ label: prefix, value }];
@@ -47,8 +49,15 @@ const textOf = (value: unknown): string => {
   return list ? list.map(textOf).join(', ') : JSON.stringify(value);
 };
 
-export const JsonView = ({ value }: { value: unknown }) => {
-  const rows = rowsOf(value);
+/** A value's parts as rows, its own keys named by `labels` where they are given. */
+export const JsonView = ({
+  value,
+  labels,
+}: {
+  value: unknown;
+  labels?: ReadonlyMap<string, string>;
+}) => {
+  const rows = rowsOf(value, labels);
 
   if (rows.length === 1 && !rows[0]?.label) return <span className="text-xs">{textOf(value)}</span>;
 

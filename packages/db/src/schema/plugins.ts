@@ -1,6 +1,7 @@
 import {
   type AUTOMATION_FIELD_TYPES,
   type AUTOMATION_SUBJECTS,
+  type CORE_PICK_LISTS,
   type DefaultGrantRole,
   type INTEGRATION_CATEGORIES,
   type PLUGIN_FIELD_TYPES,
@@ -19,13 +20,19 @@ const timestamptz = () => timestamp({ withTimezone: true, mode: 'date' });
 
 export type PluginStatus = (typeof PLUGIN_STATUSES)[number];
 
-/** A value an event carries or an action answers, for later automation steps. */
-interface StoredDataField {
+interface StoredNamedValue {
   key: string;
   label: string;
   type: (typeof AUTOMATION_FIELD_TYPES)[number];
+  money?: { currencyField: string } | { currency: string };
+  options?: string[];
+}
+
+/** A value an event carries or an action answers, for later automation steps. */
+interface StoredDataField extends StoredNamedValue {
   recordType?: string;
-  items?: { key: string; label: string; type: (typeof AUTOMATION_FIELD_TYPES)[number] }[];
+  pickFrom?: (typeof CORE_PICK_LISTS)[number];
+  items?: StoredNamedValue[];
 }
 
 /** A relation of a plugin's manifest (`PluginRelation` in the contract). */

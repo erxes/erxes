@@ -14,7 +14,9 @@ export type FieldInfo = AutomationFieldPath & {
   source?: string;
   integration?: string;
   refersTo?: DataField['refersTo'];
+  pickFrom?: DataField['pickFrom'];
   items?: DataField['items'];
+  money?: DataField['money'];
 };
 
 /**

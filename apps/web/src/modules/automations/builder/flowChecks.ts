@@ -136,7 +136,10 @@ export const eventDataFields = (event: EventFields | undefined): FieldInfo[] =>
     groupLabel: event?.label,
     recordType: field.recordType,
     refersTo: field.refersTo,
+    pickFrom: field.pickFrom,
+    options: field.options,
     items: field.items,
+    money: field.money,
     ...pickedFrom(event),
   }));
 

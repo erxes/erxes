@@ -2,13 +2,15 @@ import type { AutomationStep, coreContract, DryRunStep } from '@erxes/core-contr
 import type { InferContractRouterOutputs } from '@orpc/contract';
 import { IconAlertTriangle, IconCode, IconMail } from '@tabler/icons-react';
 import { Alert, Badge, Button } from 'erxes-ui';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { EmailHtml } from '~/modules/email/EmailHtml';
+import { BuilderContext } from './builder/BuilderContext';
 import { findStep } from './builder/flowModel';
 import { JsonView } from './builder/JsonView';
 import { useStepText } from './builder/useStepText';
+import { useDataLabel } from './useDataLabel';
 
 export type TestResult = InferContractRouterOutputs<typeof coreContract>['automations']['test'];
 
@@ -27,10 +29,24 @@ const EmailHeaders = z.object({
 const formatRecipient = (value: string | string[] | null | undefined) =>
   Array.isArray(value) ? value.join(', ') : (value ?? undefined);
 
-const EmailPreview = ({ html, input }: { html: string; input: unknown }) => {
+/** What a step gets, each input under the label its form shows. */
+const StepInput = ({ item }: { item: DryRunStep }) => {
+  const { knownActions } = useContext(BuilderContext);
+  const labelOf = useDataLabel();
+  const fields = knownActions.find((action) => action.type === item.type)?.fields ?? [];
+
+  return (
+    <JsonView
+      value={item.input}
+      labels={new Map(fields.map((field) => [field.key, labelOf(field.label)]))}
+    />
+  );
+};
+
+const EmailPreview = ({ html, item }: { html: string; item: DryRunStep }) => {
   const { t } = useTranslation('automations');
   const [showRaw, setShowRaw] = useState(false);
-  const parsed = EmailHeaders.safeParse(input);
+  const parsed = EmailHeaders.safeParse(item.input);
   const headers = parsed.success ? parsed.data : null;
   const to = formatRecipient(headers?.to);
   const cc = formatRecipient(headers?.cc);
@@ -45,11 +61,11 @@ const EmailPreview = ({ html, input }: { html: string; input: unknown }) => {
           onClick={() => setShowRaw((current) => !current)}
         >
           {showRaw ? <IconMail className="size-3.5" /> : <IconCode className="size-3.5" />}
-          {showRaw ? t('test-email-preview', 'Email preview') : t('test-raw-input', 'Raw input')}
+          {showRaw ? t('test-email-preview', 'Email preview') : t('test-raw-input', 'All values')}
         </Button>
       </div>
       {showRaw ? (
-        <JsonView value={input} />
+        <StepInput item={item} />
       ) : (
         <div className="overflow-hidden rounded-md border bg-background">
           {(to || cc || headers?.subject) && (
@@ -99,9 +115,9 @@ const TraceStep = ({ item, steps }: { item: DryRunStep; steps: AutomationStep[] 
       </div>
       {item.problem && <p className="text-xs text-destructive-text">{item.problem}</p>}
       {hasHtml && item.html ? (
-        <EmailPreview html={item.html} input={item.input} />
+        <EmailPreview html={item.html} item={item} />
       ) : (
-        item.input !== null && item.input !== undefined && <JsonView value={item.input} />
+        item.input !== null && item.input !== undefined && <StepInput item={item} />
       )}
     </li>
   );

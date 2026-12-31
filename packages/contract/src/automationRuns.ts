@@ -4,6 +4,7 @@ import {
   AUTOMATION_FIELD_TYPES,
   AUTOMATION_PATH_TYPES,
   AUTOMATION_SUBJECTS,
+  CORE_PICK_LISTS,
   CORE_RECORD_REFERENCES,
   RUN_STATUSES,
 } from '@erxes/core-db/enums';
@@ -12,6 +13,7 @@ import { automationRunSteps, automationRuns, events } from '@erxes/core-db/schem
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { Id, isoDate } from './common';
+import { MoneySpec } from './payloadFields';
 import { EventType } from './platform';
 import { IntegrationKey } from './values';
 import { FilterField } from './views';
@@ -30,6 +32,10 @@ const NamedValue = z.object({
   key: z.string().regex(dataPath(3), 'no braces or |; a dot reaches inside an object'),
   label: z.string().trim().min(1).max(100),
   type: z.enum(AUTOMATION_FIELD_TYPES),
+  /** An amount in its currency's smallest unit: forms show and take it in the main one. */
+  money: MoneySpec.optional(),
+  /** The only values it can hold (`cash`, `card`): forms offer them instead of a text box. */
+  options: z.array(z.string()).min(1).optional(),
 });
 
 /**
@@ -46,6 +52,8 @@ export const DataField = NamedValue.extend({
    */
   recordType: RecordType.optional(),
   refersTo: z.enum(CORE_RECORD_REFERENCES).optional(),
+  /** The value names an entry of one of core's lists (a branch, an integration), which forms offer. */
+  pickFrom: z.enum(CORE_PICK_LISTS).optional(),
   /**
    * What each item of a list of objects holds, in order: an email inserts the list as a table with
    * these columns, its row repeated for every item (`{{event.payload.<key>.*.<item key>}}`).
