@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, expectAccessible, test, unique } from './fixtures';
 
 test('a member starts an automation’s email from a template, and a customer gets it', async ({
@@ -96,11 +97,17 @@ const wideCell = (type: 'tableHeader' | 'tableCell', text: string) => ({
   content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
 });
 
+const longText = (type: 'paragraph' | 'footer', text: string) => ({
+  type,
+  content: [{ type: 'text', text: text.repeat(12) }],
+});
+
 const wideTableDoc = () => ({
   type: 'doc',
   content: [
     {
       type: 'table',
+      attrs: {},
       content: [
         { type: 'tableRow', content: WIDE_COLUMNS.map((label) => wideCell('tableHeader', label)) },
         {
@@ -109,8 +116,27 @@ const wideTableDoc = () => ({
         },
       ],
     },
+    longText('paragraph', 'Thank you for your order. '),
+    { type: 'blockquote', content: [longText('paragraph', 'Quoted from the customer. ')] },
+    longText('footer', 'Sent by the shop. '),
   ],
 });
+
+/** The empty space on each side of the email's part in the editor, and how far the editor scrolls. */
+const layoutOf = async (editor: Locator, part: Locator) => {
+  const frame = editor.locator('[data-mly-editor-body]');
+  const outer = await frame.boundingBox();
+  const inner = await part.boundingBox();
+
+  if (!outer || !inner) throw new Error('The editor or its part isn’t shown');
+
+  return {
+    left: inner.x - outer.x,
+    right: outer.x + outer.width - inner.x - inner.width,
+    width: inner.width,
+    scrolls: await frame.evaluate((node) => node.scrollWidth - node.clientWidth),
+  };
+};
 
 test('a member scrolls a wide email table horizontally and expands the inspector and editor', async ({
   page,
@@ -166,7 +192,28 @@ test('a member scrolls a wide email table horizontally and expands the inspector
 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Collapse editor' })).toBeFocused();
-  await expect(dialog.getByText('LineSubtotalMNT')).toBeVisible();
+
+  const table = dialog.getByRole('table');
+
+  for (const width of [1280, 1600, 1920]) {
+    await page.setViewportSize({ width, height: 720 });
+    const { left, right, scrolls } = await layoutOf(dialog, table);
+
+    expect(scrolls, `scroll at ${width}px`).toBe(0);
+    expect(left, `left gap at ${width}px`).toBeGreaterThan(0);
+    expect(Math.abs(left - right), `off centre at ${width}px`).toBeLessThanOrEqual(2);
+  }
+
+  // Too narrow for the table: it scrolls, and the text still reads without scrolling.
+  await page.setViewportSize({ width: 800, height: 720 });
+  expect((await layoutOf(dialog, table)).scrolls).toBeGreaterThan(0);
+
+  for (const text of ['Thank you', 'Quoted from', 'Sent by']) {
+    expect((await layoutOf(dialog, dialog.getByText(text))).right, text).toBeGreaterThan(0);
+  }
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+
   await page.keyboard.press('Shift+Tab');
   expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
   await expectAccessible(page);
@@ -175,6 +222,50 @@ test('a member scrolls a wide email table horizontally and expands the inspector
   await expect(dialog).toBeHidden();
   await expect(message.getByRole('button', { name: 'Expand editor' })).toBeFocused();
   await expect(message).toBeVisible();
+});
+
+test('a broadcast’s editor gives a wide table its whole width and centres an ordinary email', async ({
+  page,
+  api,
+}) => {
+  const suffix = unique();
+  const wide = wideTableDoc();
+
+  const [table, plain] = await Promise.all([
+    api.broadcasts.create({ name: `Wide ${suffix}`, channel: 'email', content: wide }),
+    api.broadcasts.create({
+      name: `Plain ${suffix}`,
+      channel: 'email',
+      content: { ...wide, content: wide.content.slice(1) },
+    }),
+  ]);
+
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const message = page.getByRole('group', { name: 'Message', exact: true });
+  const text = message.getByText('Thank you');
+
+  await page.goto(`/broadcasts/${table.id}`);
+  await expect(text).toBeVisible();
+  const collapsed = await layoutOf(message, message.getByRole('table'));
+
+  expect(collapsed.scrolls).toBeGreaterThan(0);
+  expect(collapsed.left).toBeLessThanOrEqual(1);
+  expect((await layoutOf(message, text)).right).toBeGreaterThanOrEqual(0);
+
+  await page.goto(`/broadcasts/${plain.id}`);
+  await expect(text).toBeVisible();
+
+  for (const expand of [false, true]) {
+    if (expand) await message.getByRole('button', { name: 'Expand editor' }).click();
+
+    const { left, right, width, scrolls } = await layoutOf(message, text);
+
+    expect(scrolls).toBe(0);
+    expect(width).toBe(600);
+    expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+  }
+
+  await expectAccessible(page);
 });
 
 test('a member adds an order’s lines as one table, and every line gets its row', async ({
