@@ -28,6 +28,14 @@ test('a member creates a contact and changes its description', async ({ page, ap
   await description.fill('word '.repeat(DESCRIPTION_MAX / 5));
   await page.getByRole('button', { name: 'Create customer' }).click();
   await expect(page.getByText('The description is too long')).toBeVisible();
+  // The box grows with its text: the first line doesn't scroll out of sight inside it.
+  await description.fill('The first line');
+  await description.press('End');
+
+  for (let line = 0; line < 10; line += 1) await page.keyboard.press('Enter');
+  await page.keyboard.type('The last line');
+  await expect(description.getByText('The last line')).toBeInViewport({ ratio: 1 });
+  await expect(description.getByText('The first line')).toBeInViewport({ ratio: 1 });
   // Saved straight after typing: the editor hands over every edit at once.
   await description.fill('Met at the trade fair');
   await page.getByRole('button', { name: 'Create customer' }).click();
