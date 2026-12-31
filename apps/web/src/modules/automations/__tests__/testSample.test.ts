@@ -157,11 +157,13 @@ describe('automation test sample helpers', () => {
           rules: [
             { path: 'event.payload.productIds', op: 'contains', value: 'p1' },
             { path: 'event.payload.productIds', op: 'contains', value: 'p2' },
+            { path: 'event.payload.branchIds', op: 'eq', value: ['b1'] },
           ],
         },
       },
       [
         { key: 'productIds', label: 'Products', type: 'list', pickFrom: 'product' },
+        { key: 'branchIds', label: 'Branches', type: 'list', pickFrom: 'branch' },
         {
           key: 'lines',
           label: 'Lines',
@@ -172,7 +174,11 @@ describe('automation test sample helpers', () => {
       WORDS,
     );
 
-    expect(sample).toEqual({ productIds: ['p1', 'p2'], lines: [{ detail: { quantity: 1 } }] });
+    expect(sample).toEqual({
+      productIds: ['p1', 'p2'],
+      branchIds: ['b1'],
+      lines: [{ detail: { quantity: 1 } }],
+    });
   });
 
   it('builds stable trigger identities independent of app param key order', () => {

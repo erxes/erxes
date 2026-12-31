@@ -89,9 +89,17 @@ const valueForRule = (rule: ConditionRule, current: unknown): { set: boolean; va
     case 'eq':
     case 'gte':
     case 'lte':
-    case 'contains':
     case 'starts_with':
       return rule.value !== undefined ? { set: true, value: rule.value } : { set: false, value: 0 };
+    case 'contains': {
+      // The one operator that names an entry of a list; the others compare the whole value.
+      const entries: unknown[] | null = Array.isArray(current) ? current : null;
+
+      return rule.value !== undefined
+        ? { set: true, value: entries ? [...entries, rule.value] : rule.value }
+        : { set: false, value: 0 };
+    }
+
     case 'gt':
       return typeof rule.value === 'number'
         ? { set: true, value: rule.value + 1 }
@@ -135,15 +143,9 @@ const withConditions = (
 
     if (!path.length || path.some((key) => UNSAFE_KEYS.has(key))) return current;
 
-    const held = valueAt(current, path);
-    const { set, value } = valueForRule(rule, held);
+    const next = valueForRule(rule, valueAt(current, path));
 
-    if (!set) return current;
-
-    // A list a condition names one entry of stays a list.
-    const entries: unknown[] | null = Array.isArray(held) && value !== null ? held : null;
-
-    return setAt(current, path, entries ? [...entries, value] : value);
+    return next.set ? setAt(current, path, next.value) : current;
   }, payload);
 
 /**
