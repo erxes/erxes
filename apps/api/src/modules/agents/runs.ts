@@ -235,7 +235,7 @@ const PROVIDER_FAILURES: [RegExp, string][] = [
   ],
   [
     /\b404\b|not.?found|does not exist|unknown model|no such model/i,
-    "The AI provider has no such model: pick another in the agent's Setup.",
+    "The AI provider has no such model: pick another beside the agent's message box or in its Settings.",
   ],
 ];
 

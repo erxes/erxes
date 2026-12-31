@@ -179,6 +179,7 @@ const CommandGroup = ({
   />
 );
 
+/** Only a line: a listbox holds options and groups, so assistive technology skips it. */
 const CommandSeparator = ({
   ref,
   className,
@@ -186,6 +187,7 @@ const CommandSeparator = ({
 }: React.ComponentProps<typeof CommandPrimitive.Separator>) => (
   <CommandPrimitive.Separator
     ref={ref}
+    aria-hidden
     className={cn('-mx-1 h-px bg-border', className)}
     {...props}
   />

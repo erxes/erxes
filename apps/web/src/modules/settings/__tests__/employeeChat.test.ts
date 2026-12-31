@@ -113,7 +113,12 @@ const answer = async (request: Request) => {
 beforeAll(async () => {
   await setUpSettings();
   vi.stubGlobal('fetch', answer);
-  await import('../agents/AgentPage');
+  await Promise.all([
+    import('../agents/AgentPage'),
+    import('../agents/EmployeeDirect'),
+    import('../agents/TryAgent'),
+    import('~/modules/assistant/AssistantPage'),
+  ]);
 }, 30_000);
 
 beforeEach(() => {

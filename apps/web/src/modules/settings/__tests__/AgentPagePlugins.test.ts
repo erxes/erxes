@@ -120,7 +120,7 @@ const answers: Record<string, unknown> = {
   '/core/v1/roles': { data: [] },
   '/core/v1/plugins': { data: [] },
   '/core/v1/permissions': { data: [] },
-  '/core/v1/saas/plan': { saas: false },
+  '/core/v1/plan': { saas: false },
   '/core/v1/assistant/models': { data: [] },
   '/core/v1/portals': { data: [] },
 };

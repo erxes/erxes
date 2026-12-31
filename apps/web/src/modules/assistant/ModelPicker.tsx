@@ -95,7 +95,8 @@ const ModelList = ({
   );
 };
 
-const hasChoices = ({
+/** Whether the menu has anything to change: another model, a provider to fix or one to connect. */
+export const hasChoices = ({
   entries,
   locked,
   canManageProviders,
@@ -104,7 +105,7 @@ const hasChoices = ({
   entries: AssistantProviderModels[];
   locked: boolean;
   canManageProviders: boolean;
-  run: ModelRunState['run'];
+  run: { provider: AssistantProvider; model: string | undefined } | null;
 }) => {
   if (locked) return false;
 
@@ -154,7 +155,12 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
         </Popover.Trigger>
       </IconTip>
       {canOpen && (
-        <Popover.Content variant="flush" align="end" className="w-80">
+        <Popover.Content
+          variant="flush"
+          align="end"
+          className="w-80"
+          aria-label={t('model.label', 'Model: {{name}}', { name })}
+        >
           <ModelList
             state={state}
             canManageProviders={canManageProviders}

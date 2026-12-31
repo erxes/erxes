@@ -6,7 +6,7 @@ import { Button, Command, Popover } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
-import { ProviderModelGroups } from '~/modules/assistant/ModelPicker';
+import { hasChoices, ProviderModelGroups } from '~/modules/assistant/ModelPicker';
 import { ProviderMark } from '~/modules/assistant/ProviderMark';
 import {
   catalogModelLabel,
@@ -15,6 +15,7 @@ import {
   useOffered,
 } from '~/modules/assistant/providers';
 import { useDetour } from '~/modules/navigation/returnTrip';
+import { usePlan } from '~/modules/saas/usePlan';
 
 type Picked = { provider: AssistantProvider; model: string };
 
@@ -22,21 +23,29 @@ type ModelChoice = Pick<AgentSettings, 'provider' | 'model'>;
 
 /**
  * The models an AI employee can run on: those of the organisation's connected AI providers.
- * `locked`: a server that runs one model.
+ * `locked`: the plan or the server picks the model. Offered while the plan loads: the server
+ * refuses a pick on a plan that manages the model.
  */
 export const useAgentModels = () => {
   const catalog = useQuery(orpc.assistant.models.queryOptions());
   const providers = useAssistantProviders();
   const offered = useOffered();
+  const erxesAiOnly = useErxesAiOnly();
+  const aiLocked = usePlan().data?.aiLocked === true;
   const entries = catalog.data?.data ?? [];
   const listed = providers.data?.data ?? [];
+  const locked = aiLocked || providers.data?.locked === true;
 
   return {
     catalog,
     entries,
     failed: entries.filter((entry) => entry.error),
     providersError: providers.error,
-    locked: providers.data?.locked === true,
+    locked,
+    /** Whether an agent that runs on `runsOn` has another model to move to. */
+    choosable: (runsOn: Picked | null) =>
+      (runsOn !== null || entries.length > 0) &&
+      hasChoices({ entries, locked, canManageProviders: !erxesAiOnly, run: runsOn }),
     pickedOf: ({ provider, model }: ModelChoice): Picked | null =>
       provider && model && offered(provider) ? { provider, model } : null,
     nameOf: (choice: Picked) => catalogModelLabel(entries, listed, choice),
@@ -116,37 +125,52 @@ export const ModelName = ({ models, picked }: { models: AgentModels; picked: Pic
   );
 };
 
+const TRIGGERS = {
+  field: <Button variant="outline" className="w-full justify-between sm:w-72" />,
+  toolbar: <Button variant="ghost" size="sm" tone="muted" className="h-8 min-w-0" />,
+};
+
 /** Picks the organisation's default, or one model of a provider it connected. */
 export const AgentModelPicker = ({
   models,
   picked,
+  shown = picked,
+  look = 'field',
   disabled,
   onPick,
 }: {
   models: AgentModels;
   picked: Picked | null;
+  /** The model the button names; null names the organisation's default. */
+  shown?: Picked | null;
+  look?: keyof typeof TRIGGERS;
   disabled: boolean;
   onPick: (choice: ModelChoice) => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const [open, setOpen] = useState(false);
-  const name = picked ? models.nameOf(picked) : t('model-default', "The organization's default");
+  const name = shown ? models.nameOf(shown) : t('model-default', "The organization's default");
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         disabled={disabled}
         aria-label={`${t('model', 'Model')}: ${name}`}
-        render={<Button variant="outline" className="w-full justify-between sm:w-72" />}
+        render={TRIGGERS[look]}
       >
-        {picked ? (
-          <ModelName models={models} picked={picked} />
+        {shown ? (
+          <ModelName models={models} picked={shown} />
         ) : (
           <span className="truncate">{name}</span>
         )}
         <IconChevronDown aria-hidden className="text-muted-foreground" />
       </Popover.Trigger>
-      <Popover.Content variant="flush" align="end" className="w-80">
+      <Popover.Content
+        variant="flush"
+        align="end"
+        className="w-80"
+        aria-label={t('model', 'Model')}
+      >
         <ModelMenu
           models={models}
           picked={picked}

@@ -4,6 +4,13 @@ import { Link, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { automationOf, button, directReplies, EMPLOYEE, fill, LAST_PAGE, press } from './employee';
+import {
+  modelTrigger,
+  openModelPicker,
+  pickOption,
+  providerReplies,
+  TWO_PROVIDERS,
+} from './modelPicker';
 import { mount, setUpSettings, unmount } from './settingsHarness';
 
 const member = { manages: true };
@@ -29,29 +36,6 @@ const TWIN = { ...EMPLOYEE, id: 'agent-2', userId: 'user-10' };
 
 const TWIN_PAGE = `/ai-team/${TWIN.id}`;
 
-const TWO_PROVIDERS = [
-  {
-    provider: 'openai',
-    label: 'OpenAI',
-    error: null,
-    models: [{ id: 'gpt-5', family: 'gpt', name: 'GPT-5', recommended: true, thinking: null }],
-  },
-  {
-    provider: 'anthropic',
-    label: 'Anthropic',
-    error: null,
-    models: [
-      {
-        id: 'claude-sonnet-4',
-        family: 'claude',
-        name: 'Claude Sonnet 4',
-        recommended: true,
-        thinking: null,
-      },
-    ],
-  },
-];
-
 const server = {
   agent: {
     ...EMPLOYEE,
@@ -66,6 +50,7 @@ const server = {
 
 const ANSWERS: Record<string, () => unknown> = {
   ...directReplies,
+  ...providerReplies,
   [`/core/v1/agents/${EMPLOYEE.id}`]: () => server.agent,
   [`/core/v1/agents/${TWIN.id}`]: () => TWIN,
   '/core/v1/agents': () => ({ data: [server.agent] }),
@@ -77,24 +62,17 @@ const ANSWERS: Record<string, () => unknown> = {
   }),
   '/core/v1/roles': () => ({ data: [{ key: 'sales', name: 'Sales', permissions: [] }] }),
   '/core/v1/permissions': () => ({ data: [] }),
-  '/core/v1/assistant/providers': () => ({
-    data: [
-      { provider: 'openai', label: 'OpenAI' },
-      { provider: 'anthropic', label: 'Anthropic' },
-    ],
-    locked: false,
-  }),
   '/core/v1/assistant/models': () => ({ data: server.models }),
   '/core/v1/assistant/works/given': () => ({ data: [], pageInfo: LAST_PAGE }),
   '/core/v1/automations': () => ({ data: server.workflows }),
-  '/core/v1/saas/plan': () => ({ saas: false, aiLocked: false }),
+  '/core/v1/plan': () => ({ saas: false, aiLocked: false }),
   '/core/v1/portals': () => ({ data: [] }),
 };
 
 const answer = async (request: Request) => {
   const { pathname } = new URL(request.url);
 
-  if (pathname === '/core/v1/saas/plan' && server.planPending) {
+  if (pathname === '/core/v1/plan' && server.planPending) {
     return new Promise<Response>(() => undefined);
   }
 
@@ -177,30 +155,6 @@ const open = async (path: string, text: string) => {
     ),
   );
 };
-
-const pickOption = async (label: string) => {
-  const option = await vi.waitFor(() => {
-    const found = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) =>
-      item.textContent?.includes(label),
-    );
-
-    expect(found).toBeDefined();
-
-    return found;
-  });
-
-  await act(async () => {
-    option?.click();
-  });
-};
-
-const modelTrigger = () =>
-  document.querySelector<HTMLButtonElement>('button[aria-label^="Model:"]');
-
-const openModelPicker = () =>
-  act(async () => {
-    modelTrigger()?.click();
-  });
 
 const follow = async (id: 'first' | 'twin') => {
   await act(async () => document.getElementById(id)?.click());

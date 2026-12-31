@@ -9,6 +9,7 @@ import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { ArtifactCanvasContext } from '~/modules/assistant/artifacts/canvasContext';
 import { ChannelHeader, ChannelTools } from './ChannelHeader';
+import { ChannelModel } from './ChannelModel';
 import { ChatDropZone } from './ChatDropZone';
 import { type DetailsTab, useChatNav } from './chatState';
 import { Composer } from './Composer';
@@ -128,6 +129,7 @@ const Footer = ({ channel }: { channel: ChatChannel }) => {
       key={channel.id}
       channelId={channel.id}
       placeholder={t('message-placeholder', 'Message {{name}}', { name: title })}
+      model={<ChannelModel channel={channel} />}
       focusOnOpen
     />
   );

@@ -12,12 +12,10 @@ import { useTranslation } from 'react-i18next';
 import { type ComposerPlace, takeComposerFocus } from './assistantState';
 import { AttachButton, AttachmentTray, PickButton } from './ComposerAttachments';
 import { MENTION_MENU_ID, MentionMenu } from './MentionMenu';
-import { ModelPicker } from './ModelPicker';
 import { PageContextChip } from './PageContextChip';
 import { useManagedAi } from './providers';
 import type { Attachments } from './useAttachments';
 import { useComposerMentions } from './useComposerMentions';
-import type { ModelRunState } from './useModelRun';
 import { useFileDrop } from './useFileDrop';
 import { usePagePicker } from './usePagePicker';
 
@@ -136,8 +134,8 @@ interface ComposerProps {
   open: boolean;
   place?: ComposerPlace;
   roomy: boolean;
-  /** The member's model choice; null where the one they talk to has its own model. */
-  model: ModelRunState | null;
+  /** Picks the model that answers; left out where a plugin's agent picks its own. */
+  model?: ReactNode;
   agentName: string | null;
   busy: boolean;
   block: ComposerBlock;
@@ -155,7 +153,7 @@ interface ComposerProps {
   to?: ReactNode;
 }
 
-/** The message box; talking to a plugin's agent (`agentName`), the agent's plugin picks the model. */
+/** The message box, to the assistant or to `agentName`. */
 export const Composer = ({
   open,
   place = 'chat',
@@ -234,7 +232,7 @@ export const Composer = ({
         {picks && <PickButton picker={draft.picker} disabled={locked} />}
         {to}
         <span className="flex-1" />
-        {model && agentName === null && !locked && <ModelPicker state={model} disabled={busy} />}
+        {!locked && model}
         <SendButton busy={busy} canSend={draft.ready} onStop={onStop} />
       </div>
     </form>
