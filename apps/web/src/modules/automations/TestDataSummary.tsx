@@ -8,7 +8,7 @@ import {
   type TestField,
   type TestPayload,
 } from './testData';
-import { useDataLabel } from './useDataLabel';
+import { useChoiceLabel, useDataLabel } from './useDataLabel';
 import { useTestRecords } from './useTestRecords';
 
 const MAX_ROWS = 3;
@@ -16,6 +16,7 @@ const MAX_ROWS = 3;
 const usePlainText = () => {
   const { t } = useTranslation('automations');
   const { number, date, dateTime } = useFormat();
+  const choiceLabel = useChoiceLabel();
 
   return ({ kind, value, currency }: TestField) => {
     if (typeof value === 'number')
@@ -26,7 +27,7 @@ const usePlainText = () => {
     if (kind === 'date' && typeof value === 'string')
       return value.includes('T') ? dateTime(value) : date(value);
 
-    return String(value);
+    return kind === 'choice' ? choiceLabel(String(value)) : String(value);
   };
 };
 

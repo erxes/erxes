@@ -115,6 +115,11 @@ test('Try it reads a real payment at a glance, edits it in a form and previews t
   await page.getByRole('button', { name: 'Run the test' }).click();
   await expect(page.getByText('The trigger’s conditions don’t hold')).toBeVisible();
 
+  // What has known values is picked, in words.
+  await data.getByLabel('Method').click();
+  await page.getByRole('option', { name: 'Transfer', exact: true }).click();
+  await expect(data.getByLabel('Method')).toHaveText('Transfer');
+
   // Rows come and go, and the JSON is the same data for those who want it.
   const lines = data.getByRole('group', { name: 'Lines' });
 
@@ -125,6 +130,7 @@ test('Try it reads a real payment at a glance, edits it in a form and previews t
   const json = data.getByRole('textbox', { name: 'Test data (JSON)' });
 
   await expect(json).toHaveValue(/"amount": 24900,/);
+  await expect(json).toHaveValue(/"method": "transfer"/);
   await expect(json).toHaveValue(/"name": "Honey"/);
   await json.fill('{');
   await expect(page.getByRole('button', { name: 'Run the test' })).toBeDisabled();
@@ -200,12 +206,55 @@ test('Try it starts from an example before the event ever happened', async ({ pa
 
   await expect(data).toContainText('Example data');
   await data.getByRole('button', { name: 'Edit', exact: true }).click();
-  await data.getByLabel('Change').fill('Signed out');
-  await data.getByRole('button', { name: 'More fields (2)' }).click();
-  await expect(data.getByLabel('Connection')).toBeVisible();
+  await data.getByLabel('Change').click();
+  await page.getByRole('option', { name: 'Removed', exact: true }).click();
+  await data.getByRole('button', { name: 'More fields (1)' }).click();
+  await data.getByText('Choose…').click();
+  await page.getByRole('option', { name: 'QPay', exact: true }).click();
+  await expect(data.getByRole('textbox')).toHaveCount(0);
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Run the test' }).click();
-  await expect(page.getByRole('list').getByText('Signed out')).toBeVisible();
+  await expect(page.getByRole('list').getByText('removed')).toBeVisible();
+});
+
+test('Try it picks a lead stage, and the steps read its name', async ({ page, api }) => {
+  const suffix = unique();
+
+  await api.customers.create({ firstName: `Stage ${suffix}`, state: 'lead' });
+
+  const [stage] = (await api.leads.stages()).data;
+
+  if (!stage) throw new Error('no lead stage');
+
+  const automation = await api.automations.create({
+    name: `Stage try-it ${suffix}`,
+    definition: {
+      trigger: { kind: 'event', event: 'core.lead.stage_changed' },
+      steps: [
+        {
+          id: 'mail',
+          type: 'action',
+          action: 'core.email.send',
+          input: { to: 'ops@mail.mn', subject: 'Now {{event.payload.to.name}}', body: 'Look' },
+        },
+      ],
+    },
+  });
+
+  await page.route('**/test-events*', (route) => route.fulfill({ json: { data: [] } }));
+  await openTryIt(page, automation.id);
+  await page.getByRole('button', { name: 'Customer', exact: true }).click();
+  await page.getByPlaceholder(/Search/).fill(suffix);
+  await page.getByRole('option', { name: `Stage ${suffix}` }).click();
+
+  const data = page.getByRole('region', { name: 'Test data' });
+
+  await data.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(data.getByRole('textbox')).toHaveCount(0);
+  await data.getByText('Choose…').click();
+  await page.getByRole('option', { name: stage.name, exact: true }).click();
+  await page.getByRole('button', { name: 'Run the test' }).click();
+  await expect(page.getByText(`Now ${stage.name}`)).toBeVisible();
 });
 
 test('Try it asks for no data when the trigger carries none', async ({ page, api }) => {

@@ -58,10 +58,13 @@ const find = (fields: TestField[], id: string) => {
   return field;
 };
 
+const kindsOf = (type: string, payload = {}) =>
+  Object.fromEntries(testFields(payload, declaredBy(type)).map(({ id, kind }) => [id, kind]));
+
 describe('automation test data', () => {
   const declared = declaredBy('core.payment.paid');
 
-  it('leads with what the event holds and keeps ids and empty values aside', () => {
+  it('leads with what the event holds, sets empty values aside and leaves codes to JSON', () => {
     const { main, more } = splitFields(testFields(PAID, declared), { event: PAID, used: [] });
 
     expect(idsOf(main)).toEqual([
@@ -72,9 +75,13 @@ describe('automation test data', () => {
       'lines',
       'metadata.roomNumber',
     ]);
-    expect(idsOf(more)).toEqual(
-      expect.arrayContaining(['invoiceId', 'referenceId', 'methodSplit', 'settledFrom']),
-    );
+    expect(idsOf(more)).toEqual([
+      'methodSplit',
+      'pointsAmount',
+      'paidAmount',
+      'gateway',
+      'settledFrom',
+    ]);
     expect(find(main, 'metadata.roomNumber').label).toBe('Metadata › Room number');
   });
 
@@ -101,6 +108,51 @@ describe('automation test data', () => {
 
     expect(idsOf(main)).toEqual(expect.arrayContaining(['referenceId', 'method']));
     expect(idsOf(more)).toContain('settledFrom');
+  });
+
+  it('picks what has known values instead of typing it', () => {
+    expect(kindsOf('core.payment.paid', PAID)).toMatchObject({
+      method: 'choice',
+      settledFrom: 'choice',
+      source: 'record',
+      gateway: 'record',
+    });
+    expect(kindsOf('core.product.created')).toMatchObject({
+      name: 'text',
+      kind: 'choice',
+      status: 'choice',
+      categoryId: 'record',
+    });
+    expect(kindsOf('core.stock.changed')).toMatchObject({
+      productIds: 'record',
+      branchId: 'record',
+      departmentId: 'record',
+    });
+    expect(find(testFields(PAID, declared), 'method').known?.options).toContain('transfer');
+
+    const share = rowFields(
+      { ...PAID, methodSplit: [{ method: 'cash', amount: 100 }] },
+      find(testFields(PAID, declared), 'methodSplit'),
+      0,
+    );
+
+    expect(share.map(({ kind }) => kind)).toEqual(['choice', 'money']);
+  });
+
+  it('shows a lead stage as one value, whole or missing', () => {
+    const stage = { id: 's1', name: 'New', kind: 'open', color: '#fff' };
+    const payload = { event: 'stage', from: null, to: stage, reason: null };
+    const fields = testFields(payload, declaredBy('core.lead.stage_changed'));
+
+    expect(fields.map(({ id, label, kind }) => [id, label, kind])).toEqual([
+      ['event', 'Change', 'choice'],
+      ['from', 'From stage', 'record'],
+      ['to', 'To stage', 'record'],
+      ['reason', 'Reason', 'text'],
+    ]);
+    expect(idsOf(splitFields(fields, { event: undefined, used: ['to.name'] }).main)).toEqual([
+      'to',
+    ]);
   });
 
   it('knows amounts and their currency, also inside rows and for a fixed currency', () => {

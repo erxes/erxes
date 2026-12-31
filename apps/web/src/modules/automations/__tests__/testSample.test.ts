@@ -96,6 +96,9 @@ describe('automation test sample helpers', () => {
         { key: 'amount', label: 'Amount', type: 'number', money: currencyField },
         { key: 'currency', label: 'Currency', type: 'text' },
         { key: 'ownerId', label: 'Owner', type: 'member' },
+        { key: 'method', label: 'Method', type: 'text', options: ['cash', 'card'] },
+        { key: 'to.id', label: 'To stage id', type: 'text', pickFrom: 'lead_stage' },
+        { key: 'to.name', label: 'To stage', type: 'text' },
         {
           key: 'lines',
           label: 'Lines',
@@ -113,6 +116,8 @@ describe('automation test sample helpers', () => {
       amount: 1_000_000,
       currency: 'MNT',
       ownerId: null,
+      method: 'cash',
+      to: null,
       lines: [{ name: 'Product', amount: 1_000_000 }],
     });
   });

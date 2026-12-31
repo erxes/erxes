@@ -1,4 +1,10 @@
-import { formatMinorAmount, keyLabel, type MoneySpec, type TestEvent } from '@erxes/core-contract';
+import {
+  type DataField,
+  formatMinorAmount,
+  keyLabel,
+  type MoneySpec,
+  type TestEvent,
+} from '@erxes/core-contract';
 import { isObject } from './builder/jsonModel';
 import type { FieldInfo } from './builder/useAutomationFields';
 
@@ -16,10 +22,21 @@ export type TestField = {
   /** The path as one string. */
   id: string;
   label: string;
-  kind: 'text' | 'number' | 'money' | 'boolean' | 'date' | 'currency' | 'record' | 'list';
+  kind:
+    | 'text'
+    | 'choice'
+    | 'number'
+    | 'money'
+    | 'boolean'
+    | 'date'
+    | 'currency'
+    | 'record'
+    | 'list';
   value: unknown;
   /** What the trigger declares about it. */
   known?: FieldInfo;
+  /** The payload holds the entry picked whole, not only its id. */
+  whole?: boolean;
   /** The code `money` is in. */
   currency?: string;
 };
@@ -33,6 +50,10 @@ const ID_KEY = /(^|_)ids?$|Ids?$|ID$/;
 const NAME_KEY = /(name|title|label|subject|description|message|text|body|email|address)$/i;
 
 const isId = ({ path, kind }: TestField) => kind !== 'record' && ID_KEY.test(path.at(-1) ?? '');
+
+/** Whether it is a code only programs read: an id, or the kind of record an id beside it names. */
+const isCode = (field: TestField, ids: ReadonlySet<string>) =>
+  isId(field) || (field.id.endsWith('Type') && ids.has(`${field.id.slice(0, -'Type'.length)}Id`));
 
 export const hasValue = (value: unknown): boolean => {
   if (Array.isArray(value)) return value.length > 0;
@@ -95,11 +116,14 @@ const kindOf = (value: unknown, known: FieldInfo | undefined): TestField['kind']
     known?.type === 'member' ||
     known?.type === 'tags' ||
     known?.refersTo ||
+    known?.pickFrom ||
     (known?.recordType && known.source)
   )
     return 'record';
 
   if (Array.isArray(value)) return 'list';
+
+  if (known?.options) return 'choice';
 
   if (typeof value === 'number') return 'number';
 
@@ -110,6 +134,10 @@ const kindOf = (value: unknown, known: FieldInfo | undefined): TestField['kind']
   return (!hasValue(value) && known && KIND_OF_TYPE[known.type]) || 'text';
 };
 
+/** Where the payload holds a picked entry whole (`from.id`, `from.name`, …): one value to a person. */
+export const heldRecord = ({ key, pickFrom }: Pick<DataField, 'key' | 'pickFrom'>) =>
+  pickFrom && key.endsWith('.id') ? key.slice(0, -'.id'.length) : null;
+
 /** The values under `at`, the declared ones first. A null the trigger doesn't declare is left out. */
 const fieldsAt = (
   payload: TestPayload,
@@ -119,17 +147,30 @@ const fieldsAt = (
 ): TestField[] => {
   const root = valueAt(payload, at);
 
+  const held = new Map(
+    [...known].flatMap(([key, field]) => {
+      const record = heldRecord({ key, pickFrom: field.pickFrom });
+
+      return record ? [[record, field] as const] : [];
+    }),
+  );
+
   const paths = new Map(
-    [...[...known.keys()].map((key) => key.split('.')), ...leaves(root, [])].map(
-      (path) => [path.join('.'), path] as const,
-    ),
+    [...[...known.keys()].map((key) => key.split('.')), ...leaves(root, [])].map((path) => {
+      const parent = path.slice(0, -1);
+      const shown = held.has(parent.join('.')) ? parent : path;
+
+      return [shown.join('.'), shown] as const;
+    }),
   );
 
   return [...paths].flatMap(([key, path]) => {
     const value = valueAt(root, path);
-    const declared = known.get(key);
+    const record = held.get(key);
+    const declared = record ?? known.get(key);
 
-    if (isObject(value) || (!declared && (value === null || value === undefined))) return [];
+    if ((isObject(value) && !record) || (!declared && (value === null || value === undefined)))
+      return [];
 
     const full = [...at, ...path];
     const kind = kindOf(value, declared);
@@ -138,10 +179,13 @@ const fieldsAt = (
     return {
       path: full,
       id: full.join('.'),
-      label: declared?.label ?? (path.length ? path : at.slice(-1)).map(keyLabel).join(' › '),
+      label:
+        (record ? known.get(`${key}.name`) : declared)?.label ??
+        (path.length ? path : at.slice(-1)).map(keyLabel).join(' › '),
       kind: isMoney ? 'money' : currencyPaths.has(full.join('.')) ? 'currency' : kind,
       value,
       known: declared,
+      ...(record && { whole: true }),
       ...(isMoney && { currency: currencyOf(payload, isMoney) }),
     };
   });
@@ -225,7 +269,8 @@ const EXAMPLE_FIELDS = 8;
 /**
  * What a person looks at (`main`): what the automation reads and what the real `event` came
  * with; an example, having no event, shows what the automation reads, or else its first few.
- * Ids and the rest wait in `more`. It never judges by the edited value, so a value stays put
+ * What it left empty waits in `more`, and a declared code shows only when the automation reads it:
+ * nobody can type one, and JSON holds it. It never judges by the edited value, so a value stays put
  * while someone types.
  */
 export const splitFields = (
@@ -235,7 +280,8 @@ export const splitFields = (
   const isRead = ({ id }: TestField) =>
     used.some((path) => path === id || path.startsWith(`${id}.`));
 
-  const declared = fields.filter((field) => field.known && !isId(field));
+  const ids = new Set(fields.map(({ id }) => id));
+  const declared = fields.filter((field) => field.known && !isCode(field, ids));
 
   const shown = new Set(
     event
@@ -246,9 +292,12 @@ export const splitFields = (
   );
 
   const isMain = (field: TestField) =>
-    isRead(field) || shown.has(field) || (!field.known && !isId(field));
+    isRead(field) || shown.has(field) || (!field.known && !isCode(field, ids));
 
-  return { main: fields.filter(isMain), more: fields.filter((field) => !isMain(field)) };
+  return {
+    main: fields.filter(isMain),
+    more: fields.filter((field) => !isMain(field) && !(field.known && isCode(field, ids))),
+  };
 };
 
 /** An amount as emails show it, with its code: 3300000 MNT → "33,000.00 MNT". */
@@ -287,9 +336,13 @@ const payloadTitle = (
   if (parts.length) return parts.join(' · ');
 
   return fields
-    .filter((field) => field.kind === 'text' || field.kind === 'number')
+    .filter(({ kind }) => kind === 'text' || kind === 'number' || kind === 'choice')
     .slice(0, 2)
-    .map((field) => `${labelOf(field.label)}: ${String(field.value)}`)
+    .map(({ label, kind, value }) => {
+      const text = String(value);
+
+      return `${labelOf(label)}: ${kind === 'choice' ? labelOf(keyLabel(text)) : text}`;
+    })
     .join(' · ');
 };
 

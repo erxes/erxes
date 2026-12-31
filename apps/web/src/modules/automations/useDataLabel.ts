@@ -1,3 +1,4 @@
+import { keyLabel } from '@erxes/core-contract';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -15,4 +16,11 @@ export const useDataLabel = () => {
 
     return key ? t(`data-label.${key}`, label) : label;
   };
+};
+
+/** One of a field's fixed values (`cash`) as a person reads it. */
+export const useChoiceLabel = () => {
+  const labelOf = useDataLabel();
+
+  return (value: string) => labelOf(keyLabel(value));
 };

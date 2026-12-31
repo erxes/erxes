@@ -1,10 +1,19 @@
 import { safeCurrencyDigits } from '@erxes/core-contract';
 import { format } from 'date-fns';
-import { CurrencyField, Input, isCurrencyCode, LookupPicker, Switch, Textarea } from 'erxes-ui';
+import {
+  CurrencyField,
+  Input,
+  isCurrencyCode,
+  LookupPicker,
+  Select,
+  Switch,
+  Textarea,
+} from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '~/modules/auth/session';
 import type { TestField } from './testData';
+import { useChoiceLabel } from './useDataLabel';
 import { useTestRecords } from './useTestRecords';
 
 type InputProps = { id: string; field: TestField; onChange: (value: unknown) => void };
@@ -72,10 +81,31 @@ const CurrencyInput = ({ field, onChange }: InputProps) => {
   );
 };
 
+const ChoiceInput = ({ id, field: { value, known }, onChange }: InputProps) => {
+  const { t } = useTranslation('automations');
+  const choiceLabel = useChoiceLabel();
+  const chosen = textOfValue(value);
+
+  return (
+    <Select value={chosen} onValueChange={onChange}>
+      <Select.Trigger id={id}>
+        <Select.Value placeholder={t('choose', 'Choose…')} />
+      </Select.Trigger>
+      <Select.Content>
+        {[...new Set([...(known?.options ?? []), chosen])].filter(Boolean).map((option) => (
+          <Select.Item key={option} value={option}>
+            {choiceLabel(option)}
+          </Select.Item>
+        ))}
+      </Select.Content>
+    </Select>
+  );
+};
+
 const RecordInput = ({ field, onChange }: InputProps) => {
   const { t } = useTranslation('automations');
   const [search, setSearch] = useState('');
-  const { ids, lookup, searches } = useTestRecords(field, search);
+  const { ids, lookup, searches, heldValue } = useTestRecords(field, search);
   const multiple = Array.isArray(field.value) || field.known?.type === 'tags';
 
   return (
@@ -83,7 +113,7 @@ const RecordInput = ({ field, onChange }: InputProps) => {
       multiple={multiple}
       lookup={lookup}
       value={ids}
-      onValueChange={(next) => onChange(multiple ? next : (next[0] ?? null))}
+      onValueChange={(next) => onChange(multiple ? next : next[0] ? heldValue(next[0]) : null)}
       placeholder={t('choose', 'Choose…')}
       onSearchChange={searches ? setSearch : undefined}
     />
@@ -108,6 +138,8 @@ export const TestDataInput = (props: InputProps) => {
       return <DateValueInput {...props} />;
     case 'currency':
       return <CurrencyInput {...props} />;
+    case 'choice':
+      return <ChoiceInput {...props} />;
     case 'record':
       return <RecordInput {...props} />;
     case 'text':

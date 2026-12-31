@@ -1,4 +1,8 @@
-import { AUTOMATION_FIELD_TYPES, CORE_RECORD_REFERENCES } from '@erxes/core-db/enums';
+import {
+  AUTOMATION_FIELD_TYPES,
+  CORE_PICK_LISTS,
+  CORE_RECORD_REFERENCES,
+} from '@erxes/core-db/enums';
 import { z } from 'zod';
 import type { DataField } from './automationRuns';
 
@@ -33,6 +37,8 @@ const FieldType = z.enum(AUTOMATION_FIELD_TYPES);
 const RecordType = z.string().min(1);
 
 const RefersTo = z.enum(CORE_RECORD_REFERENCES);
+
+const PickFrom = z.enum(CORE_PICK_LISTS);
 
 /** Where a minor-unit money payload field gets its currency: from a payload path or a fixed code. */
 export const MoneySpec = z.union([
@@ -90,6 +96,17 @@ export const moneySpecAt = (payload: z.ZodObject, path: string): MoneySpec | nul
   return readMoneyMeta(current);
 };
 
+/** How a value is filled in: an amount's currency, an enum's choices. */
+const valueHints = (value: z.core.$ZodType): Pick<DataField, 'money' | 'options'> => {
+  const money = readMoneyMeta(value);
+  const inner = unwrapped(value);
+
+  return {
+    ...(money && { money }),
+    ...(inner instanceof z.ZodEnum && { options: inner.options.map(String) }),
+  };
+};
+
 const MAX_PATH_KEYS = 4;
 
 /** The titled fields of a list's objects: the columns an email's table of it shows. */
@@ -101,9 +118,8 @@ const itemFields = (list: z.core.$ZodType): DataField['items'] => {
   const items = Object.entries<z.core.$ZodType>(item.shape).flatMap(([key, value]) => {
     const label = z.globalRegistry.get(value)?.title;
     const type = fieldType(unwrapped(value));
-    const money = readMoneyMeta(value);
 
-    return label && type ? [{ key, label, type, ...(money && { money }) }] : [];
+    return label && type ? [{ key, label, type, ...valueHints(value) }] : [];
   });
 
   return items.length ? items : undefined;
@@ -121,7 +137,7 @@ export const payloadFields = (payload: z.ZodObject, prefix = ''): DataField[] =>
     const type = FieldType.safeParse(meta?.fieldType).data ?? fieldType(inner);
     const recordType = RecordType.safeParse(meta?.recordType).data;
     const refersTo = RefersTo.safeParse(meta?.refersTo).data;
-    const money = readMoneyMeta(value);
+    const pickFrom = PickFrom.safeParse(meta?.pickFrom).data;
     const items = itemFields(inner);
 
     return type
@@ -132,7 +148,8 @@ export const payloadFields = (payload: z.ZodObject, prefix = ''): DataField[] =>
             type,
             ...(recordType && { recordType }),
             ...(refersTo && { refersTo }),
-            ...(money && { money }),
+            ...(pickFrom && { pickFrom }),
+            ...valueHints(value),
             ...(items && { items }),
           },
         ]

@@ -1,4 +1,18 @@
-import { LEAD_EVENTS, SETTLEABLE_STATUSES } from '@erxes/core-db/enums';
+import {
+  BROADCAST_CHANNELS,
+  type CORE_PICK_LISTS,
+  CUSTOMER_LOGIN_KINDS,
+  EBARIMT_BUYER_TYPES,
+  INTEGRATION_CONNECTION_STATUSES,
+  LEAD_EVENTS,
+  LEAD_STAGE_KINDS,
+  PAYMENT_METHODS,
+  PRODUCT_KINDS,
+  PRODUCT_STATUSES,
+  REFUND_METHODS,
+  SETTLEABLE_STATUSES,
+  SUPPRESSION_REASONS,
+} from '@erxes/core-db/enums';
 import { z } from 'zod';
 import { InvoiceLine } from './invoiceLines';
 import { MethodShare } from './paymentMethods';
@@ -6,6 +20,16 @@ import { MethodShare } from './paymentMethods';
 const text = (title: string) => z.string().meta({ title });
 
 const maybeText = (title: string) => z.string().nullable().meta({ title });
+
+type PickList = (typeof CORE_PICK_LISTS)[number];
+
+const picked = (title: string, pickFrom: PickList) => z.string().meta({ title, pickFrom });
+
+const maybePicked = (title: string, pickFrom: PickList) =>
+  z.string().nullable().meta({ title, pickFrom });
+
+const choice = <const T extends readonly [string, ...string[]]>(title: string, values: T) =>
+  z.enum(values).meta({ title });
 
 const number = (title: string) => z.number().meta({ title });
 
@@ -26,9 +50,9 @@ const member = (title: string) => z.string().nullable().meta({ title, fieldType:
 const Stage = (title: string) =>
   z
     .object({
-      id: text(`${title} stage id`),
+      id: picked(`${title} stage id`, 'lead_stage'),
       name: text(`${title} stage`),
-      kind: text(`${title} stage kind`),
+      kind: choice(`${title} stage kind`, LEAD_STAGE_KINDS),
       color: maybeText(`${title} stage color`),
     })
     .nullable();
@@ -58,10 +82,10 @@ const InvoicePayload = z.object({
   invoiceId: text('Invoice'),
   amount: money('Amount', 'currency'),
   currency: text('Currency'),
-  method: text('Method'),
+  method: choice('Method', PAYMENT_METHODS),
   // A recorded payment taken with several methods: each one's share (`method` is the largest).
   methodSplit: z.array(MethodShareEvent).nullable().meta({ title: 'Method split' }),
-  source: text('Created by'),
+  source: picked('Created by', 'plugin'),
   referenceType: text('For (record type)'),
   referenceId: text('For (record id)'),
   metadata: z.record(z.string(), z.unknown()),
@@ -76,7 +100,7 @@ export const INVOICE_PAID_DATA = {
   record: 'Invoice',
   payload: InvoicePayload.extend({
     paidAmount: money('Paid amount', 'currency'),
-    gateway: maybeText('Paid through'),
+    gateway: maybePicked('Paid through', 'integration'),
     // The invoice's status when the payment came: `pending`, or `cancelled` or `expired` when the
     // payer paid after it ended. By then the caller had given the points back, so `paidAmount` is
     // the gateway's money alone and `pointsAmount` is null. Null: recorded as paid
@@ -95,7 +119,7 @@ export const INVOICE_REFUNDED_DATA = {
     refundPointsAmount: maybeMoney('Refunded now in points', 'currency'),
     refundedAmount: money('Refunded in all', 'currency'),
     full: z.boolean().meta({ title: 'Refunded in full' }),
-    method: text('Refunded through'),
+    method: choice('Refunded through', REFUND_METHODS),
   }),
 } as const;
 
@@ -107,14 +131,14 @@ export const RECEIPT_DATA = {
     billId: maybeText('Bill id'),
     billDate: z.string().nullable().meta({ title: 'Bill date', fieldType: 'date' }),
     lottery: maybeText('Lottery number'),
-    buyerType: text('Buyer type'),
+    buyerType: choice('Buyer type', EBARIMT_BUYER_TYPES),
     customerTin: maybeText('Buyer TIN'),
     customerName: maybeText('Buyer name'),
     totalAmount: fixedMoney('Total', 'MNT'),
     totalVat: fixedMoney('VAT', 'MNT'),
     totalCityTax: fixedMoney('City tax', 'MNT'),
     previousId: maybeText('Replaces receipt'),
-    source: text('Invoice created by'),
+    source: picked('Invoice created by', 'plugin'),
     referenceType: text('For (record type)'),
     referenceId: text('For (record id)'),
   }),
@@ -133,8 +157,8 @@ export const SUPPRESSION_DATA = {
   record: 'Suppressed address',
   payload: z.object({
     address: text('Address'),
-    channel: text('Channel'),
-    reason: text('Reason'),
+    channel: choice('Channel', BROADCAST_CHANNELS),
+    reason: choice('Reason', SUPPRESSION_REASONS),
     detail: maybeText('Detail'),
     broadcastId: maybeText('Broadcast'),
     customerId: z.string().nullable().meta({ title: 'Customer', refersTo: 'customer' }),
@@ -157,7 +181,7 @@ export const AUTOMATION_FAILED_DATA = {
 export const APP_TRIGGER_FAILED_DATA = {
   record: 'App connection',
   payload: z.object({
-    app: text('App'),
+    app: picked('App', 'integration'),
     connectionId: text('Connection'),
     triggers: z.array(z.string()).meta({ title: 'Triggers' }),
     error: text('Error'),
@@ -167,9 +191,9 @@ export const APP_TRIGGER_FAILED_DATA = {
 export const INTEGRATION_CHANGED_DATA = {
   record: 'App connection',
   payload: z.object({
-    key: text('Integration'),
+    key: picked('Integration', 'integration'),
     connectionId: text('Connection'),
-    change: text('Change'),
+    change: choice('Change', ['connected', ...INTEGRATION_CONNECTION_STATUSES, 'removed']),
   }),
 } as const;
 
@@ -182,9 +206,9 @@ export const PRODUCT_DATA = {
     /** The first of `barcodes`. */
     barcode: maybeText('Barcode'),
     barcodes: z.array(z.string()).meta({ title: 'Barcodes' }),
-    kind: text('Kind'),
-    status: text('Status'),
-    categoryId: maybeText('Category'),
+    kind: choice('Kind', PRODUCT_KINDS),
+    status: choice('Status', PRODUCT_STATUSES),
+    categoryId: maybePicked('Category', 'category'),
     unit: text('Unit'),
     price: money('Price', 'currency'),
     currency: text('Currency'),
@@ -196,10 +220,10 @@ export const PRODUCT_DATA = {
 export const STOCK_DATA = {
   record: 'Stock',
   payload: z.object({
-    productIds: ids('Products'),
-    branchId: maybeText('Branch'),
-    departmentId: maybeText('Department'),
-    source: text('Plugin'),
+    productIds: z.array(z.string()).meta({ title: 'Products', pickFrom: 'product' }),
+    branchId: maybePicked('Branch', 'branch'),
+    departmentId: maybePicked('Department', 'department'),
+    source: picked('Plugin', 'plugin'),
     docType: maybeText('Document type'),
     docId: maybeText('Document'),
   }),
@@ -232,12 +256,15 @@ export const COMPANY_LINK_DATA = {
 } as const;
 
 export const SIGN_IN_DATA = {
-  payload: z.object({ kind: text('Signed in with'), portalId: text('Portal') }),
+  payload: z.object({
+    kind: choice('Signed in with', CUSTOMER_LOGIN_KINDS),
+    portalId: picked('Portal', 'portal'),
+  }),
 } as const;
 
 export const WROTE_IN_DATA = {
   payload: z.object({
-    portalId: text('Portal'),
+    portalId: picked('Portal', 'portal'),
     subject: text('Subject'),
     message: text('Message'),
     phone: maybeText('Phone'),
@@ -246,7 +273,7 @@ export const WROTE_IN_DATA = {
 
 export const LEAD_DATA = {
   payload: z.object({
-    event: z.enum(LEAD_EVENTS).meta({ title: 'Change' }),
+    event: choice('Change', LEAD_EVENTS),
     from: Stage('From'),
     to: Stage('To'),
     reason: maybeText('Reason'),

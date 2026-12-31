@@ -6,7 +6,7 @@ import type {
 } from '@erxes/core-contract';
 import { safeCurrencyDigits } from '@erxes/core-contract';
 import { z } from 'zod';
-import { setAt, type TestPayload, valueAt } from './testData';
+import { heldRecord, setAt, type TestPayload, valueAt } from './testData';
 
 const JsonRecord = z.record(z.string(), z.unknown());
 
@@ -38,7 +38,11 @@ type SampleWords = { currency: string; labelOf: (label: string) => string };
 
 const sampleForField = (field: SampleField, words: SampleWords): unknown => {
   // Only a real record's id can stand here: the form picks one.
-  if (field.refersTo || field.recordType || field.type === 'member') return null;
+  if (field.type === 'list' && field.pickFrom) return [];
+
+  if (field.refersTo || field.pickFrom || field.recordType || field.type === 'member') return null;
+
+  if (field.options) return field.options[0];
 
   if (field.money) {
     const code = 'currency' in field.money ? field.money.currency : words.currency;
@@ -143,15 +147,20 @@ export const synthesizeTriggerPayload = (
     fields.flatMap(({ money }) => (money && 'currencyField' in money ? [money.currencyField] : [])),
   );
 
-  const payload = fields.reduce<TestPayload>(
-    (current, field) =>
-      setAt(
-        current,
-        field.key.split('.'),
-        currencyKeys.has(field.key) ? words.currency : sampleForField(field, words),
-      ),
-    {},
-  );
+  const records = new Set(fields.map(heldRecord));
+
+  const payload = fields.reduce<TestPayload>((current, field) => {
+    const path = field.key.split('.');
+    const parent = path.slice(0, -1);
+
+    if (records.has(parent.join('.'))) return setAt(current, parent, null);
+
+    return setAt(
+      current,
+      path,
+      currencyKeys.has(field.key) ? words.currency : sampleForField(field, words),
+    );
+  }, {});
 
   return withConditions(
     payload,

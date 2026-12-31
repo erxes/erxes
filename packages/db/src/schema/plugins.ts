@@ -1,6 +1,7 @@
 import {
   type AUTOMATION_FIELD_TYPES,
   type AUTOMATION_SUBJECTS,
+  type CORE_PICK_LISTS,
   type DefaultGrantRole,
   type INTEGRATION_CATEGORIES,
   type PLUGIN_FIELD_TYPES,
@@ -24,11 +25,13 @@ interface StoredNamedValue {
   label: string;
   type: (typeof AUTOMATION_FIELD_TYPES)[number];
   money?: { currencyField: string } | { currency: string };
+  options?: string[];
 }
 
 /** A value an event carries or an action answers, for later automation steps. */
 interface StoredDataField extends StoredNamedValue {
   recordType?: string;
+  pickFrom?: (typeof CORE_PICK_LISTS)[number];
   items?: StoredNamedValue[];
 }
 

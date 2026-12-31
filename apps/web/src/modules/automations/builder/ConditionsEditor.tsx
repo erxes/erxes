@@ -6,14 +6,15 @@ import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { tagsQuery } from '~/modules/tags/useTags';
+import { useChoiceLabel } from '../useDataLabel';
 import { BuilderContext } from './BuilderContext';
 import { StartFromView } from './StartFromView';
 import { type FieldInfo, useAutomationFields } from './useAutomationFields';
 
 type Choices = NonNullable<TConditionField['options']>;
 
-const choicesOf = (options: string[] | undefined) =>
-  options?.map((value) => ({ value, label: value }));
+const choicesOf = (options: string[] | undefined, labelOf = (value: string) => value) =>
+  options?.map((value) => ({ value, label: labelOf(value) }));
 
 /**
  * A field as erxes-ui's editor takes it: choices as `{ value, label }`, a relation's fields too.
@@ -22,12 +23,13 @@ const choicesOf = (options: string[] | undefined) =>
  */
 const conditionField = (
   { options, relation, recordType, source, ...field }: FieldInfo,
-  records?: Choices,
+  records: Choices | undefined,
+  choiceLabel: (value: string) => string,
 ): TConditionField => ({
   ...field,
   ...(recordType && source
     ? { type: 'select', options: records ?? [] }
-    : { options: choicesOf(options) }),
+    : { options: choicesOf(options, field.group === 'event' ? choiceLabel : undefined) }),
   relation: relation && {
     label: relation.label,
     fields: relation.fields.map((inner) => ({ ...inner, options: choicesOf(inner.options) })),
@@ -92,6 +94,7 @@ export const ConditionsEditor = ({
   const own = subject ? fields : fields.filter((field) => !field.path.startsWith('subject.'));
   const all = [...own, ...extraFields];
   const records = useRecordChoices(all);
+  const choiceLabel = useChoiceLabel();
   const { t } = useTranslation('automations');
 
   return (
@@ -107,7 +110,7 @@ export const ConditionsEditor = ({
       <Conditions
         {...props}
         customPath
-        fields={all.map((field) => conditionField(field, records.recordsOf(field)))}
+        fields={all.map((field) => conditionField(field, records.recordsOf(field), choiceLabel))}
         members={memberQueries}
         products={productSearchQueries}
         tags={subject ? tagsQuery(subject) : undefined}
