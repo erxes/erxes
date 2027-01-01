@@ -140,7 +140,7 @@ export const PhoneTabs = () => {
           <Popover.Trigger
             render={
               <PressTab>
-                <Face icon={IconGridDots} label={t('apps')} />
+                <Face icon={IconGridDots} label={t('apps-tab')} />
               </PressTab>
             }
           />

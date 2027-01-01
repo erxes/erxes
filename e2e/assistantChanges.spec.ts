@@ -23,7 +23,7 @@ test('a member approves what nobody can take back, and may always allow it', asy
 
   const card = panel.getByRole('region', { name: `Delete the tag ${first}` });
 
-  await expect(card.getByText('Deleted for good: nobody can undo it')).toBeVisible();
+  await expect(card.getByText('You can’t undo this')).toBeVisible();
   await expect(card.getByText(first, { exact: true })).toBeVisible();
   await expectAccessible(page);
   expect(await tagged(first)).toBe(1);

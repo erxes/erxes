@@ -153,7 +153,7 @@ it('shows what a change does, runs it on Approve and tells the agent', async () 
 
   await reads('Delete one');
   expect(container.textContent).toContain('Tag of one');
-  expect(container.textContent).toContain('Deleted for good');
+  expect(container.textContent).toContain('You can’t undo this');
 
   await press('Approve');
   await reads('Approved: Delete one');

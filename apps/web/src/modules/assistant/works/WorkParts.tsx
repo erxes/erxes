@@ -17,7 +17,7 @@ import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useSession } from '~/modules/auth/session';
 import { useTeamAgent } from '~/modules/settings/agents/useTeamAgent';
-import { ApprovalButtons, ApprovalFacts } from '../changes/ApprovalCard';
+import { ApprovalBody, ApprovalButtons } from '../changes/ApprovalCard';
 import { UndoWork } from '../changes/UndoRow';
 import { LiveDot } from './AgentSteps';
 import { PermissionLabel } from './Escalation';
@@ -118,11 +118,11 @@ export const WorkQuestion = ({ work, t }: { work: AssistantWork; t: WorkT }) => 
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-base font-medium">{work.question.text}</p>
       {approval ? (
         <>
-          <ApprovalFacts {...approval} />
+          <ApprovalBody title={work.question.text} {...approval} />
           <ApprovalButtons
+            effect={approval.effect}
             disabled={!work.canAnswer || answer.isPending}
             onDecide={(decision) => {
               const option = options[OPTION_AT[decision]];
@@ -134,19 +134,22 @@ export const WorkQuestion = ({ work, t }: { work: AssistantWork; t: WorkT }) => 
           </ApprovalButtons>
         </>
       ) : (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {options.map((option) => (
-            <Button
-              key={option}
-              variant="outline"
-              disabled={!work.canAnswer || answer.isPending}
-              onClick={() => answer.mutate({ id: work.id, option })}
-            >
-              {option}
-            </Button>
-          ))}
-          <WorkActions work={work} t={t} />
-        </div>
+        <>
+          <p className="text-base font-medium">{work.question.text}</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {options.map((option) => (
+              <Button
+                key={option}
+                variant="outline"
+                disabled={!work.canAnswer || answer.isPending}
+                onClick={() => answer.mutate({ id: work.id, option })}
+              >
+                {option}
+              </Button>
+            ))}
+            <WorkActions work={work} t={t} />
+          </div>
+        </>
       )}
       {work.canAnswer && (
         <WordsForm

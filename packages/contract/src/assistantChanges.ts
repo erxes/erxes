@@ -6,7 +6,7 @@ import { assistantAllowances, assistantChanges } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { Id, isoDate } from './common';
+import { Id, isoDate, listOf } from './common';
 import { COMMON_ERRORS } from './errors';
 
 /** Changes of one thread in an answer, and undone in one call. */
@@ -101,7 +101,7 @@ export const assistantChangesContract = {
         'What you let your assistant do without asking, or with agentId (its user id) an AI employee when it works for you',
     })
     .input(z.object({ agentId: Id.optional() }))
-    .output(z.object({ data: z.array(AssistantAllowance) })),
+    .output(listOf(AssistantAllowance)),
   removeAllowance: base
     .route({
       method: 'DELETE',

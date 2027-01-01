@@ -5,7 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Spinner } from 'erxes-ui';
 import { use } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApprovalButtons, ApprovalCard, ApprovalFacts } from './ApprovalCard';
+import { ApprovalBody, ApprovalButtons } from './ApprovalCard';
 import { ChangesContext, useChangesRefresh, useThreadChanges } from './useChanges';
 
 const nameOf = ({ title, summary }: AssistantChange) => title ?? summary;
@@ -61,9 +61,13 @@ const Waiting = ({ change, tell }: { change: AssistantChange; tell: (text: strin
   );
 
   return (
-    <ApprovalCard title={nameOf(change)}>
-      <ApprovalFacts effect={change.effect} facts={change.facts} />
+    <section
+      aria-label={nameOf(change)}
+      className="flex w-full max-w-lg min-w-0 flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm action-enter"
+    >
+      <ApprovalBody title={nameOf(change)} effect={change.effect} facts={change.facts} />
       <ApprovalButtons
+        effect={change.effect}
         disabled={decide.isPending}
         onDecide={(decision) => decide.mutate({ id: change.id, decision })}
       >
@@ -74,7 +78,7 @@ const Waiting = ({ change, tell }: { change: AssistantChange; tell: (text: strin
           {messageOf(decide.error)}
         </p>
       )}
-    </ApprovalCard>
+    </section>
   );
 };
 
