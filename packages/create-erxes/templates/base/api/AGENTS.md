@@ -24,9 +24,9 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   row-level security shows `context.tx` one organisation's rows. Queries carry
   no org filter; only an insert sets `orgId`, from `context.member`.
 - An agent's change gets Undo when the API can take it back: PATCH beside a GET, a POST that
-  answers 201 beside a DELETE, a DELETE beside `/restore`. Mark a route that sends something out of
-  erxes or removes for good `spec: asksFirst('outside')` or `asksFirst('permanent')`, from
-  `@erxes/core-contract`, so an agent asks the member first. Any other DELETE asks by itself.
+  answers 201 beside a DELETE, a DELETE beside `/restore`. Any other DELETE asks the member first.
+  A route that sends something out of erxes, or removes for good by POST, asks too once it has
+  `spec: asksFirst('outside')` (or `'permanent'`), from `@erxes/core-contract`.
 - Call core (`core.forOrg(orgId)...`) outside `context.tx`; a failed core call
   must not roll back the plugin's own change.
 - What happens to a record is an event: publish it with core's core_publish_event SQL function
