@@ -8,6 +8,7 @@ import {
 import { planReply } from './assistantPlanModel';
 import { CONTACTS_TOUR } from './assistantTourSteps';
 import { addCustomer, deleteTag, type Turn, turnOf } from './assistantTurn';
+import { workReply } from './assistantWorkModel';
 import { workspaceReply } from './assistantWorkspaceModel';
 
 export const MODEL_KEY = 'e2e-fake-model-key';
@@ -234,7 +235,7 @@ export const script = (request: ChatRequest): Reply => {
 
   if (name) return addCustomer(name, turn);
 
-  const workspace = deleteTag(turn) ?? workspaceReply(turn);
+  const workspace = deleteTag(turn) ?? workReply(turn) ?? workspaceReply(turn);
 
   if (workspace) return workspace;
 
