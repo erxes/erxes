@@ -26,6 +26,12 @@ test('on a phone the tabs at its foot lead to the team, the chats and the apps',
   const name = `Sara${unique()}`;
 
   await hire(api, name);
+
+  const favorite = await api.favorites.add({
+    path: '/contacts/companies',
+    label: `Companies ${unique()}`,
+  });
+
   await page.goto('/');
 
   const tabs = page.getByRole('navigation', { name: 'Main pages' });
@@ -57,15 +63,14 @@ test('on a phone the tabs at its foot lead to the team, the chats and the apps',
   await expect(chat).toBeHidden();
 
   // A favorite gets the chat out of its way too.
-  const favorite = `Companies ${unique()}`;
-
-  await api.favorites.add({ path: '/contacts/companies', label: favorite });
   await chats.click();
   await expect(chat).toBeVisible();
   await tabs.getByRole('button', { name: 'Apps' }).click();
-  await page.getByRole('link', { name: favorite }).click();
+  await page.getByRole('link', { name: favorite.label }).click();
   await expect(page).toHaveURL(/\/contacts\/companies/u);
   await expect(chat).toBeHidden();
+
+  await api.favorites.remove({ id: favorite.id });
 });
 
 test('on a phone the customers list scrolls past its names, and the bulk bar fits the screen', async ({

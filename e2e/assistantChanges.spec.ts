@@ -63,6 +63,7 @@ test('a member undoes what an AI employee changed', async ({ page, api }) => {
   await ask(main, `Add a customer named ${customer}`);
 
   await expect(main.getByText('Changed: Create a customer')).toBeVisible();
+  await expect(main.getByText('Do this every weekday at 9:00?')).toBeVisible();
   await expectAccessible(page);
   expect(await found()).toBe(1);
 
