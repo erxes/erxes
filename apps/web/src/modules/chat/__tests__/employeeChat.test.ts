@@ -2,6 +2,7 @@
 import type { StreamTyping } from '@erxes/core-contract';
 import { act, createElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { z } from 'zod';
 import { AT, EMPLOYEE, LAST_PAGE } from '~/modules/settings/__tests__/employee';
 import { mount, setUpSettings, unmount } from '~/modules/settings/__tests__/settingsHarness';
 
@@ -25,7 +26,7 @@ vi.mock('~/modules/auth/session', () => ({
   useCan: () => () => true,
   useSession: () => ({
     user: { id: 'u1', fullName: 'Bat' },
-    organization: { country: 'MN', currency: 'MNT' },
+    organization: { country: 'MN', currency: 'MNT', timezone: 'Asia/Ulaanbaatar' },
     permissions: ['assistant.chat'],
   }),
 }));
@@ -116,7 +117,13 @@ const ANSWERED = [
 
 const STOPPED = [asked(5, 'ask-2'), said(6, call('c2', 'searchApi', { query: 'deals' }))];
 
-const server = { entries: [] as object[], posted: [] as string[] };
+const server = {
+  entries: [] as object[],
+  posted: [] as string[],
+  messages: [] as object[],
+  workflows: [] as object[],
+  made: {} as Record<string, unknown>,
+};
 
 /** The thread as the employee works in it, until the page lets go. */
 const watch = () =>
@@ -143,13 +150,22 @@ const MESSAGES = [
   messageOf('ask-1', 'u1', 'We quote in MNT'),
 ];
 
+const workflow = (made: Record<string, unknown>) => ({
+  ...made,
+  id: 'workflow-1',
+  kind: 'ai',
+  stats: { running: 0 },
+  nextRunAt: null,
+});
+
 const ANSWERS: Record<string, () => unknown> = {
   '/core/v1/agents': () => ({ data: [EMPLOYEE], pageInfo: LAST_PAGE }),
   '/core/v1/agents/agent-1/memories': () => ({
     data: [{ id: 'memory-1', key: 'currency', content: 'Prices in MNT', customerId: null }],
   }),
   '/core/v1/chat/channels/dm': () => CHANNEL,
-  '/core/v1/chat/channels/dm/messages': () => ({ data: MESSAGES, pageInfo: LAST_PAGE }),
+  '/core/v1/chat/channels/dm/messages': () => ({ data: server.messages, pageInfo: LAST_PAGE }),
+  '/core/v1/automations': () => ({ data: server.workflows, pageInfo: LAST_PAGE }),
   [`/core/v1/assistant/threads/${THREAD}/entries`]: () => ({
     entries: server.entries.toReversed(),
     more: false,
@@ -165,12 +181,24 @@ beforeAll(async () => {
 
     if (request.method === 'POST') server.posted.push(pathname.replace('/core/v1/', ''));
 
+    if (request.method === 'POST' && pathname === '/core/v1/automations') {
+      server.made = z.record(z.string(), z.unknown()).parse(await request.json());
+
+      return Response.json({ id: 'workflow-1', status: 'draft' });
+    }
+
+    if (pathname === '/core/v1/automations/workflow-1/activate') {
+      server.workflows = [{ ...workflow(server.made), status: 'active' }];
+
+      return Response.json(server.workflows[0]);
+    }
+
     return Response.json(ANSWERS[pathname]?.() ?? { data: [], pageInfo: LAST_PAGE });
   });
 }, 30_000);
 
 beforeEach(() => {
-  server.posted = [];
+  Object.assign(server, { posted: [], messages: MESSAGES, workflows: [], made: {} });
 });
 
 afterEach(unmount);
@@ -218,5 +246,35 @@ describe('a direct chat with an AI employee', () => {
     expect(server.posted).toContain(`assistant/threads/${THREAD}/stop`);
     await vi.waitFor(() => expect(button(STOP)).toBeUndefined());
     expect(shown('ask-2')).toContain('1 step');
+  });
+
+  it('offers to do the first job every weekday, and one click turns that on', async () => {
+    server.entries = ANSWERED;
+    server.messages = MESSAGES.slice(1);
+    await open();
+
+    const offer = 'Do this every weekday at 9:00?';
+    await vi.waitFor(() => expect(document.body.textContent).toContain(offer));
+    await act(async () => button('Yes, every weekday')?.click());
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('Desk now does this by itself'),
+    );
+
+    expect(document.body.textContent).not.toContain(offer);
+    expect(server.made).toMatchObject({
+      name: 'We quote in MNT',
+      definition: {
+        trigger: { kind: 'schedule', every: 'week', at: '09:00', weekdays: [1, 2, 3, 4, 5] },
+        steps: [{ type: 'ai', agentId: EMPLOYEE.userId, goal: 'We quote in MNT' }],
+      },
+    });
+  });
+
+  it('offers nothing once the member asked for more', async () => {
+    server.entries = [...ANSWERED, ...STOPPED];
+    await open();
+    await vi.waitFor(() => expect(shown('ask-2')).toContain('1 step'));
+
+    expect(button('Yes, every weekday')).toBeUndefined();
   });
 });

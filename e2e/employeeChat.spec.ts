@@ -34,6 +34,39 @@ test('an AI employee shows its steps in its chat, beside its files and memory', 
   await expect(main.getByText('Remember facts across conversations')).toBeVisible();
   await expect(composer).toBeVisible();
   await expectAccessible(page);
+
+  // What arrives while the member looks on is not new.
+  await page.reload();
+  await composer.fill('Hello there');
+  await composer.press('Enter');
+  await expect(main.getByText('Hello! How can I help?')).toBeVisible();
+  await expect(main.getByText('New', { exact: true })).toBeHidden();
+});
+
+test('a hire starts with a first job, then does it every weekday', async ({ page, api }) => {
+  const name = `Sara${unique()}`;
+  const main = page.getByRole('main');
+
+  await page.goto('/ai-team/new');
+  await main.getByRole('textbox', { name: 'Name' }).fill(name);
+  await main.getByRole('textbox', { name: 'First job' }).fill('Who are our top customers?');
+  await expectAccessible(page);
+  await main.getByRole('button', { name: 'Hire', exact: true }).click();
+
+  await expect(main.getByText('by won deal value')).toBeVisible();
+  await expect(main.getByText('Do this every weekday at 9:00?')).toBeVisible();
+  await expectAccessible(page);
+  await main.getByRole('button', { name: 'Yes, every weekday' }).click();
+  await expect(main.getByText(`${name} now does this by itself`)).toBeVisible();
+
+  await main.getByRole('link', { name: 'Change when' }).click();
+  await expect(main.getByText('Who are our top customers?').first()).toBeVisible();
+
+  const made = (await api.automations.list({})).data.find(
+    (row) => row.name === 'Who are our top customers?' && row.status === 'active',
+  );
+
+  expect(made?.definition.trigger).toMatchObject({ kind: 'schedule', at: '09:00' });
 });
 
 test('a member stops an AI employee and writes on', async ({ page, api }) => {

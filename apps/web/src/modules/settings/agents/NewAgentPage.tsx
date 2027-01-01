@@ -8,6 +8,7 @@ import {
   PageHeader,
   ScrollArea,
   Spinner,
+  Textarea,
 } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,13 +24,57 @@ const DEFAULT_LOOK: AssistantAppearance = {
   expression: 'attentive',
 };
 
-/** Home › New AI employee: name it, pick a role, and start telling it what to do in chat. */
+const FIRST_JOBS = [
+  ['customers', 'List the customers added this week and who owns them'],
+  ['unowned', 'Find customers without an owner'],
+  ['team', 'Sum up what the team did yesterday'],
+] as const;
+
+/** What it does right after the hire, in the member's words or one of the usual jobs. */
+const FirstJob = ({ job, onChange }: { job: string; onChange: (job: string) => void }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const id = useId();
+
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{t('first-job', 'First job (optional)')}</Label>
+      <Textarea
+        id={id}
+        rows={2}
+        maxLength={4000}
+        placeholder={t('first-job-placeholder', 'What should it do first?')}
+        value={job}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <div className="flex flex-wrap gap-1.5">
+        {FIRST_JOBS.map(([key, text]) => {
+          const label = t(`first-jobs.${key}`, text);
+
+          return (
+            <Button
+              key={key}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onChange(label)}
+            >
+              {label}
+            </Button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+/** Home › New AI employee: name it, pick a role, and give it a first job to show in chat. */
 export const NewAgentPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { defaultRole } = useInviteRoles();
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [look, setLook] = useState<AssistantAppearance>(DEFAULT_LOOK);
+  const [job, setJob] = useState('');
   const role = picked ?? defaultRole;
   const { hire, pending } = useHire(role);
   const nameId = useId();
@@ -56,7 +101,7 @@ export const NewAgentPage = () => {
             <p className="text-sm text-muted-foreground">
               {t(
                 'hire-text',
-                'Give it a name and a role. Tell it what to do in chat and it will remember.',
+                'Give it a name, a role and a first job. It starts at once and answers you in chat.',
               )}
             </p>
           </header>
@@ -65,7 +110,7 @@ export const NewAgentPage = () => {
             onSubmit={(event) => {
               event.preventDefault();
 
-              if (canHire) hire({ name, look });
+              if (canHire) hire({ name, look, job });
             }}
           >
             <div className="flex items-end gap-4">
@@ -82,6 +127,7 @@ export const NewAgentPage = () => {
               </div>
             </div>
             <MemberRoleField role={role} onChange={setPicked} />
+            <FirstJob job={job} onChange={setJob} />
             <div className="flex justify-end">
               <Button type="submit" disabled={!canHire}>
                 {pending && <Spinner size="sm" />}

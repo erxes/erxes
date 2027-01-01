@@ -126,14 +126,23 @@ const useReadMark = (channel: ChatChannel, newestId: string | undefined) => {
   }, [channel.id, joined, newestId, mutate]);
 };
 
-/** Where "new" starts: the last read as the conversation was opened, kept while it stays open. */
-const useFirstUnread = (channel: ChatChannel, messages: ChatMessage[]) => {
+/**
+ * Where "new" starts: after the last read as the conversation was opened, kept while it stays open.
+ * What arrives while the reader looks on is not new.
+ */
+const useFirstUnread = (channel: ChatChannel, messages: ChatMessage[], isLoaded: boolean) => {
   const [readUpTo] = useState(() => channel.membership?.lastReadAt ?? null);
+  const [openedAt, setOpenedAt] = useState<string | null>(null);
 
-  return readUpTo
+  if (isLoaded && openedAt === null) setOpenedAt(messages.at(-1)?.createdAt ?? '');
+
+  return readUpTo && openedAt
     ? messages.find(
         (message) =>
-          message.createdAt > readUpTo && message.kind === 'message' && message.userId !== null,
+          message.createdAt > readUpTo &&
+          message.createdAt <= openedAt &&
+          message.kind === 'message' &&
+          message.userId !== null,
       )?.id
     : undefined;
 };
@@ -144,18 +153,21 @@ export const MessageList = ({
   highlightId,
   onOpenThread,
   doing,
+  offer,
 }: {
   channel: ChatChannel;
   highlightId: string | null;
   onOpenThread: (id: string) => void;
   /** What the AI employee of a direct chat does while it writes. */
   doing?: ReactNode;
+  /** What it offers under its last answer. */
+  offer?: ReactNode;
 }) => {
   const { t } = useTranslation('chat');
   const members = useMemberMap();
   const query = useMessages(channel.id);
   const messages = oldestFirst(query.data?.pages);
-  const firstUnread = useFirstUnread(channel, messages);
+  const firstUnread = useFirstUnread(channel, messages, query.isSuccess);
   const readBy = useReadBy(channel);
 
   const target = useJumpTarget(
@@ -219,6 +231,7 @@ export const MessageList = ({
           );
         })}
         <TypingRow channelId={channel.id} messages={messages} members={members} doing={doing} />
+        {offer}
       </div>
     </div>
   );

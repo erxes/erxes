@@ -7,7 +7,7 @@ import type { Employee } from './useEmployees';
 
 interface Ask {
   employee: Pick<Employee, 'id' | 'to'>;
-  message: ComposerMessage;
+  message: Pick<ComposerMessage, 'text' | 'mentions' | 'files'>;
 }
 
 /** Writes to an AI employee in the member's own chat with it, and opens that chat. */

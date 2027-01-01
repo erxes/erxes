@@ -3,6 +3,7 @@ import { useEmployeeRuns } from '~/modules/assistant/employeeRuns';
 import { useChatEmployee } from '~/modules/assistant/sharedChat';
 import { LiveRun } from './EmployeeRun';
 import { MessageList } from './MessageList';
+import { firstJobOf, RoutineOffer } from './RoutineOffer';
 import { ChatRunsContext } from './runsContext';
 import { useTyping } from './typing';
 import { oldestFirst, useMessages } from './useChat';
@@ -14,11 +15,13 @@ export const EmployeeMessages = ({
   ...list
 }: ComponentProps<typeof MessageList> & { employeeId: string }) => {
   const agent = useChatEmployee(employeeId);
-  const messages = oldestFirst(useMessages(channel.id).data?.pages);
+  const query = useMessages(channel.id);
+  const messages = oldestFirst(query.data?.pages);
   const writers = useTyping({ channelId: channel.id, threadId: null, messages });
   const working = writers.some(({ userId }) => userId === employeeId);
   const { runs, live } = useEmployeeRuns(channel, messages, working);
   const threadId = channel.assistantThreadId;
+  const firstJob = working || query.hasNextPage ? '' : firstJobOf(messages, employeeId);
 
   return (
     <ChatRunsContext value={agent && { agent, runs }}>
@@ -31,6 +34,7 @@ export const EmployeeMessages = ({
             <LiveRun run={live} agent={agent} channelId={channel.id} threadId={threadId} />
           )
         }
+        offer={agent && firstJob && <RoutineOffer agent={agent} job={firstJob} />}
       />
     </ChatRunsContext>
   );
