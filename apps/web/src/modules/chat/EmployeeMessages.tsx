@@ -9,7 +9,7 @@ import { ChatRunsContext } from './runsContext';
 import { useTyping } from './typing';
 import { oldestFirst, useMessages, useSendMessage } from './useChat';
 
-/** A direct chat with an AI employee: its messages, with the steps behind each answer. */
+/** A direct chat with an AI employee: its messages, and what it does for the next one. */
 export const EmployeeMessages = ({
   employeeId,
   channel,

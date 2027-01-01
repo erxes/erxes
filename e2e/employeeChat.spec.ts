@@ -4,7 +4,7 @@ import { expect, expectAccessible, test, unique } from './fixtures';
 
 test.beforeEach(connectFakeModel);
 
-test('an AI employee shows its steps in its chat, beside its files and memory', async ({
+test('an AI employee answers as a teammate does, beside its files and memory', async ({
   page,
   api,
 }) => {
@@ -20,8 +20,9 @@ test('an AI employee shows its steps in its chat, beside its files and memory', 
   const answer = main.locator('[id^="message-"]').filter({ hasText: 'by won deal value' });
 
   await expect(answer).toBeVisible();
-  await answer.getByRole('button', { name: /^Worked for/ }).click();
-  await expect(answer.getByText('Looked up how to do it')).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
+  await expect(main.getByText(/^Worked for/)).toBeHidden();
+  await expect(main.getByRole('link', { name: `${name} Working` })).toBeHidden({ timeout: 2000 });
   await expectAccessible(page);
 
   await main.getByRole('button', { name: 'Side panel' }).click();
@@ -85,10 +86,6 @@ test('a member stops an AI employee and writes on', async ({ page, api }) => {
   await expectAccessible(page);
   await stop.click();
   await expect(stop).toBeHidden();
-
-  const asked = main.locator('[id^="message-"]').filter({ hasText: 'Check the launch list' });
-
-  await expect(asked.getByRole('button', { name: /step|Worked for/ })).toBeVisible();
 
   await composer.fill('Hello there');
   await composer.press('Enter');

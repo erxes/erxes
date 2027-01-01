@@ -22,7 +22,7 @@ const nameOfWriter = (message: ChatMessage) =>
 
 const EditBox = lazyNamed(() => import('./EditBox'), 'EditBox');
 
-const RunSteps = lazyNamed(() => import('./EmployeeRun'), 'RunSteps');
+const RunParts = lazyNamed(() => import('./EmployeeRun'), 'RunParts');
 
 const ThreadSummary = ({ message, onOpen }: { message: ChatMessage; onOpen: () => void }) => {
   const { t } = useTranslation('chat');
@@ -115,8 +115,8 @@ const Gutter = ({ message, grouped }: { message: ChatMessage; grouped: boolean }
   );
 };
 
-/** The steps an AI employee took for the message, in its direct chat. */
-const Steps = ({ messageId }: { messageId: string }) => {
+/** What an AI employee planned, learned and changed for the message, in its direct chat. */
+const Run = ({ messageId }: { messageId: string }) => {
   const chat = use(ChatRunsContext);
   const run = chat?.runs.get(messageId);
 
@@ -124,7 +124,7 @@ const Steps = ({ messageId }: { messageId: string }) => {
     chat &&
     run && (
       <Suspense fallback={null}>
-        <RunSteps run={run} agent={chat.agent} />
+        <RunParts run={run} agent={chat.agent} />
       </Suspense>
     )
   );
@@ -147,7 +147,7 @@ const EditableBody = ({
   editing: boolean;
   onDone: () => void;
 }) => {
-  const steps = <Steps messageId={message.id} />;
+  const run = <Run messageId={message.id} />;
 
   const body = (
     <MessageBody
@@ -161,11 +161,11 @@ const EditableBody = ({
 
   return (
     <>
-      {message.answerId && steps}
+      {message.answerId && run}
       <Suspense fallback={body}>
         {editing ? <EditBox message={message} onDone={onDone} /> : body}
       </Suspense>
-      {!message.answerId && steps}
+      {!message.answerId && run}
     </>
   );
 };

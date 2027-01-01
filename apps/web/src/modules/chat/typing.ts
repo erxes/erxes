@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
 import { useRef } from 'react';
 import { onTyping } from '~/lib/live';
+import { useChannels } from './useChat';
 
 /** A writer's signal goes out at most this often. */
 const SIGNAL_EVERY_MS = 3000;
@@ -70,16 +71,32 @@ export const useStoppedTyping = () => {
     setTyping((current) => current.filter((signal) => signal.channelId !== channelId));
 };
 
+type Listed = Pick<ChatChannel, 'id' | 'lastMessageAt'>;
+
+/** Whether the conversation got a message since, as its row in a list knows. */
+const wroteIn = (channel: Listed | undefined, signal: StreamTyping) =>
+  signal.threadId === null &&
+  Boolean(channel?.lastMessageAt && isOver(signal, channel.lastMessageAt));
+
 /** Who writes to the member anywhere now. */
-export const useWriterIds = () => useAtomValue(typingState).map(({ userId }) => userId);
+export const useWriterIds = () => {
+  const signals = useAtomValue(typingState);
+  const channels = useChannels().data?.data ?? [];
+
+  return signals
+    .filter((signal) => {
+      const channel = channels.find(({ id }) => id === signal.channelId);
+
+      return !wroteIn(channel, signal);
+    })
+    .map(({ userId }) => userId);
+};
 
 /** Whether someone is typing in the conversation, for its row in a list. */
-export const useSomeoneTyping = (channel: Pick<ChatChannel, 'id' | 'lastMessageAt'>) =>
+export const useSomeoneTyping = (channel: Listed) =>
   useAtomValue(typingState).some(
     (signal) =>
-      signal.channelId === channel.id &&
-      signal.threadId === null &&
-      !(channel.lastMessageAt && isOver(signal, channel.lastMessageAt)),
+      signal.channelId === channel.id && signal.threadId === null && !wroteIn(channel, signal),
   );
 
 /** Tells the conversation (or the thread) that the member is typing, until they `stop`. */

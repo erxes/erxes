@@ -36,7 +36,7 @@ const ArtifactPanel = lazyNamed(async () => {
   return panel;
 }, 'ArtifactPanel');
 
-// An AI employee's steps show as the assistant's do, with its code and words.
+// What an AI employee does shows as the assistant's work does, with its code and words.
 const EmployeeMessages = lazyNamed(async () => {
   const [list] = await Promise.all([
     import('./EmployeeMessages'),
@@ -147,7 +147,7 @@ const Footer = ({ channel }: { channel: ChatChannel }) => {
   );
 };
 
-/** The messages, with the steps behind them when the member talks to an AI employee. */
+/** The messages, with what an AI employee does for them when the member talks to one. */
 const Messages = ({ channel }: { channel: ChatChannel }) => {
   const nav = useChatNav();
   const employeeId = employeeIn(channel);

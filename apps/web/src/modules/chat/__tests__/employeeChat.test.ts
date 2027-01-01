@@ -217,19 +217,21 @@ const button = (name: string) =>
   [...document.querySelectorAll('button')].find((each) => each.textContent === name);
 
 describe('a direct chat with an AI employee', () => {
-  it('shows what it did and learned with its answer, and a stopped one’s steps with the ask', async () => {
+  it('shows what it learned with its answer, and never the steps it took', async () => {
     server.entries = [...ANSWERED, ...STOPPED];
     await open();
 
     await vi.waitFor(() => expect(shown('answer-1')).toContain('Learned: Prices in MNT'));
-    expect(shown('ask-1')).not.toContain('step');
-    expect(shown('ask-2')).toContain('1 step');
+
+    for (const id of ['ask-1', 'answer-1', 'ask-2']) {
+      expect(shown(id)).not.toContain('step');
+      expect(shown(id)).not.toContain('Worked for');
+    }
   });
 
   it('shows what it does now, and the member stops it', async () => {
     server.entries = [...ANSWERED, ...STOPPED];
     await open();
-    await vi.waitFor(() => expect(shown('ask-2')).toContain('1 step'));
 
     act(() =>
       live.hear({
@@ -239,13 +241,12 @@ describe('a direct chat with an AI employee', () => {
         at: new Date().toISOString(),
       }),
     );
-    await vi.waitFor(() => expect(shown('ask-2')).not.toContain('1 step'));
+    await vi.waitFor(() => expect(button(STOP)).toBeDefined());
 
     await act(async () => button(STOP)?.click());
 
     expect(server.posted).toContain(`assistant/threads/${THREAD}/stop`);
     await vi.waitFor(() => expect(button(STOP)).toBeUndefined());
-    expect(shown('ask-2')).toContain('1 step');
   });
 
   it('offers to do the first job every weekday, and one click turns that on', async () => {
@@ -273,7 +274,7 @@ describe('a direct chat with an AI employee', () => {
   it('offers nothing once the member asked for more', async () => {
     server.entries = [...ANSWERED, ...STOPPED];
     await open();
-    await vi.waitFor(() => expect(shown('ask-2')).toContain('1 step'));
+    await vi.waitFor(() => expect(shown('answer-1')).toContain('Learned: Prices in MNT'));
 
     expect(button('Yes, every weekday')).toBeUndefined();
   });

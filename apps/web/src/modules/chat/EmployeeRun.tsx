@@ -14,8 +14,8 @@ import { SharedChatContext } from '~/modules/assistant/sharedChat';
 import { useStoppedTyping } from './typing';
 import { TypingDots } from './TypingDots';
 
-/** An AI employee's plan, its steps in a line that opens, and what it learned. */
-export const RunSteps = ({
+/** An AI employee's plan, what it learned and changed, and its steps only while it takes them. */
+export const RunParts = ({
   run: { rows, plan, outcome, startedAt, endedAt },
   agent,
   live = false,
@@ -31,7 +31,7 @@ export const RunSteps = ({
     <SharedChatContext value={{ agent, starter: null }}>
       <ChatAgentContext value={madeChatAgent(agent, t('ai-employee', 'AI employee'))}>
         {plan && <PlanCard plan={plan} outcome={outcome} />}
-        <RunTrace rows={activity} live={live} startedAt={startedAt} endedAt={endedAt} />
+        {live && <RunTrace rows={activity} live startedAt={startedAt} endedAt={endedAt} />}
         {live && !activity.length && <TypingDots className="h-6" />}
         {rows.map((row) => {
           if (row.kind === 'memory')
@@ -76,7 +76,7 @@ export const LiveRun = ({
   return (
     <div className="flex min-w-0 items-start gap-2">
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        {run ? <RunSteps run={run} agent={agent} live /> : <TypingDots className="h-6" />}
+        {run ? <RunParts run={run} agent={agent} live /> : <TypingDots className="h-6" />}
       </div>
       <Button
         variant="outline"
