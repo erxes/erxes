@@ -4,19 +4,17 @@ import { useMutation } from '@tanstack/react-query';
 import { memberName } from 'erxes-ui';
 import { useState } from 'react';
 import { useSession } from '~/modules/auth/session';
-import { userText } from './messageWords';
+import { sentIdOf } from './messageWords';
 import { OUTGOING, type TranscriptMessage, type transcriptOf } from './transcriptRows';
-import { isBy, type WaitingMessage, waitingKey } from './waitingMessages';
+import type { WaitingMessage } from './waitingMessages';
 
 type Transcript = Pick<ReturnType<typeof transcriptOf>, 'messages' | 'running' | 'waiting'>;
 
-/** The members' messages a chat holds, those that wait too. */
-const heldIn = ({ messages, waiting }: Transcript) => [
-  ...messages.flatMap((row) =>
-    row.role === 'user' && row.postedBy === null ? [{ id: row.key, parts: row.parts }] : [],
-  ),
-  ...waiting.flatMap(({ id, parts }) => (id === null ? [] : [{ id: waitingKey(id), parts }])),
-];
+/** Whether a chat holds a message its sender called `id`, read or waiting. */
+const holds = ({ messages, waiting }: Transcript, id: string) =>
+  [...messages.flatMap((row) => (row.role === 'user' ? [row] : [])), ...waiting].some(
+    ({ parts }) => sentIdOf(parts) === id,
+  );
 
 /**
  * Sends the member's messages. `outgoing` is the one the conversation does not have yet: the server
@@ -24,35 +22,13 @@ const heldIn = ({ messages, waiting }: Transcript) => [
  */
 export const useOutgoing = (transcript: Transcript, watchFailed: boolean) => {
   const { user } = useSession();
-  /**
-   * The send whose message came in, and what the chat calls it. It is found once: the message may
-   * leave again, taken back before the reply read it, and a later one may say the same.
-   */
-  const [settled, setSettled] = useState<{ at: number; id: string } | null>(null);
+  const send = useMutation(orpc.assistant.send.mutationOptions());
+  const message = send.variables?.message;
+  /** The sent message that came in: it may leave again, taken back before the reply read it. */
+  const [arrived, setArrived] = useState<string>();
 
-  const held = heldIn(transcript);
-
-  const send = useMutation(
-    orpc.assistant.send.mutationOptions({
-      onMutate: () => ({ before: new Set(held.map(({ id }) => id)) }),
-    }),
-  );
-
-  const { context } = send;
-  const words = send.variables && userText(send.variables.message.parts);
-
-  const isIn = settled?.at === send.submittedAt;
-
-  // Another message may come in, or leave, while this one is on its way.
-  const came =
-    context && !isIn
-      ? held.filter(({ id, parts }) => !context.before.has(id) && isBy(user.id, parts))
-      : [];
-
-  const arrived =
-    came.find(({ parts }) => userText(parts) === words) ?? (send.isSuccess ? came[0] : undefined);
-
-  if (arrived) setSettled({ at: send.submittedAt, id: arrived.id });
+  if (message?.id && message.id !== arrived && holds(transcript, message.id))
+    setArrived(message.id);
 
   const withSender = (parts: AssistantMessagePart[]): AssistantMessagePart[] => [
     // The server adds the sender as it takes the message.
@@ -67,12 +43,10 @@ export const useOutgoing = (transcript: Transcript, watchFailed: boolean) => {
     parts: withSender(parts),
   });
 
-  const outgoing = arrived || isIn ? undefined : send.variables?.message.parts;
+  const outgoing = message && message.id !== arrived ? message.parts : undefined;
 
   return {
     send,
-    /** What the chat calls the message sent last, once it came in. */
-    arrivedAs: isIn ? settled.id : undefined,
     /** The chat with the message on its way, or with `asked`, one about to be sent. */
     shown: (asked: AssistantMessagePart[] | undefined) => {
       const parts = asked ?? outgoing;
@@ -81,7 +55,11 @@ export const useOutgoing = (transcript: Transcript, watchFailed: boolean) => {
       const waiting: WaitingMessage[] = joins
         ? [
             ...transcript.waiting,
-            { id: null, parts: withSender(parts), when: send.variables?.whenBusy ?? 'followUp' },
+            {
+              id: null,
+              parts: [...withSender(parts), { type: 'data-id', data: { id: message?.id } }],
+              when: send.variables?.whenBusy ?? 'followUp',
+            },
           ]
         : transcript.waiting;
 

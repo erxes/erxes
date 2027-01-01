@@ -8,7 +8,7 @@ describe('sendRequest', () => {
     const body = sendRequest({
       threadId: 'thread-1',
       agent: null,
-      parts: [{ type: 'text', text: 'Second' }],
+      message: { parts: [{ type: 'text', text: 'Second' }] },
       run: { provider: 'kimi', model: 'kimi-k3' },
     });
 
@@ -24,7 +24,7 @@ describe('sendRequest', () => {
     const body = sendRequest({
       threadId: 'thread-1',
       agent: null,
-      parts: [{ type: 'text', text: 'Hi' }],
+      message: { parts: [{ type: 'text', text: 'Hi' }] },
       run: { provider: 'erxes-ai', model: 'erxes-ai' },
       locked: true,
     });
@@ -40,7 +40,7 @@ describe('sendRequest', () => {
       sendRequest({
         threadId: null,
         agent: null,
-        parts: [{ type: 'text', text: 'Hi' }],
+        message: { parts: [{ type: 'text', text: 'Hi' }] },
         run: null,
       }),
     ).toEqual({ message: { parts: [{ type: 'text', text: 'Hi' }] } });
@@ -48,26 +48,26 @@ describe('sendRequest', () => {
 
   it('starts a chat with a plugin agent by naming it, and an existing one by its thread', () => {
     const agent = { plugin: 'shop', agentKey: 'helper', instance: 'item-1' };
-    const parts = [{ type: 'text', text: 'Hi' }];
+    const message = { parts: [{ type: 'text', text: 'Hi' }] };
 
-    expect(sendRequest({ threadId: null, agent, parts, run: null })).toEqual({
+    expect(sendRequest({ threadId: null, agent, message, run: null })).toEqual({
       ...agent,
-      message: { parts },
+      message,
     });
 
-    expect(sendRequest({ threadId: 'thread-1', agent, parts, run: null })).toEqual({
+    expect(sendRequest({ threadId: 'thread-1', agent, message, run: null })).toEqual({
       threadId: 'thread-1',
-      message: { parts },
+      message,
     });
   });
 
   it('never picks the model of an AI employee', () => {
-    const parts = [{ type: 'text', text: 'Hi' }];
+    const message = { parts: [{ type: 'text', text: 'Hi' }] };
     const run = { provider: 'kimi' as const, model: 'kimi-k3' };
 
     expect(
-      sendRequest({ threadId: 'thread-1', agent: null, actsAs: 'user-9', parts, run }),
-    ).toEqual({ threadId: 'thread-1', message: { parts } });
+      sendRequest({ threadId: 'thread-1', agent: null, actsAs: 'user-9', message, run }),
+    ).toEqual({ threadId: 'thread-1', message });
   });
 });
 

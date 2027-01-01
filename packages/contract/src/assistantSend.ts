@@ -16,7 +16,14 @@ export type AssistantMessagePart = z.infer<typeof AssistantMessagePart>;
 export const AssistantSendRequest = z
   .object({
     threadId: Id.optional(),
-    message: z.object({ parts: z.array(AssistantMessagePart).min(1).max(200) }),
+    message: z.object({
+      id: z
+        .string()
+        .regex(/^[\w-]{1,64}$/)
+        .optional()
+        .describe('Names the message: the conversation shows it with this id in a `data-id` part'),
+      parts: z.array(AssistantMessagePart).min(1).max(200),
+    }),
     provider: AssistantProvider.optional(),
     model: AssistantModelId.optional(),
     thinkingLevel: AssistantThinkingLevel.optional().describe(

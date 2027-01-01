@@ -19,6 +19,7 @@ import {
 } from './assistantState';
 import { agentRefOf } from './chatAgent';
 import type { ComposerBlock, ComposerMessage } from './Composer';
+import { newSentId, sentIdOf } from './messageWords';
 import { sendRequest } from './modelChoice';
 import { withPageMap } from './pageMap';
 import { transcriptOf } from './transcriptRows';
@@ -29,7 +30,7 @@ import { useOutgoing } from './useOutgoing';
 import { useSeenReply } from './useSeenReply';
 import { useSubagentRefresh } from './useSubagents';
 import { conversationOptions, shownView, useThread } from './useThread';
-import { type WaitingMessage, type WhenBusy, waitingKey, wordsBy } from './waitingMessages';
+import { type WaitingMessage, type WhenBusy, wordsBy } from './waitingMessages';
 
 /**
  * Calls `onEnded` when a run stops. A run can end before the panel ever shows it running, so a
@@ -107,24 +108,18 @@ const useRunRefresh = (transcript: ReturnType<typeof transcriptOf>, open: boolea
   });
 };
 
+/** The same while a message is on its way and once it waits. */
+const keyOf = ({ id, parts }: WaitingMessage) => sentIdOf(parts) ?? String(id);
+
 /**
  * Stops the reply, and once more when a message on its way then got in, which would start the next.
  * It gives back the member's words that waited, once: Stop may be pressed again before they leave.
  */
-const useStopReply = (
-  threadId: string | null,
-  { send, arrivedAs }: Pick<ReturnType<typeof useOutgoing>, 'send' | 'arrivedAs'>,
-) => {
+const useStopReply = (threadId: string | null, sending: boolean) => {
   const { toast } = useToast();
   const { user } = useSession();
   const wanted = useRef(false);
   const givenBack = useRef(new Set<string>());
-  const onItsWay = `sent-${send.submittedAt}`;
-  const keyOf = ({ id }: WaitingMessage) => (id === null ? onItsWay : waitingKey(id));
-
-  useEffect(() => {
-    if (arrivedAs && givenBack.current.has(onItsWay)) givenBack.current.add(arrivedAs);
-  }, [arrivedAs, onItsWay]);
 
   const stopThread = useMutation(
     orpc.assistant.stopThread.mutationOptions({
@@ -144,7 +139,7 @@ const useStopReply = (
     stop: (waiting: WaitingMessage[]) => {
       if (threadId) stopThread.mutate({ id: threadId });
 
-      wanted.current = send.isPending;
+      wanted.current = sending;
 
       const left = waiting.filter((message) => !givenBack.current.has(keyOf(message)));
 
@@ -223,8 +218,8 @@ export const useConversation = ({
 
   const history = useHistory(tab.threadId, watch.data, transcript.messages);
 
-  const { send, arrivedAs, shown } = useOutgoing(transcript, watch.isError);
-  const stopper = useStopReply(tab.threadId, { send, arrivedAs });
+  const { send, shown } = useOutgoing(transcript, watch.isError);
+  const stopper = useStopReply(tab.threadId, send.isPending);
 
   const sent = {
     /** A new chat learns its thread from the reply to its first message, then watches it. */
@@ -247,7 +242,7 @@ export const useConversation = ({
         threadId: tab.threadId,
         agent,
         actsAs,
-        parts,
+        message: { id: newSentId(), parts },
         run: agent ? null : model.run,
         locked: model.locked,
         whenBusy: transcript.running ? when : undefined,

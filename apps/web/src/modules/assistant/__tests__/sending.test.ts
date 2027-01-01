@@ -8,7 +8,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { AssistantTab } from '../assistantState';
 import { stackRows } from './rowLayout';
-import { ASKED, QUESTION, REPLY, RUNNING, waitingDocs } from './sentEntries';
+import { ASKED, idPart, QUESTION, REPLY, RUNNING, waitingDocs } from './sentEntries';
 
 vi.mock('~/modules/auth/session', () => ({
   useCan: () => () => true,
@@ -30,6 +30,9 @@ const server = {
   failures: 0,
   watch: null as ReadableStreamDefaultController<Uint8Array> | null,
 };
+
+/** The question, as the conversation holds it once the server took it. */
+const asked = () => ({ ...ASKED, data: [...ASKED.data, idPart(server.sent[0])] });
 
 /** The conversation reaches the chat only when a test says so. */
 const deliver = (entries: unknown[], docs: unknown) => {
@@ -219,12 +222,12 @@ describe('the first message of a chat', () => {
     expect(chat.textContent).toContain('Working on it');
     expect(chat.textContent).not.toContain('How can I help?');
 
-    await act(async () => deliver([ASKED], RUNNING));
+    await act(async () => deliver([asked()], RUNNING));
     await vi.waitFor(() => expect(chat.querySelector('[data-row]')).not.toBeNull());
     expect(times(chat, QUESTION)).toBe(1);
     expect(chat.textContent).toContain('Working on it');
 
-    await act(async () => deliver([ASKED, REPLY], {}));
+    await act(async () => deliver([asked(), REPLY], {}));
     await vi.waitFor(() => expect(chat.textContent).toContain('Mostly from Facebook.'));
     expect(times(chat, QUESTION)).toBe(1);
     expect(chat.textContent).not.toContain('Working on it');
@@ -254,7 +257,7 @@ const replying = async () => {
   const { chat } = await sendFirst();
 
   await vi.waitFor(() => expect(server.watch).not.toBeNull());
-  await act(async () => deliver([ASKED], RUNNING));
+  await act(async () => deliver([asked()], RUNNING));
   await vi.waitFor(() => expect(chat.textContent).toContain('Working on it'));
 
   return chat;
@@ -301,7 +304,7 @@ describe('a message sent while it replies', () => {
   it('is taken back from the list, and comes back to the box when the reply is stopped', async () => {
     const chat = await replying();
 
-    await act(async () => deliver([ASKED], waitingDocs('followUp', 'Then make a chart')));
+    await act(async () => deliver([asked()], waitingDocs('followUp', 'Then make a chart')));
     await vi.waitFor(() => expect(chat.textContent).toContain('Queued, number 1'));
 
     await press(chat, 'Take back');
@@ -309,7 +312,7 @@ describe('a message sent while it replies', () => {
       expect(server.takenBack).toEqual(['/core/v1/assistant/threads/t1/waiting/5']),
     );
 
-    await act(async () => deliver([ASKED], waitingDocs('followUp', 'Then a summary', 6)));
+    await act(async () => deliver([asked()], waitingDocs('followUp', 'Then a summary', 6)));
     await vi.waitFor(() => expect(chat.textContent).not.toContain('Then make a chart'));
 
     // Pressed again before the chat shows it gone, Stop doesn't bring the words twice.
@@ -322,14 +325,14 @@ describe('a message sent while it replies', () => {
   it('shows one on its way while an older one leaves, and Stop waits for no answer', async () => {
     const chat = await replying();
 
-    await act(async () => deliver([ASKED], waitingDocs('followUp', 'Then make a chart')));
+    await act(async () => deliver([asked()], waitingDocs('followUp', 'Then make a chart')));
     await vi.waitFor(() => expect(chat.textContent).toContain('Queued, number 1'));
 
     server.held = true;
 
     await type(chat, 'Then a summary');
     await press(chat, 'Queue');
-    await act(async () => deliver([ASKED], RUNNING));
+    await act(async () => deliver([asked()], RUNNING));
     await vi.waitFor(() => expect(chat.textContent).not.toContain('Then make a chart'));
     expect(times(chat, 'Then a summary')).toBe(1);
 
@@ -337,8 +340,16 @@ describe('a message sent while it replies', () => {
     await vi.waitFor(() => expect(server.stopped).toBe(1));
     expect(chat.querySelector('textarea')?.value).toBe('Then a summary');
 
+    // The same words from elsewhere, which come and go first, are another message.
+    await act(async () => deliver([asked()], waitingDocs('followUp', 'Then a summary', 6)));
+    await vi.waitFor(() => expect(buttonOf(chat, 'Take back')).toBeDefined());
+    await act(async () => deliver([asked()], RUNNING));
+    await vi.waitFor(() => expect(buttonOf(chat, 'Take back')).toBeUndefined());
+
     // It gets in all the same: another Stop doesn't bring its words twice.
-    await act(async () => deliver([ASKED], waitingDocs('followUp', 'Then a summary', 7)));
+    const ours = waitingDocs('followUp', 'Then a summary', 7, idPart(server.sent.at(-1)));
+
+    await act(async () => deliver([asked()], ours));
     await vi.waitFor(() => expect(buttonOf(chat, 'Take back')).toBeDefined());
     await press(chat, 'Stop');
     await vi.waitFor(() => expect(server.stopped).toBe(2));
@@ -348,10 +359,10 @@ describe('a message sent while it replies', () => {
     server.held = false;
     await vi.waitFor(() => expect(server.stopped).toBe(3));
 
-    // The same words queued from elsewhere are another message, which comes back too.
-    await act(async () => deliver([ASKED], RUNNING));
+    // Those words from elsewhere come back too.
+    await act(async () => deliver([asked()], RUNNING));
     await vi.waitFor(() => expect(buttonOf(chat, 'Take back')).toBeUndefined());
-    await act(async () => deliver([ASKED], waitingDocs('followUp', 'Then a summary', 8)));
+    await act(async () => deliver([asked()], waitingDocs('followUp', 'Then a summary', 8)));
     await vi.waitFor(() => expect(buttonOf(chat, 'Take back')).toBeDefined());
     await press(chat, 'Stop');
     expect(chat.querySelector('textarea')?.value).toBe('Then a summary\n\nThen a summary');

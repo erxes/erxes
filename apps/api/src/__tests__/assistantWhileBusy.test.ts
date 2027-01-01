@@ -14,6 +14,8 @@ const Inbox = z.object({ items: z.array(z.object({ id: z.number(), mode: z.strin
 const waiting = (view: ConversationView) =>
   Inbox.safeParse(view.docs['pi.inbox']).data?.items ?? [];
 
+const MESSAGE_ID = '3f0c1a52-8a0e-4c53-9d2b-5f6f0d6f2a11';
+
 const WORDS = Array.from({ length: 30 }, (_, index) => `word${index}`).join(' ');
 
 describe('a message sent while the assistant replies', () => {
@@ -43,7 +45,11 @@ describe('a message sent while the assistant replies', () => {
       .assistant.send({ message: userMessage('Write a long list'), model: 'kimi-k3' });
 
     await follow(t.owner(), threadId, (view) => liveText(view).length > 0);
-    await t.owner().assistant.send({ threadId, message: userMessage('Only weekdays'), whenBusy });
+    await t.owner().assistant.send({
+      threadId,
+      message: { id: MESSAGE_ID, ...userMessage('Only weekdays') },
+      whenBusy,
+    });
 
     const view = await follow(t.owner(), threadId, (next) => waiting(next).length > 0);
 
@@ -60,7 +66,11 @@ describe('a message sent while the assistant replies', () => {
     expect(textOf(done)).toBe('With the new one');
     expect(userPartsOf(done)).toEqual([
       [{ type: 'text', text: 'Write a long list' }],
-      [{ type: 'text', text: 'Only weekdays' }, { type: 'data-steer' }],
+      [
+        { type: 'text', text: 'Only weekdays' },
+        { type: 'data-steer' },
+        { type: 'data-id', data: { id: MESSAGE_ID } },
+      ],
     ]);
   });
 

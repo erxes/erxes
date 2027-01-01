@@ -207,6 +207,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
         ...sender,
         ...(await withTurnContext(tx, row.id, request.message.parts, turn)),
         ...(request.whenBusy === 'steer' ? [STEER_PART] : []),
+        ...(request.message.id ? [{ type: 'data-id', data: { id: request.message.id } }] : []),
       ],
     };
   });
