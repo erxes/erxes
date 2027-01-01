@@ -37,6 +37,7 @@ test('an AI employee shows its steps in its chat, beside its files and memory', 
 
   // What arrives while the member looks on is not new.
   await page.reload();
+  await expect(answer).toBeVisible();
   await composer.fill('Hello there');
   await composer.press('Enter');
   await expect(main.getByText('Hello! How can I help?')).toBeVisible();
