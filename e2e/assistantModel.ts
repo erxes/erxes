@@ -300,6 +300,11 @@ export const script = (request: ChatRequest): Reply => {
   if (turn.asked.includes('Plan the launch week'))
     return { text: 'Launch week is planned.', delayMs: 2000 };
 
+  if (turn.asked.startsWith('Check the launch list'))
+    return turn.calls.length === 0
+      ? { tool: 'searchApi', input: { query: 'launch list' } }
+      : { text: 'The launch list is checked, every line of it.', delayMs: 2000 };
+
   if (turn.asked.startsWith('What is in the file')) return readAttached(turn);
 
   if (turn.asked.startsWith('Explain what I selected')) return explainSelection(turn);

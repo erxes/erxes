@@ -1,4 +1,5 @@
 import { aiStepOf, useAiWorkflows } from '~/modules/automations/aiWorkflows';
+import { useWriterIds } from '~/modules/chat/typing';
 import { useCurrentWorks } from './useGivenWorks';
 
 /** What an AI employee does now, the most pressing first; its routines are its active workflows. */
@@ -23,6 +24,7 @@ const earliest = (dates: (string | null)[]) =>
 export const useEmployeeState = () => {
   const given = useCurrentWorks();
   const automations = useAiWorkflows();
+  const writers = useWriterIds();
   const works = given.data ?? [];
   const workflows = automations.data ?? [];
   const loading = given.isLoading || automations.isLoading;
@@ -41,8 +43,12 @@ export const useEmployeeState = () => {
 
     if (mine.some((work) => work.status === 'needs_you')) return { dot: 'needs', ...state };
 
-    if (mine.some((work) => work.status === 'working') || runningCount > 0)
-      return { dot: 'working', ...state };
+    const busy =
+      mine.some((work) => work.status === 'working') ||
+      runningCount > 0 ||
+      writers.includes(userId);
+
+    if (busy) return { dot: 'working', ...state };
 
     return { dot: routines > 0 ? 'scheduled' : null, ...state };
   };

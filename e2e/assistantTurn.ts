@@ -13,6 +13,9 @@ const References = z.object({
 
 const REF = /\[\[ref:[\w-]+\]\]/g;
 
+/** What an AI employee reads in team chat before the message it answers. */
+const ANSWERING = 'The message to answer:\n';
+
 const textsOf = (content: ChatRequest['messages'][number]['content']) =>
   typeof content === 'string' ? [content] : (content ?? []).map((part) => part.text ?? '');
 
@@ -32,7 +35,8 @@ export const turnOf = (request: ChatRequest) => {
   const start = request.messages.findLastIndex((message) => message.role === 'user');
   const texts = textsOf(request.messages[start]?.content ?? null);
   // In a shared chat a line that names the sender comes before the words.
-  const [asked = '', ...context] = texts[0]?.startsWith('[From: ') ? texts.slice(1) : texts;
+  const [told = '', ...context] = texts[0]?.startsWith('[From: ') ? texts.slice(1) : texts;
+  const asked = told.split(ANSWERING).at(-1) ?? told;
   const after = request.messages.slice(start + 1);
 
   const results = after
