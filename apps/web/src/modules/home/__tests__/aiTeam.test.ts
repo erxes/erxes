@@ -326,18 +326,18 @@ describe('Home', () => {
     );
   });
 
-  it('asks the AI employee whose face is picked, and says the team sees the chat', async () => {
+  it('asks the AI employee whose face is picked, and says only they see the chat', async () => {
     const { HomePage } = await import('../HomePage');
 
     const page = await mount('/', 'Bat', createElement(HomePage));
 
     await vi.waitFor(() => expect(labelled(page, 'Ask Repeats')).not.toBeNull());
-    expect(page.textContent).not.toContain('Your team sees this chat');
+    expect(page.textContent).not.toContain('Only you see this chat');
     act(() => labelled(page, 'Ask Repeats')?.click());
 
     expect(pressed(page)).toEqual(['Ask Repeats']);
     expect(page.querySelector('textarea')?.placeholder).toBe('Message Repeats');
-    expect(page.textContent).toContain('Your team sees this chat');
+    expect(page.textContent).toContain('Only you see this chat');
   });
 
   it('has no box to ask, and no chat in its catalog, for a member who may not chat', async () => {

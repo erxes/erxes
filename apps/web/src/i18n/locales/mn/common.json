@@ -5,6 +5,11 @@
     "customer": "Харилцагч"
   },
   "navigation": {
+    "phone-tabs": "Үндсэн хуудсууд",
+    "today": "Өнөөдөр",
+    "ai-team": "AI баг",
+    "chats": "Чатууд",
+    "apps": "Аппууд",
     "visited-pages": "Зочилсон хуудсууд",
     "details": "Дэлгэрэнгүй",
     "close-tab": "{{page}} табыг хаах",

@@ -1,3 +1,4 @@
+import { hire } from './employee';
 import { expect, expectAccessible, test, unique } from './fixtures';
 
 const PHONE = { width: 375, height: 812 };
@@ -16,6 +17,44 @@ test('on a phone the menu closes on the page it opens', async ({ page }) => {
   await expect(page).toHaveURL(/\/contacts\/companies$/u);
   await expect(menu).toBeHidden();
   await expectAccessible(page);
+});
+
+test('on a phone the tabs at its foot lead to the team, the chats and the apps', async ({
+  page,
+  api,
+}) => {
+  const name = `Sara${unique()}`;
+
+  await hire(api, name);
+  await page.goto('/');
+
+  const tabs = page.getByRole('navigation', { name: 'Main pages' });
+  const chat = page.getByRole('complementary', { name: 'Chat', exact: true });
+
+  await expect(tabs.getByRole('link', { name: /^Today/ })).toHaveAttribute('aria-current', 'page');
+  await expectAccessible(page);
+
+  await tabs.getByRole('link', { name: 'AI team' }).click();
+  await expect(page).toHaveURL('/ai-team');
+  await expect(page.getByRole('main').getByRole('link', { name: new RegExp(name) })).toBeVisible();
+  await expectAccessible(page);
+
+  // Chat covers the page and leaves the tabs in sight; a second press closes the conversation.
+  const chats = tabs.getByRole('button', { name: 'Chats' });
+
+  await chats.click();
+  await chat.getByRole('button', { name: 'general' }).click();
+  await expect(chat.getByRole('textbox', { name: 'Message #general' })).toBeInViewport({
+    ratio: 1,
+  });
+  await expectAccessible(page);
+  await chats.click();
+  await expect(chat.getByRole('button', { name: 'Search chats and messages' })).toBeVisible();
+
+  await tabs.getByRole('button', { name: 'Apps' }).click();
+  await page.getByRole('button', { name: 'Products' }).click();
+  await expect(page).toHaveURL(/\/products/u);
+  await expect(chat).toBeHidden();
 });
 
 test('on a phone the customers list scrolls past its names, and the bulk bar fits the screen', async ({

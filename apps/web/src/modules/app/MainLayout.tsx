@@ -5,7 +5,11 @@ import { type PropsWithChildren, Suspense } from 'react';
 import { PageOutlet } from '~/components/CrashBoundary';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { useLiveUpdates } from '~/lib/live';
-import { useMemberAppearance, useShownLayout } from '~/modules/appearance/useAppearance';
+import {
+  useMemberAppearance,
+  useNarrowScreen,
+  useShownLayout,
+} from '~/modules/appearance/useAppearance';
 import { AssistantHost } from '~/modules/assistant/AssistantHost';
 import { pickingState } from '~/modules/assistant/pickerSession';
 import { ChatHost } from '~/modules/chat/ChatHost';
@@ -37,6 +41,8 @@ const ReturnTrip = lazyNamed(
   () => import('~/modules/navigation/returnTrip').then((trip) => ({ ReturnTrip: trip.ReturnTrip })),
   'ReturnTrip',
 );
+
+const PhoneTabs = lazyNamed(() => import('~/modules/navigation/PhoneTabs'), 'PhoneTabs');
 
 const PickerBar = lazyNamed(() => import('~/modules/assistant/PickerBar'), 'PickerBar');
 
@@ -122,6 +128,7 @@ export const MainLayout = () => {
 
   const appearance = useMemberAppearance();
   const layout = useShownLayout();
+  const phone = useNarrowScreen();
   const framed = layout !== 'default';
   const atEnd = framed && appearance.navPosition === 'end';
 
@@ -169,6 +176,13 @@ export const MainLayout = () => {
           </Suspense>
           <PickerHost />
         </div>
+        {phone && (
+          <div className="contents print:hidden">
+            <Suspense fallback={<div className="h-14 shrink-0 border-t bg-sidebar" />}>
+              <PhoneTabs />
+            </Suspense>
+          </div>
+        )}
       </div>
       <div className="contents print:hidden">
         <PageProviders>

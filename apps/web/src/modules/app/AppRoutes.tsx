@@ -58,6 +58,8 @@ const SettingsRoutes = lazyNamed(
 
 const AssistantPage = lazyNamed(() => import('~/modules/assistant/AssistantPage'), 'AssistantPage');
 
+const AiTeamPage = lazyNamed(() => import('~/modules/home/AiTeamPage'), 'AiTeamPage');
+
 const HomeShell = lazyNamed(() => import('~/modules/home/HomeShell'), 'HomeShell');
 
 // An AI employee's pages open beside Home's rail; their words are among the settings'.
@@ -134,6 +136,7 @@ export const AppRoutes = () => (
     >
       <Route element={<HomeShell />}>
         <Route index element={<StartRoute home={<HomePage />} />} />
+        <Route path="ai-team" element={<AiTeamPage />} />
         <Route path="ai-team/new" element={<NewAgentPage />} />
         <Route path="ai-team/:id" element={<AgentPage />} />
         <Route path="channels/:channelId" element={<ChannelPage />} />

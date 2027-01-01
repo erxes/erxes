@@ -5,6 +5,11 @@
     "customer": "A customer"
   },
   "navigation": {
+    "phone-tabs": "Main pages",
+    "today": "Today",
+    "ai-team": "AI team",
+    "chats": "Chats",
+    "apps": "Apps",
     "visited-pages": "Visited pages",
     "details": "Details",
     "close-tab": "Close {{page}} tab",
