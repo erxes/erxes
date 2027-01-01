@@ -4,7 +4,7 @@ import { ORPCError } from '@orpc/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
-import { defineJob } from '~/modules/jobs/jobs';
+import { AI_ANSWERS, defineJob } from '~/modules/jobs/jobs';
 import { MEMBER_ENTRY, WORK_QUEUE } from '../names';
 import { askTeamAgent } from '../teamAgentTask';
 import { TurnPayload } from './turnPayload';
@@ -86,8 +86,7 @@ const settle = async (tx: Db, id: string, outcome: Outcome) => {
 export const workTurnJob = defineJob({
   queue: WORK_QUEUE,
   payload: TurnPayload,
-  retry: { attempts: 1 },
-  timeoutSeconds: 600,
+  ...AI_ANSWERS,
   async handle({ orgId, payload }) {
     const work = await withOrg(orgId, (tx) => workOf(tx, payload.workId));
 

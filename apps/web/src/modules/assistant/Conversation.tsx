@@ -159,7 +159,7 @@ export const Conversation = ({
   onGone,
 }: ConversationProps) => {
   const thread = useThread(tab.threadId);
-  const teamAgent = useChatEmployee(thread.data?.actsAs ?? tab.actsAs);
+  const teamAgent = useChatEmployee(thread.data?.actsAs);
   const context = useSentPage(teamAgent, onPage);
   const view = useConversation({ tab, onThreadId, open, page: context.page, takesAsks: !compact });
   const { transcript } = view;

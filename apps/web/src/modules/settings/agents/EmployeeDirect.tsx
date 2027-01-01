@@ -4,9 +4,46 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { KeyNotice } from '~/modules/assistant/EmptyState';
-import { useChatSettings } from '~/modules/chat/useChat';
+import { SidepanelLayout } from '~/modules/assistant/page/CanvasLayout';
+import { SidepanelProvider } from '~/modules/assistant/sidepanel/sidepanelContext';
+import { SidepanelToggle } from '~/modules/assistant/sidepanel/SidepanelToggle';
 import { ChannelPage } from '~/modules/chat/ChannelPage';
+import { useChannel, useChatSettings } from '~/modules/chat/useChat';
 import type { SavedAgent } from './savedAgent';
+
+/** The chat with the employee's files, sub-agents and memory beside it. */
+const Workspace = ({
+  employee,
+  channelId,
+  renderHeader,
+}: {
+  employee: SavedAgent & { userId: string };
+  channelId: string;
+  renderHeader: (tools: ReactNode) => ReactNode;
+}) => {
+  const threadId = useChannel(channelId).data?.assistantThreadId ?? null;
+
+  return (
+    <SidepanelProvider threadId={threadId}>
+      <SidepanelLayout
+        // The files its answers made open from the chat itself.
+        chat={{ threadId, actsAs: employee.userId, agentName: employee.name, artifacts: [] }}
+      >
+        <ChannelPage
+          directId={channelId}
+          renderHeader={(tools) =>
+            renderHeader(
+              <>
+                {tools}
+                <SidepanelToggle />
+              </>,
+            )
+          }
+        />
+      </SidepanelLayout>
+    </SidepanelProvider>
+  );
+};
 
 /** Open the same pair as Chat. Only resolve its id on entry, never when messages refresh. */
 export const EmployeeDirect = ({
@@ -34,8 +71,9 @@ export const EmployeeDirect = ({
       {!direct.isSuccess && renderHeader()}
       <QueryState query={direct}>
         {({ id }) => (
-          <ChannelPage
-            directId={id}
+          <Workspace
+            employee={employee}
+            channelId={id}
             renderHeader={(tools) => (
               <>
                 {renderHeader(tools)}

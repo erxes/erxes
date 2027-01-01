@@ -6,13 +6,14 @@ import {
   ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable';
 import { eq, sql } from 'drizzle-orm';
-import { type Db, schema } from '@erxes/core-db';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { type Db, schema, withOrg } from '@erxes/core-db';
 import { config } from '~/config';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { liveHub, type LiveSignal } from '~/modules/live/hub';
 import { type Agent, type AgentScope, READ_ONLY_SETUP } from './agent';
-import { openAgentStorage } from './storage';
+import { openAgentStorage, StorageBusy } from './storage';
 import { usageHook } from './usage';
 import { discardWorkspaceFiles } from './workspace/workspaceDoc';
 
@@ -353,6 +354,31 @@ liveHub.on('signal', (signal: LiveSignal) => {
     log.warn({ err: error, storageKey: signal.s }, 'agents: could not stop a conversation');
   });
 });
+
+/** How often a conversation another server has is asked for again. */
+const ELSEWHERE_MS = 1000;
+
+/**
+ * Runs `work` once this server may have the conversation: another that has it open lets go when
+ * nothing runs there. Gives up with `StorageBusy` after ten minutes, the longest a run is waited for.
+ */
+export const whenFree = async <T>(
+  agent: Agent,
+  { orgId, key }: AgentScope,
+  work: () => Promise<T>,
+  until = Date.now() + 600_000,
+): Promise<T> => {
+  try {
+    return await work();
+  } catch (error) {
+    if (!(error instanceof StorageBusy) || Date.now() > until) throw error;
+  }
+
+  await withOrg(orgId, (tx) => evictConversations(tx, orgId, [storageKeyOf(agent, key)]));
+  await sleep(ELSEWHERE_MS);
+
+  return whenFree(agent, { orgId, key }, work, until);
+};
 
 const STORAGE_TABLES = [
   schema.agentDurableMetadata,

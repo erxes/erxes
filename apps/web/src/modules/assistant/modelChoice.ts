@@ -60,8 +60,8 @@ export const modelToRun = ({ providers, preferred, catalog, picked }: Choice): M
 };
 
 /**
- * What `assistant.send` gets: the message, its thread (or, starting one with a plugin's agent or
- * an AI employee, who that is), and the model that will run. An AI employee runs on its own.
+ * What `assistant.send` gets: the message, its thread (or, starting one with a plugin's agent, which
+ * one), and the model that will run. An AI employee's thread (`actsAs`) runs on its own.
  */
 export const sendRequest = ({
   threadId,
@@ -81,11 +81,10 @@ export const sendRequest = ({
   /** For a message added while it replies. */
   whenBusy?: WhenBusy;
 }) => {
-  const starts = actsAs ? { actsAs } : (agent ?? {});
   const chosen = actsAs ? null : run;
 
   return {
-    ...(threadId ? { threadId } : starts),
+    ...(threadId ? { threadId } : agent),
     message: { parts },
     ...(whenBusy ? { whenBusy } : {}),
     ...(chosen && !locked ? { provider: chosen.provider } : {}),

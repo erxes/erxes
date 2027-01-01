@@ -23,6 +23,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
+import { chatChannels } from './chat';
 import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
 import { users } from './users';
@@ -47,6 +48,8 @@ export const assistantThreads = pgTable(
     pinned: boolean().default(false).notNull(),
     /** An AI employee's work or @mention reply: it runs here, and no chat shows it. */
     background: boolean().default(false).notNull(),
+    /** The member's direct chat with the AI employee that it answers: private, and it lasts. */
+    channelId: text(),
     purpose: text({ enum: ASSISTANT_THREAD_PURPOSES }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -62,6 +65,14 @@ export const assistantThreads = pgTable(
       foreignColumns: [users.id],
       name: 'core_assistant_threads_acts_as_fkey',
     }),
+    uniqueIndex('core_assistant_threads_channel_key')
+      .on(table.orgId, table.channelId)
+      .where(sql`${table.channelId} IS NOT NULL`),
+    foreignKey({
+      columns: [table.channelId],
+      foreignColumns: [chatChannels.id],
+      name: 'core_assistant_threads_channel_id_fkey',
+    }).onDelete('cascade'),
     index('core_assistant_threads_user_updated_idx').on(
       table.orgId,
       table.userId,

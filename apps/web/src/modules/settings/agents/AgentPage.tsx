@@ -19,6 +19,7 @@ import type { SavedAgent } from './savedAgent';
 const EmployeeDirect = lazyNamed(async () => {
   const [page] = await Promise.all([
     import('./EmployeeDirect'),
+    import('~/modules/chat/EmployeeMessages'),
     i18n.loadNamespaces(['chat', 'assistant']),
   ]);
 

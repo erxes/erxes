@@ -183,6 +183,10 @@ export const sendMessage = async (request: AssistantSendRequest) => {
 
   const { thread, usedBy, picked, parts } = await withOrg(orgId, async (tx) => {
     const row = threadId ? await findThread(tx, threadId) : await createThread(tx, request);
+
+    if (row.channelId)
+      throw fail('NOT_ALLOWED', 'Write in the direct chat: its AI employee answers there');
+
     const ran = threadUsedBy(row, employee?.id);
     const usable = await pickedModelKey(tx, { ...modelAsked(request, employee), usedBy: ran });
 

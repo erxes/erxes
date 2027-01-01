@@ -60,6 +60,7 @@ const answerMessage = (key: string, text: string): TranscriptMessage => ({
   outcome: 'done',
   startedAt: null,
   endedAt: null,
+  entryId: null,
 });
 
 /**

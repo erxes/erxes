@@ -126,30 +126,36 @@ const useReadMark = (channel: ChatChannel, newestId: string | undefined) => {
   }, [channel.id, joined, newestId, mutate]);
 };
 
-/** A conversation's messages, newest at the bottom, older ones loading as the reader scrolls up. */
-export const MessageList = ({
-  channel,
-  highlightId,
-  onOpenThread,
-}: {
-  channel: ChatChannel;
-  highlightId: string | null;
-  onOpenThread: (id: string) => void;
-}) => {
-  const { t } = useTranslation('chat');
-  const members = useMemberMap();
-  const query = useMessages(channel.id);
-  const messages = oldestFirst(query.data?.pages);
-  // Where "new" starts: the last read as the conversation was opened, kept while it stays open.
+/** Where "new" starts: the last read as the conversation was opened, kept while it stays open. */
+const useFirstUnread = (channel: ChatChannel, messages: ChatMessage[]) => {
   const [readUpTo] = useState(() => channel.membership?.lastReadAt ?? null);
 
-  const firstUnread = readUpTo
+  return readUpTo
     ? messages.find(
         (message) =>
           message.createdAt > readUpTo && message.kind === 'message' && message.userId !== null,
       )?.id
     : undefined;
+};
 
+/** A conversation's messages, newest at the bottom, older ones loading as the reader scrolls up. */
+export const MessageList = ({
+  channel,
+  highlightId,
+  onOpenThread,
+  doing,
+}: {
+  channel: ChatChannel;
+  highlightId: string | null;
+  onOpenThread: (id: string) => void;
+  /** What the AI employee of a direct chat does while it writes. */
+  doing?: ReactNode;
+}) => {
+  const { t } = useTranslation('chat');
+  const members = useMemberMap();
+  const query = useMessages(channel.id);
+  const messages = oldestFirst(query.data?.pages);
+  const firstUnread = useFirstUnread(channel, messages);
   const readBy = useReadBy(channel);
 
   const target = useJumpTarget(
@@ -177,7 +183,7 @@ export const MessageList = ({
       aria-live="polite"
       aria-label={t('messages', 'Messages')}
     >
-      <div className="flex flex-col pb-4">
+      <div className="flex flex-col pb-4 in-data-employee:mx-auto in-data-employee:w-full in-data-employee:max-w-3xl">
         {query.isPending && (
           <div className="flex justify-center p-10">
             <Spinner />
@@ -212,7 +218,7 @@ export const MessageList = ({
             </Fragment>
           );
         })}
-        <TypingRow channelId={channel.id} messages={messages} members={members} />
+        <TypingRow channelId={channel.id} messages={messages} members={members} doing={doing} />
       </div>
     </div>
   );

@@ -191,7 +191,9 @@ const AGENT_LINK = '/assistant?agent=shop.helper&instance=item-1';
 const composer = (container: HTMLElement) => container.querySelector('textarea');
 
 const button = (container: HTMLElement, label: string) =>
-  [...container.querySelectorAll('button')].find((each) => each.textContent.includes(label));
+  [...container.querySelectorAll('button')].find((each) =>
+    (each.getAttribute('aria-label') ?? each.textContent).includes(label),
+  );
 
 /** Types `text` in the composer and sends it. */
 const ask = async (container: HTMLElement, text: string) => {

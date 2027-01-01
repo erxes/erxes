@@ -1,7 +1,7 @@
 import type { ChatChannel, ChatMessage, StreamTyping } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
-import { atom, useAtomValue } from 'jotai';
+import { atom, useAtomValue, useSetAtom } from 'jotai';
 import { useRef } from 'react';
 import { onTyping } from '~/lib/live';
 
@@ -61,6 +61,17 @@ export const useTyping = ({
     )
     // Each signal moves its writer to the end; on screen they keep their places.
     .toSorted((a, b) => a.userId.localeCompare(b.userId));
+
+/** The AI employee of a direct chat was stopped: no message comes to end its typing. */
+export const useStoppedTyping = () => {
+  const setTyping = useSetAtom(typingState);
+
+  return (channelId: string) =>
+    setTyping((current) => current.filter((signal) => signal.channelId !== channelId));
+};
+
+/** Who writes to the member anywhere now. */
+export const useWriterIds = () => useAtomValue(typingState).map(({ userId }) => userId);
 
 /** Whether someone is typing in the conversation, for its row in a list. */
 export const useSomeoneTyping = (channel: Pick<ChatChannel, 'id' | 'lastMessageAt'>) =>

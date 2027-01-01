@@ -89,6 +89,8 @@ export type TranscriptMessage =
       outcome: TurnOutcome;
       startedAt: number | null;
       endedAt: number | null;
+      /** The entry of its latest model message, which the team chat's answer names. */
+      entryId: string | null;
     };
 
 /** What a conversation view needs to have; the server's `ConversationView` is one. */
@@ -180,6 +182,7 @@ type AssistantItem = {
   /** How many messages it had when core asked for a concise rewrite (`[Word limit]`). */
   replacedAt: number | null;
   endedAt: number | null;
+  entryId: string | null;
   lastStopReason: string | undefined;
   lastModelRole: 'assistant' | 'toolResult' | null;
 };
@@ -224,6 +227,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
       checkedAt: null,
       replacedAt: null,
       endedAt: null,
+      entryId: null,
       lastStopReason: undefined,
       lastModelRole: null,
     };
@@ -256,6 +260,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
 
         if (parsed.role === 'assistant') {
           answer = Number(entry.id);
+          current.entryId = entry.id;
           current.lastStopReason = parsed.stopReason;
           current.messages.push({
             id: `${entry.id}.${index}`,
@@ -353,10 +358,10 @@ export const transcriptOf = (view: ViewLike) => {
       outcome === 'running',
     );
 
-    const { key, endedAt } = item;
+    const { key, endedAt, entryId } = item;
 
     return rows.length || plan
-      ? [{ role: 'assistant', key, rows, plan, outcome, startedAt: askedAt, endedAt }]
+      ? [{ role: 'assistant', key, rows, plan, outcome, startedAt: askedAt, endedAt, entryId }]
       : [];
   });
 

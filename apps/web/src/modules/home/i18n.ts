@@ -77,7 +77,8 @@ const en = {
     one: 'Ask {{name}}',
     more: '+{{rest}} in the AI team',
     placeholder: 'Ask anything',
-    shared: 'Your team sees this chat',
+    private: 'Only you see this chat',
+    retry: 'Try again',
   },
   work: {
     needs: 'Needs you',
@@ -175,7 +176,8 @@ const mn: typeof en = {
     one: 'Асуух: {{name}}',
     more: '+{{rest}} AI ажилтан',
     placeholder: 'Юу ч асуугаарай',
-    shared: 'Багийнхан харна',
+    private: 'Энэ чатыг зөвхөн та харна',
+    retry: 'Дахин оролдох',
   },
   work: {
     needs: 'Таныг хүлээж байна',

@@ -6,7 +6,7 @@ import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import { z } from 'zod';
 import { insertNote } from '~/modules/activities/activities.service';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
-import { defineJob } from '~/modules/jobs/jobs';
+import { AI_ANSWERS, defineJob } from '~/modules/jobs/jobs';
 import { MEMBER_ENTRY, MENTION_QUEUE } from './names';
 import { askTeamAgent } from './teamAgentTask';
 
@@ -81,8 +81,7 @@ const answer = (orgId: string, askerId: string, note: Asked): Promise<Reply> =>
 export const mentionReplyJob = defineJob({
   queue: MENTION_QUEUE,
   payload: Payload,
-  retry: { attempts: 1 },
-  timeoutSeconds: 600,
+  ...AI_ANSWERS,
   async handle({ orgId, payload }) {
     const note = await withOrg(orgId, (tx) => unanswered(tx, payload.noteId, payload.agentId));
 

@@ -146,6 +146,8 @@ export const ChatChannel = createSelectSchema(chatChannels, {
     canManage: z.boolean(),
     /** The caller may write top-level messages in it. */
     canPost: z.boolean(),
+    /** The assistant thread an AI employee answers the caller's direct chat in, once it did. */
+    assistantThreadId: z.string().nullable(),
   });
 
 export type ChatChannel = z.infer<typeof ChatChannel>;
@@ -274,6 +276,8 @@ export const ChatMessage = createSelectSchema(chatMessages, {
     createdAt: true,
   })
   .extend({
+    /** An AI employee's answer, as the `<thread>:<entry>` that wrote it: its steps are there. */
+    answerId: z.string().nullable(),
     /** The member or AI employee who wrote it (null for a bridged or system message). */
     person: ChatPerson.nullable(),
     /** The schedule set on the automation that posted this message, when it runs on a schedule. */

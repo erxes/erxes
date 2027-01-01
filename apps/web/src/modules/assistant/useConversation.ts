@@ -133,12 +133,12 @@ const useStopReply = (threadId: string | null, sending: boolean) => {
 
 /**
  * A question asked from elsewhere: for this tab by name, or for any chat with the assistant. A
- * blank chat with whom it is for shows it and takes it, once.
+ * blank chat it is for shows it and takes it, once.
  */
 const useAsked = (tab: AssistantTab, blank: boolean, page: AssistantPage | null) => {
   const asked = useAtomValue(assistantAskState);
   const take = useSetAtom(takeAskAction);
-  const mine = asked?.tab === undefined ? !tab.actsAs : asked.tab === tab.key;
+  const mine = asked?.tab === undefined || asked.tab === tab.key;
 
   const waits = blank && mine && asked !== null;
 
@@ -160,7 +160,7 @@ const useWho = (tab: AssistantTab) => {
   return {
     thread,
     agent: agentRefOf(thread.data, tab),
-    actsAs: thread.data?.actsAs ?? tab.actsAs ?? null,
+    actsAs: thread.data?.actsAs ?? null,
   };
 };
 

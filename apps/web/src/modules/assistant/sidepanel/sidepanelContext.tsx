@@ -15,12 +15,13 @@ import {
 } from './sidepanelTabModel';
 
 /**
- * The side panel of a page's chat. The address names the open sub-agent (`&sub=<conversation>`),
+ * The side panel of a page's chat: `ownThread`, or else the one in the address. The address names the open sub-agent (`&sub=<conversation>`),
  * so beside the chat its tab follows the address, and the address follows the tab in front.
  */
-const useSidepanelState = () => {
+const useSidepanelState = (ownThread: string | null) => {
   const docked = useMediaQuery('(min-width: 1024px)');
-  const [{ thread: threadId, sub }, setLinks] = useQueryStates(CHAT_LINKS);
+  const [{ thread, sub }, setLinks] = useQueryStates(CHAT_LINKS);
+  const threadId = ownThread ?? thread;
   const [kept, setKept] = useState(CLOSED);
 
   const state =
@@ -82,9 +83,14 @@ type Sidepanel = ReturnType<typeof useSidepanelState>;
 const SidepanelContext = createContext<Sidepanel | null>(null);
 
 /** Holds a page's side panel, for the chat it sits beside and the button in the page's header. */
-export const SidepanelProvider = ({ children }: { children: ReactNode }) => (
-  <SidepanelContext value={useSidepanelState()}>{children}</SidepanelContext>
-);
+export const SidepanelProvider = ({
+  threadId = null,
+  children,
+}: {
+  /** The chat's thread, on a page whose address doesn't name it. */
+  threadId?: string | null;
+  children: ReactNode;
+}) => <SidepanelContext value={useSidepanelState(threadId)}>{children}</SidepanelContext>;
 
 export const useSidepanel = () => {
   const sidepanel = use(SidepanelContext);

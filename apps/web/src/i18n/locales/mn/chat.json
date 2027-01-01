@@ -312,6 +312,7 @@
   "step-slack-2": "Холбогдсоны дараа erxes-ийн харуулах хаягийг аппын Event Subscriptions › Request URL-д буулгаж, message.channels-д бүртгүүлнэ үү.",
   "step-telegram-0": "Ботыг группт нэмж, бүх мессежийг уншуулахын тулд @BotFather дээр privacy mode-ийг унтраана уу.",
   "step-webhook-0": "Холбогдсоны дараа аппын outgoing webhook-ийг erxes-ийн харуулах хаяг руу тохируулна уу. Энэ нь text, username бүхий JSON илгээнэ.",
+  "stop": "Зогсоох",
   "stop-replying": "Хариулахаа болих",
   "stop-sharing": "Хуваалцахаа болих",
   "test-sent": "Туршилтын мессеж илгээлээ",

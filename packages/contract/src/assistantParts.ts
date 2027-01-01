@@ -146,6 +146,14 @@ export const AssistantSender = z.object({
 
 export type AssistantSender = z.infer<typeof AssistantSender>;
 
+/**
+ * The team chat's message an AI employee answers in the thread behind a direct chat (`data-chat`),
+ * so the chat shows its steps under that message. Core adds it too.
+ */
+export const AssistantChatMessage = z.object({ messageId: Id });
+
+export type AssistantChatMessage = z.infer<typeof AssistantChatMessage>;
+
 export const ASSISTANT_DATA_PARTS = {
   mentions: AssistantMentions,
   page: AssistantPage,

@@ -1,4 +1,4 @@
-import { IconUsers } from '@tabler/icons-react';
+import { IconLock } from '@tabler/icons-react';
 import { cn, IconTip } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -119,8 +119,8 @@ export const HomeAsk = ({
       <p className="flex h-4 items-center gap-1.5 text-xs text-muted-foreground">
         {picked && (
           <>
-            <IconUsers aria-hidden className="size-3.5" />
-            {t('ask.shared')}
+            <IconLock aria-hidden className="size-3.5" />
+            {t('ask.private')}
           </>
         )}
       </p>

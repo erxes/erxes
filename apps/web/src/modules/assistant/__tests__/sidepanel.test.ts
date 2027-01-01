@@ -4,6 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { mount, setUpSettings, unmount } from '~/modules/settings/__tests__/settingsHarness';
 import { chatBeside, press, seen, tabsOf } from './sidepanelHarness';
 
+vi.mock('~/modules/auth/session', () => ({ useCan: () => () => true }));
+
 const AT = '2026-12-20T08:00:00.000Z';
 
 const subagent = (conversationId: number, title: string, status: string) => ({

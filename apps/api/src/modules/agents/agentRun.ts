@@ -6,6 +6,7 @@ import {
   ROOT_CONVERSATION_ID,
   type SubmissionId,
 } from '@earendil-works/pi-durable';
+import { ORPCError } from '@orpc/server';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { fixedWindow } from '~/http/rateLimit';
@@ -30,6 +31,13 @@ const countRun = async (orgId: string) => {
   }
 };
 
+/** Someone stopped the run: it has no answer, and nobody waits to hear why. */
+export class RunStopped extends ORPCError<'AGENT_RUN_FAILED', undefined> {
+  constructor() {
+    super('AGENT_RUN_FAILED', { status: 502, message: 'It was stopped.', defined: true });
+  }
+}
+
 type Root = Awaited<ReturnType<Harness['root']>>;
 
 /**
@@ -42,17 +50,16 @@ const inRoot = async <T>(
   scope: AgentScope,
   change: AgentChange | undefined,
   use: (root: Root) => Promise<T>,
-) => {
-  await countRun(scope.orgId);
+) =>
+  withHarness(agent, scope, async (harness) => {
+    await countRun(scope.orgId);
 
-  return withHarness(agent, scope, async (harness) => {
     const root = await harness.root(BACKGROUND_CONTEXT);
 
     if (change) await root.configure(change, BACKGROUND_CONTEXT);
 
     return use(root);
   });
-};
 
 /** Starts a run in the root conversation by submitting `input`; see `inRoot`. */
 export const startRun = (
@@ -88,6 +95,8 @@ export const askAgentRun = (
     const submission = await root.submit(input, BACKGROUND_CONTEXT);
     const settled = await submission.wait(BACKGROUND_CONTEXT);
 
+    if (settled.status !== 'done' && settled.reason === 'aborted') throw new RunStopped();
+
     if (settled.status !== 'done')
       throw fail('AGENT_RUN_FAILED', runFailureText(settled.reason, settled.detail));
 
@@ -108,6 +117,8 @@ export const askAgentRun = (
         handedOff: handOffOf(run)?.reason ?? null,
       },
       run,
+      /** The entry that answered; messages that joined one reply share it. */
+      answeredBy: settled.type === 'input' ? settled.answer : null,
     };
   });
 

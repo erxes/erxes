@@ -1,5 +1,6 @@
 import type { User } from '@erxes/core-contract';
 import { Badge, memberName } from 'erxes-ui';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
 import { PersonAvatar } from './PersonAvatar';
@@ -29,12 +30,20 @@ const Face = ({
   );
 
 /** One writer, laid out as the message that is about to take this place. */
-const OneWriter = ({ member, name }: { member: User | undefined; name: string }) => {
+const OneWriter = ({
+  member,
+  name,
+  doing,
+}: {
+  member: User | undefined;
+  name: string;
+  doing: ReactNode;
+}) => {
   const { t } = useTranslation('chat');
 
   return (
-    <div className="flex gap-3" aria-hidden>
-      <div className="flex w-9 shrink-0 justify-center">
+    <div className="flex gap-3" aria-hidden={!doing}>
+      <div aria-hidden className="flex w-9 shrink-0 justify-center">
         <Face member={member} face="md" className="size-9" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -46,7 +55,7 @@ const OneWriter = ({ member, name }: { member: User | undefined; name: string })
             </Badge>
           )}
         </div>
-        <TypingDots className="h-6" />
+        {doing || <TypingDots className="h-6" />}
       </div>
     </div>
   );
@@ -58,9 +67,12 @@ export const TypingRow = ({
   threadId = null,
   messages,
   members,
+  doing,
 }: Pick<Parameters<typeof useTyping>[0], 'channelId' | 'messages'> & {
   threadId?: string | null;
   members: Map<string, User>;
+  /** What the one writer does, in place of the dots. */
+  doing?: ReactNode;
 }) => {
   const { t } = useTranslation('chat');
   const writers = useTyping({ channelId, threadId, messages });
@@ -86,7 +98,7 @@ export const TypingRow = ({
           <span className="sr-only">
             {t('typing-one', '{{name}} is typing…', { name: names[0] })}
           </span>
-          <OneWriter member={members.get(first.userId)} name={names[0] ?? ''} />
+          <OneWriter member={members.get(first.userId)} name={names[0] ?? ''} doing={doing} />
         </>
       ) : (
         <div className="flex h-9 items-center gap-2">

@@ -179,6 +179,14 @@ export const queueOptions = (definition: {
   } satisfies Omit<Queue, 'name'>;
 };
 
+/** Jobs that wait minutes for an AI's answer run side by side, so one holds up nobody else's. */
+export const AI_ANSWERS = {
+  retry: { attempts: 1 },
+  timeoutSeconds: 600,
+  concurrency: 2,
+  workers: 12,
+} as const;
+
 /** What every job carries; `defineJob` parses the payload with its own schema. */
 const Data = z.object({ orgId: z.string(), payload: z.unknown() });
 

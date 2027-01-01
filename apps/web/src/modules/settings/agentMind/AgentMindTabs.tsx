@@ -1,6 +1,6 @@
 import { Badge, Tabs } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { MemoryManager } from './MemoryManager';
+import { AgentMemoryManager } from './MemoryManagers';
 import { useAgentMemory, useAgentSkills } from './mindStores';
 import { SkillsManager } from './SkillsManager';
 
@@ -29,11 +29,7 @@ export const useAgentMindTabs = (agent: { id: string; memory: boolean }) => {
       ),
       content: (
         <Tabs.Content key="memory" value="memory">
-          <MemoryManager
-            store={memory}
-            label={t('agent-memory', 'Remember facts across conversations')}
-            tip={t('agent-memory-tip', 'Customer facts stay with that customer')}
-          />
+          <AgentMemoryManager agent={agent} />
         </Tabs.Content>
       ),
     },

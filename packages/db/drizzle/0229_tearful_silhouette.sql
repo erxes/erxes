@@ -1,0 +1,3 @@
+ALTER TABLE "core_assistant_threads" ADD COLUMN "channel_id" text;--> statement-breakpoint
+ALTER TABLE "core_assistant_threads" ADD CONSTRAINT "core_assistant_threads_channel_id_fkey" FOREIGN KEY ("channel_id") REFERENCES "public"."core_chat_channels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "core_assistant_threads_channel_key" ON "core_assistant_threads" USING btree ("org_id","channel_id") WHERE "core_assistant_threads"."channel_id" IS NOT NULL;

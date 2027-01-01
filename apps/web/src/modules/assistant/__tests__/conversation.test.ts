@@ -61,20 +61,13 @@ describe('sendRequest', () => {
     });
   });
 
-  it('starts a chat with an AI employee by its member id, and never picks its model', () => {
+  it('never picks the model of an AI employee', () => {
     const parts = [{ type: 'text', text: 'Hi' }];
     const run = { provider: 'kimi' as const, model: 'kimi-k3' };
-    const request = { agent: null, actsAs: 'user-9', parts, run };
 
-    expect(sendRequest({ ...request, threadId: null })).toEqual({
-      actsAs: 'user-9',
-      message: { parts },
-    });
-
-    expect(sendRequest({ ...request, threadId: 'thread-1' })).toEqual({
-      threadId: 'thread-1',
-      message: { parts },
-    });
+    expect(
+      sendRequest({ threadId: 'thread-1', agent: null, actsAs: 'user-9', parts, run }),
+    ).toEqual({ threadId: 'thread-1', message: { parts } });
   });
 });
 

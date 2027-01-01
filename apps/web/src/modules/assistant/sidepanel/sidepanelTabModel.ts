@@ -8,6 +8,7 @@ import type { CanvasFile } from '../artifacts/ArtifactCanvas';
 export type SidepanelTab =
   | { id: 'files'; kind: 'files' }
   | { id: 'subagents'; kind: 'subagents' }
+  | { id: 'memory'; kind: 'memory' }
   | { id: string; kind: 'file'; fileId: string; path: string; actsAs: string | undefined }
   | { id: string; kind: 'subagent'; threadId: string; conversationId: number }
   | {
@@ -28,6 +29,8 @@ export interface SidepanelState {
 export const FILES_TAB: SidepanelTab = { id: 'files', kind: 'files' };
 
 export const SUBAGENTS_TAB: SidepanelTab = { id: 'subagents', kind: 'subagents' };
+
+export const MEMORY_TAB: SidepanelTab = { id: 'memory', kind: 'memory' };
 
 export const fileTab = ({ id, path }: AgentFile, actsAs: string | undefined): SidepanelTab => ({
   id: `file:${id}`,

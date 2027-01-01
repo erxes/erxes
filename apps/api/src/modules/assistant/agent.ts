@@ -56,6 +56,7 @@ const threadOf = ({ orgId, key }: AgentScope) =>
         userId: assistantThreads.userId,
         actsAs: assistantThreads.actsAs,
         background: assistantThreads.background,
+        channelId: assistantThreads.channelId,
         workId: assistantWorks.id,
         worker: assistantWorks.answeredBy,
       })
@@ -101,7 +102,8 @@ const agentInstructions = (
     brief
       ? `You are ${name}, an agent on the team. Your own instructions:\n\n${brief}`
       : `You are ${name}, an agent on the team. Teammates will tell you what to do in chat—follow their direction and use remember to save durable instructions, preferences, and responsibilities for next time.`,
-    ...(talksWithEmployee(thread) ? [SHARED_CHAT, OWN_WORKFLOWS] : []),
+    ...(isShared(thread) ? [SHARED_CHAT] : []),
+    ...(talksWithEmployee(thread) ? [OWN_WORKFLOWS] : []),
   ].join('\n\n');
 };
 
