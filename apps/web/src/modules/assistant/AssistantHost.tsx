@@ -1,10 +1,10 @@
-import { Spinner } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
 import { Suspense, useState } from 'react';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { useCan } from '~/modules/auth/session';
-import { assistantOpenState, assistantTuckedState } from './assistantState';
+import { DockLoading } from '~/modules/side-panel/DockLoading';
+import { assistantOpenState, assistantTuckedState, assistantWidthState } from './assistantState';
 import { PageActionHost } from './PageActionHost';
 import { pickingState } from './pickerSession';
 import { useOnAssistantPage } from './useOnAssistantPage';
@@ -16,6 +16,7 @@ export const AssistantHost = () => {
   const tucked = useAtomValue(assistantTuckedState);
   const picking = useAtomValue(pickingState) !== null;
   const open = useAtomValue(assistantOpenState) && !onPage && !tucked && !picking;
+  const width = useAtomValue(assistantWidthState);
   const allowed = useCan()('assistant.chat');
   const [loaded, setLoaded] = useState(open);
 
@@ -28,15 +29,7 @@ export const AssistantHost = () => {
   return (
     <CrashBoundary scope="page">
       <PageActionHost />
-      <Suspense
-        fallback={
-          open && (
-            <div className="absolute top-12 right-2 bottom-2 z-30 flex w-md items-center justify-center rounded-xl border bg-background shadow-xl max-md:hidden">
-              <Spinner />
-            </div>
-          )
-        }
-      >
+      <Suspense fallback={open && <DockLoading width={width} />}>
         <AssistantPanel open={open} />
       </Suspense>
     </CrashBoundary>
