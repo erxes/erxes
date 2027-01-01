@@ -70,7 +70,7 @@ const press = async (page: HTMLElement, name: string) => {
 };
 
 /** Home with the employee picked and a question sent to it. */
-const askDesk = async (onAsk: () => void) => {
+const askDesk = async (onAsk: () => void, question = 'Who owes us?') => {
   const { HomeStart } = await import('../components/HomeStart');
 
   const page = await mount(
@@ -94,7 +94,7 @@ const askDesk = async (onAsk: () => void) => {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
       box,
-      'Who owes us?',
+      question,
     );
     box?.dispatchEvent(new Event('input', { bubbles: true }));
   });
@@ -126,4 +126,13 @@ it('keeps a question that could not be sent, to try again', async () => {
 
   await vi.waitFor(() => expect(page.textContent).toBe('Its own chat'));
   expect(server.sent).toEqual(SENT);
+});
+
+it('keeps a question longer than a team message, and says by how much', async () => {
+  const question = 'x'.repeat(8003);
+  const page = await askDesk(() => undefined, question);
+
+  expect(page.textContent).toContain('Too long by 3 characters');
+  expect(page.querySelector('textarea')?.value).toBe(question);
+  expect(server.sent).toEqual([]);
 });

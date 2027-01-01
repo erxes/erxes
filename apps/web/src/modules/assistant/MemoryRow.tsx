@@ -40,19 +40,24 @@ const Fact = ({
   );
 };
 
-/** What the agent remembers now under the note's fact, which may have been changed since. */
+/**
+ * What the agent remembers now under the note's fact, which may have been changed since. One that
+ * was forgotten and brought back has another id under the same key.
+ */
 const nowOf = (note: MemoryNote, { rows }: MemoryStore) =>
-  rows?.find((row) => (note.id ? row.id === note.id : row.key === note.key && !row.customerId));
+  rows?.find((row) => row.id === note.id) ??
+  rows?.find((row) => row.key === note.key && !row.customerId);
 
 const OwnFact = ({ note, store }: { note: MemoryNote; store: MemoryStore }) => {
   const { t } = useTranslation('assistant');
   const [editing, setEditing] = useState(false);
   const now = nowOf(note, store);
 
-  const undone =
-    store.rows !== undefined && !store.refreshing && (now?.content ?? null) === note.before;
+  /** Undo saves under the note's key: a fact renamed since would stay beside it. */
+  const holds = (content: string | null) =>
+    (now?.content ?? null) === content && (now?.key ?? note.key) === note.key;
 
-  const asNoted = (now?.content ?? null) === note.content;
+  const undone = store.rows !== undefined && !store.refreshing && holds(note.before);
 
   const undo = () => {
     if (note.before !== null) store.save({ key: note.key, content: note.before });
@@ -74,7 +79,7 @@ const OwnFact = ({ note, store }: { note: MemoryNote; store: MemoryStore }) => {
             {t('memory.edit', 'Edit')}
           </Button>
         )}
-        {!undone && asNoted && (
+        {!undone && holds(note.content) && (
           <Button
             variant="ghost"
             size="sm"

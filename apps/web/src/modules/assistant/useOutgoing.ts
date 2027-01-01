@@ -4,10 +4,19 @@ import { useMutation } from '@tanstack/react-query';
 import { memberName } from 'erxes-ui';
 import { useState } from 'react';
 import { useSession } from '~/modules/auth/session';
+import { userText } from './messageWords';
 import { OUTGOING, type TranscriptMessage, type transcriptOf } from './transcriptRows';
 import type { WaitingMessage } from './waitingMessages';
 
 type Transcript = Pick<ReturnType<typeof transcriptOf>, 'messages' | 'running' | 'waiting'>;
+
+/** The members' messages a chat holds, those that wait too. */
+const heldIn = ({ messages, waiting }: Transcript) => [
+  ...messages.flatMap((row) =>
+    row.role === 'user' && row.postedBy === null ? [{ id: row.key, parts: row.parts }] : [],
+  ),
+  ...waiting.map(({ id, parts }) => ({ id: `waiting-${id}`, parts })),
+];
 
 /**
  * Sends the member's messages. `outgoing` is the one the conversation does not have yet: the server
@@ -18,15 +27,23 @@ export const useOutgoing = (transcript: Transcript, watchFailed: boolean) => {
   /** The send whose message came in: it may leave again, taken back before the reply read it. */
   const [settled, setSettled] = useState(0);
 
-  const latest =
-    transcript.waiting.at(-1)?.id ??
-    transcript.messages.findLast((row) => row.role === 'user' && row.postedBy === null)?.key;
+  const held = heldIn(transcript);
 
   const send = useMutation(
-    orpc.assistant.send.mutationOptions({ onMutate: () => ({ after: latest }) }),
+    orpc.assistant.send.mutationOptions({
+      onMutate: () => ({ before: new Set(held.map(({ id }) => id)) }),
+    }),
   );
 
-  const arrived = send.context !== undefined && send.context.after !== latest;
+  const { context } = send;
+  const words = send.variables && userText(send.variables.message.parts);
+
+  // Another message may come in, or leave, while this one is on its way.
+  const arrived =
+    context !== undefined &&
+    held.some(
+      ({ id, parts }) => !context.before.has(id) && (send.isSuccess || userText(parts) === words),
+    );
 
   if (arrived && settled !== send.submittedAt) setSettled(send.submittedAt);
 

@@ -1,13 +1,22 @@
 import { ask, connectFakeModel, openAssistant } from './assistantPanel';
 import { hire } from './employee';
-import { expect, expectAccessible, test, unique } from './fixtures';
+import { coreClient, expect, expectAccessible, test, unique } from './fixtures';
+import { signInAsNewOwner } from './newMember';
 
 test.beforeEach(connectFakeModel);
 
 test('a member approves what nobody can take back, and may always allow it', async ({
-  page,
+  browser,
   api,
+  baseURL,
 }) => {
+  // What they always allow goes for all of their chats, those of the same test in the other theme
+  // too: each has a member of its own.
+  const page = await signInAsNewOwner(browser, api);
+
+  await expect(page.getByRole('heading', { name: 'Choose your language' })).toBeVisible();
+  await coreClient(page.request, baseURL).auth.onboarded();
+
   const first = `Old${unique()}`;
   const second = `Stale${unique()}`;
 
@@ -40,11 +49,6 @@ test('a member approves what nobody can take back, and may always allow it', asy
 
   await ask(panel, `Delete the customer tag ${second}`);
   await expect.poll(() => tagged(second)).toBe(0);
-
-  // The member takes it back where the assistant's memory is.
-  const { data } = await api.assistant.allowances({});
-
-  for (const { id } of data) await api.assistant.removeAllowance({ id });
 });
 
 test('a member undoes what an AI employee changed', async ({ page, api }) => {

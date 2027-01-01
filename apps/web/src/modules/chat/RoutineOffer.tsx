@@ -1,9 +1,9 @@
-import type { AutomationTrigger, ChatMessage } from '@erxes/core-contract';
-import { messageOf } from '@erxes/core-contract/client';
+import { AI_GOAL_MAX, type AutomationTrigger, type ChatMessage } from '@erxes/core-contract';
 import { IconCalendarRepeat } from '@tabler/icons-react';
 import { Button, Spinner, useToast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { QueryFailed } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { zoneLabel } from '~/lib/timeZones';
 import type { TeamAgent } from '~/modules/assistant/chatAgent';
@@ -24,10 +24,14 @@ const WEEKDAYS_AT_NINE: AutomationTrigger = {
 
 const NAME_MAX = 120;
 
-/** What the member asked first, once the employee answered and nothing else was asked. */
+/**
+ * What the member asked first, once the employee answered and nothing else was asked. Empty for one
+ * longer than a workflow's task may be.
+ */
 export const firstJobOf = ([first, ...rest]: ChatMessage[], employeeId: string) =>
   first &&
   first.userId !== employeeId &&
+  first.body.trim().length <= AI_GOAL_MAX &&
   rest.some(({ answerId }) => answerId) &&
   rest.every(({ userId }) => userId === employeeId)
     ? first.body.trim()
@@ -40,11 +44,14 @@ export const RoutineOffer = ({ agent, job }: { agent: TeamAgent; job: string }) 
   const manages = useCan()('automations.manage');
   const { timezone } = useSession().organization;
   const workflows = useAiWorkflows();
-  const save = useSaveWorkflow();
   const own = workflows.data?.filter((workflow) => aiStepOf(workflow)?.agentId === agent.userId);
-  const isOn = own?.some((row) => row.status === 'active' && aiStepOf(row)?.goal === job);
+  const same = own?.filter((workflow) => aiStepOf(workflow)?.goal === job);
+  const isOn = same?.some(({ status }) => status === 'active');
+  /** One that was made but could not be turned on: the next try goes on with it. */
+  const draft = same?.find(({ status }) => status === 'draft');
+  const save = useSaveWorkflow(draft);
 
-  if (!manages || workflows.isPending || (own?.length && !isOn)) return null;
+  if (!manages || workflows.isPending || (own?.length && !isOn && !draft)) return null;
 
   const turnOn = () =>
     save.mutate(
@@ -65,9 +72,11 @@ export const RoutineOffer = ({ agent, job }: { agent: TeamAgent; job: string }) 
 
   if (workflows.isError)
     return (
-      <p role="alert" className="mt-3 pr-5 pl-17 text-sm text-destructive-text">
-        {messageOf(workflows.error)}
-      </p>
+      <QueryFailed
+        error={workflows.error}
+        retry={workflows.refetch}
+        className="mt-3 flex-row py-0 pr-5 pl-17"
+      />
     );
 
   return (

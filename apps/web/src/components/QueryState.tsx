@@ -5,6 +5,31 @@ import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import { isApiError, messageOf } from '@erxes/core-contract/client';
 
+/** What a failed request says, with a retry. */
+export const QueryFailed = ({
+  error,
+  retry,
+  className,
+}: {
+  error: Error;
+  retry: () => unknown;
+  className?: string;
+}) => {
+  const { t } = useTranslation('common', { keyPrefix: 'query-state' });
+
+  return (
+    <div
+      role="alert"
+      className={cn('flex flex-col items-center gap-2 p-6 text-center text-sm', className)}
+    >
+      <p className="text-destructive-text">{messageOf(error)}</p>
+      <Button variant="outline" size="sm" onClick={() => void retry()}>
+        {t('retry')}
+      </Button>
+    </div>
+  );
+};
+
 type QueryStateProps<T> = {
   query: UseQueryResult<T>;
   children: (data: T) => ReactNode;
@@ -32,8 +57,6 @@ export const QueryState = <T,>({
   gone,
   className,
 }: QueryStateProps<T>) => {
-  const { t } = useTranslation('common', { keyPrefix: 'query-state' });
-
   if (query.isPending) {
     return (
       loading ?? (
@@ -47,17 +70,7 @@ export const QueryState = <T,>({
   if (query.isError) {
     if (gone && isApiError(query.error, 'NOT_FOUND')) return <Navigate to={gone} replace />;
 
-    return (
-      <div
-        role="alert"
-        className={cn('flex flex-col items-center gap-2 p-6 text-center text-sm', className)}
-      >
-        <p className="text-destructive-text">{messageOf(query.error)}</p>
-        <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-          {t('retry')}
-        </Button>
-      </div>
-    );
+    return <QueryFailed error={query.error} retry={query.refetch} className={className} />;
   }
 
   if (isEmpty?.(query.data)) return empty ?? null;

@@ -43,17 +43,34 @@ const FAILURE = {
   createdAt: AT,
 };
 
-const server = { works: [] as ReturnType<typeof workOf>[], sent: [] as string[][] };
+const server = {
+  works: [] as ReturnType<typeof workOf>[],
+  sent: [] as string[][],
+  /** The list that can't be read. */
+  down: '',
+  older: [] as object[],
+};
 
 const ANSWERS: Record<string, () => unknown> = {
   '/core/v1/assistant/works/given': () => ({ data: server.works, pageInfo: LAST_PAGE }),
-  '/core/v1/notifications': () => ({ data: [FAILURE], pageInfo: LAST_PAGE }),
+  '/core/v1/notifications': () => ({
+    data: [FAILURE],
+    pageInfo: server.older.length
+      ? { ...LAST_PAGE, hasNextPage: true, endCursor: 'n1' }
+      : LAST_PAGE,
+  }),
 };
 
 beforeAll(async () => {
   await setUpSettings();
   vi.stubGlobal('fetch', async (request: Request) => {
-    const { pathname } = new URL(request.url);
+    const { pathname, searchParams } = new URL(request.url);
+
+    if (pathname === server.down)
+      return Response.json({ code: 'UNAVAILABLE', message: 'Core is away' }, { status: 503 });
+
+    if (searchParams.get('cursor') === 'n1')
+      return Response.json({ data: server.older, pageInfo: LAST_PAGE });
 
     if (request.method === 'POST')
       server.sent.push([pathname.replace('/core/v1/', ''), await request.text()]);
@@ -63,8 +80,7 @@ beforeAll(async () => {
 }, 30_000);
 
 beforeEach(() => {
-  server.sent = [];
-  server.works = [];
+  Object.assign(server, { works: [], sent: [], down: '', older: [] });
 });
 
 afterEach(unmount);
@@ -141,4 +157,29 @@ it('shows an automation that failed until it is dismissed, and folds a long list
   if (failure) await press(failure, 'Dismiss');
 
   await vi.waitFor(() => expect(server.sent).toEqual([['notifications/read', '{"ids":["n1"]}']]));
+});
+
+it('says what it could not read beside what it could, and reads it again', async () => {
+  server.works = [workOf('w1', 'done')];
+  server.down = '/core/v1/notifications';
+
+  const page = await open('Service Unavailable');
+
+  await vi.waitFor(() => expect(page.textContent).toContain('Deal w1'));
+
+  server.down = '';
+  await press(page, 'Try again');
+
+  await vi.waitFor(() => expect(page.textContent).toContain('failed'));
+  expect(page.textContent).not.toContain('Service Unavailable');
+});
+
+it('reaches the failures past the first page', async () => {
+  server.older = [{ ...FAILURE, id: 'n2', title: '“Old reminders” failed' }];
+
+  const page = await open('Show more');
+
+  await press(page, 'Show more');
+  await vi.waitFor(() => expect(page.textContent).toContain('Old reminders'));
+  expect(page.textContent).not.toContain('Show more');
 });

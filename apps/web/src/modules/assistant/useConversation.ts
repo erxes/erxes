@@ -29,7 +29,7 @@ import { useOutgoing } from './useOutgoing';
 import { useSeenReply } from './useSeenReply';
 import { useSubagentRefresh } from './useSubagents';
 import { conversationOptions, shownView, useThread } from './useThread';
-import { type WhenBusy, wordsBy } from './waitingMessages';
+import { type WaitingMessage, type WhenBusy, wordsBy } from './waitingMessages';
 
 /**
  * Calls `onEnded` when a run stops. A run can end before the panel ever shows it running, so a
@@ -107,10 +107,21 @@ const useRunRefresh = (transcript: ReturnType<typeof transcriptOf>, open: boolea
   });
 };
 
-/** Stops a reply; a stop pressed before the thread exists is sent once the thread is known. */
-const useStopReply = (threadId: string | null, sending: boolean) => {
+/**
+ * Stops the reply, and once more when a message on its way then got in, which would start the next.
+ * It gives back the member's words that waited, once: Stop may be pressed again before they leave.
+ */
+const useStopReply = (
+  threadId: string | null,
+  send: { isPending: boolean; submittedAt: number },
+) => {
   const { toast } = useToast();
+  const { user } = useSession();
   const wanted = useRef(false);
+  const givenBack = useRef(new Set<number>());
+
+  /** One on its way has no id yet. */
+  const idOf = ({ id }: WaitingMessage) => id ?? -send.submittedAt;
 
   const stopThread = useMutation(
     orpc.assistant.stopThread.mutationOptions({
@@ -124,9 +135,19 @@ const useStopReply = (threadId: string | null, sending: boolean) => {
 
       wanted.current = false;
     },
-    stop: () => {
-      if (sending) wanted.current = true;
-      else if (threadId) stopThread.mutate({ id: threadId });
+    refused: () => {
+      wanted.current = false;
+    },
+    stop: (waiting: WaitingMessage[]) => {
+      if (threadId) stopThread.mutate({ id: threadId });
+
+      wanted.current = send.isPending;
+
+      const left = waiting.filter((message) => !givenBack.current.has(idOf(message)));
+
+      for (const message of left) givenBack.current.add(idOf(message));
+
+      return wordsBy(user.id, left);
     },
   };
 };
@@ -191,7 +212,6 @@ export const useConversation = ({
   page,
   takesAsks,
 }: ConversationOptions) => {
-  const { user } = useSession();
   const model = useModelRun();
   const { thread, agent, actsAs } = useWho(tab);
   const watch = useQuery(conversationOptions(tab.threadId));
@@ -201,14 +221,17 @@ export const useConversation = ({
   const history = useHistory(tab.threadId, watch.data, transcript.messages);
 
   const { send, shown } = useOutgoing(transcript, watch.isError);
-  const stopper = useStopReply(tab.threadId, send.isPending);
+  const stopper = useStopReply(tab.threadId, send);
 
-  /** A new chat learns its thread from the reply to its first message, then watches it. */
-  const sent = ({ threadId }: { threadId: string }) => {
-    stopper.started(threadId);
+  const sent = {
+    /** A new chat learns its thread from the reply to its first message, then watches it. */
+    onSuccess: ({ threadId }: { threadId: string }) => {
+      stopper.started(threadId);
 
-    if (threadId !== tab.threadId) onThreadId(threadId);
-    else void watch.refetch({ cancelRefetch: false });
+      if (threadId !== tab.threadId) onThreadId(threadId);
+      else void watch.refetch({ cancelRefetch: false });
+    },
+    onError: stopper.refused,
   };
 
   useReplies(transcript, tab.threadId, open);
@@ -226,7 +249,7 @@ export const useConversation = ({
         locked: model.locked,
         whenBusy: transcript.running ? when : undefined,
       }),
-      { onSuccess: sent },
+      sent,
     );
   };
 
@@ -264,16 +287,12 @@ export const useConversation = ({
     send: sendMessage,
     sendError: send.error,
     retry: () => {
-      if (send.variables) send.mutate(send.variables, { onSuccess: sent });
+      if (send.variables) send.mutate(send.variables, sent);
     },
     /** The conversation is there to add to; a new one is not until its first message arrives. */
     addsWhileBusy: transcript.running,
     /** Stops the reply, and gives back the member's words that waited for it. */
-    stop: () => {
-      stopper.stop();
-
-      return wordsBy(user.id, waiting);
-    },
+    stop: () => stopper.stop(waiting),
     actions: {
       busy,
       onAction: (action: AssistantAction, label: string, files: AssistantAttachment[] = []) =>

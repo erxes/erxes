@@ -28,23 +28,24 @@ const TAB =
 const Face = ({
   icon: Icon,
   label,
-  count = 0,
+  badge = 0,
   dot = false,
 }: {
   icon: TablerIcon;
   label: string;
-  count?: number;
+  /** A count, or a mark that it could not be read. */
+  badge?: number | '!';
   dot?: boolean;
 }) => (
   <>
     <span className="relative">
       <Icon aria-hidden className="size-5" />
-      {count > 0 && (
+      {badge !== 0 && (
         <span className="absolute -top-1 left-3 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-destructive-text px-1 text-3xs leading-none font-semibold text-background">
-          {countOf(count)}
+          {typeof badge === 'number' ? countOf(badge) : badge}
         </span>
       )}
-      {!count && dot && (
+      {!badge && dot && (
         <span
           aria-hidden
           className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-primary"
@@ -93,7 +94,7 @@ export const PhoneTabs = () => {
   const chatShown = useChatShown();
   const chat = useChatNav();
   const { mentions, unread } = useUnread();
-  const { needs, failures } = useInbox();
+  const today = useInbox();
 
   const closePanels = () => {
     setChatOpen(false);
@@ -114,7 +115,7 @@ export const PhoneTabs = () => {
       className="relative z-10 flex h-14 shrink-0 items-stretch gap-1 border-t bg-sidebar px-1 py-1"
     >
       <PageTab to={paths.home} active={!chatShown && pathname === paths.home} onOpen={closePanels}>
-        <Face icon={IconSun} label={t('today')} count={needs.length + failures.length} />
+        <Face icon={IconSun} label={t('today')} badge={today.error ? '!' : today.waiting} />
       </PageTab>
       {(can('assistant.chat') || can('team.view')) && (
         <PageTab
@@ -126,16 +127,14 @@ export const PhoneTabs = () => {
         </PageTab>
       )}
       <PressTab aria-expanded={chatShown} aria-controls="chat-dock" onClick={openChats}>
-        <Face icon={IconMessages} label={t('chats')} count={mentions} dot={unread} />
+        <Face icon={IconMessages} label={t('chats')} badge={mentions} dot={unread} />
       </PressTab>
       <CoreTabSideContext value="top">
         <CoreTabAppSwitcher
           apps={apps}
           activeId={routeApp?.id}
-          onSelect={(app) => {
-            closePanels();
-            open(app);
-          }}
+          onSelect={open}
+          onLeave={closePanels}
         >
           <Popover.Trigger
             render={

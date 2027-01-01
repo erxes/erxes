@@ -32,8 +32,8 @@ const Personal = () => {
   const { t } = useTranslation(HOME_NS);
   const { pathname } = useLocation();
   const chats = useCan()('assistant.chat');
-  const { needs, failures } = useInbox();
-  const waiting = needs.length + failures.length;
+  const { waiting, error } = useInbox();
+  const badge = error ? '!' : waiting || null;
 
   return (
     <Sidebar.Group variant="flush">
@@ -47,7 +47,7 @@ const Personal = () => {
               <IconSun />
               <span>{t('rail.today')}</span>
             </Sidebar.MenuButton>
-            {waiting > 0 && <Sidebar.MenuBadge>{waiting}</Sidebar.MenuBadge>}
+            {badge && <Sidebar.MenuBadge>{badge}</Sidebar.MenuBadge>}
           </Sidebar.MenuItem>
           {chats && (
             <Sidebar.MenuItem>

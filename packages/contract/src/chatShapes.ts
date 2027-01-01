@@ -15,6 +15,7 @@ import { chatBridges, chatChannels, chatMembers, chatMessages } from '@erxes/cor
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { AssistantArtifact } from './assistantParts';
+import { CHAT_BODY_MAX } from './chatLimits';
 import { Id, isoDate } from './common';
 
 /** The most files an AI employee attaches to one chat answer. */
@@ -291,7 +292,7 @@ export const ChatMessage = createSelectSchema(chatMessages, {
 
 export type ChatMessage = z.infer<typeof ChatMessage>;
 
-export const ChatMessageBody = z.string().trim().min(1).max(8000);
+export const ChatMessageBody = z.string().trim().min(1).max(CHAT_BODY_MAX);
 
 export const ChatBridge = createSelectSchema(chatBridges, {
   id: Id,

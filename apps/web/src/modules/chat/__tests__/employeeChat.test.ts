@@ -117,12 +117,18 @@ const ANSWERED = [
 
 const STOPPED = [asked(5, 'ask-2'), said(6, call('c2', 'searchApi', { query: 'deals' }))];
 
+const ENTRIES = `/core/v1/assistant/threads/${THREAD}/entries`;
+
 const server = {
-  entries: [] as object[],
+  entries: [] as { id: number }[],
   posted: [] as string[],
   messages: [] as object[],
   workflows: [] as object[],
   made: {} as Record<string, unknown>,
+  /** The path that fails. */
+  down: '',
+  /** As many entries as a page of the thread holds. */
+  page: 100,
 };
 
 /** The thread as the employee works in it, until the page lets go. */
@@ -166,26 +172,39 @@ const ANSWERS: Record<string, () => unknown> = {
   '/core/v1/chat/channels/dm': () => CHANNEL,
   '/core/v1/chat/channels/dm/messages': () => ({ data: server.messages, pageInfo: LAST_PAGE }),
   '/core/v1/automations': () => ({ data: server.workflows, pageInfo: LAST_PAGE }),
-  [`/core/v1/assistant/threads/${THREAD}/entries`]: () => ({
-    entries: server.entries.toReversed(),
-    more: false,
-  }),
+};
+
+/** A page of the thread, the newest first. */
+const entriesTo = (last: number) => {
+  const rows = server.entries.filter(({ id }) => id <= last).toReversed();
+
+  return { entries: rows.slice(0, server.page), more: rows.length > server.page };
 };
 
 beforeAll(async () => {
   await setUpSettings();
   vi.stubGlobal('fetch', async (request: Request) => {
-    const { pathname } = new URL(request.url);
+    const { pathname, searchParams } = new URL(request.url);
+
+    if (pathname === server.down)
+      return Response.json({ code: 'UNAVAILABLE', message: 'Core is away' }, { status: 503 });
 
     if (pathname.endsWith('/watch')) return watch();
+
+    if (pathname === ENTRIES)
+      return Response.json(entriesTo(Number(searchParams.get('maxEntryId') ?? Infinity)));
 
     if (request.method === 'POST') server.posted.push(pathname.replace('/core/v1/', ''));
 
     if (request.method === 'POST' && pathname === '/core/v1/automations') {
       server.made = z.record(z.string(), z.unknown()).parse(await request.json());
 
-      return Response.json({ id: 'workflow-1', status: 'draft' });
+      server.workflows = [{ ...workflow(server.made), status: 'draft' }];
+
+      return Response.json(server.workflows[0]);
     }
+
+    if (pathname === '/core/v1/automations/workflow-1') return Response.json(server.workflows[0]);
 
     if (pathname === '/core/v1/automations/workflow-1/activate') {
       server.workflows = [{ ...workflow(server.made), status: 'active' }];
@@ -198,7 +217,14 @@ beforeAll(async () => {
 }, 30_000);
 
 beforeEach(() => {
-  Object.assign(server, { posted: [], messages: MESSAGES, workflows: [], made: {} });
+  Object.assign(server, {
+    posted: [],
+    messages: MESSAGES,
+    workflows: [],
+    made: {},
+    down: '',
+    page: 100,
+  });
 });
 
 afterEach(unmount);
@@ -212,6 +238,8 @@ const open = async () => {
 const shown = (id: string) => document.querySelector(`#message-${id}`)?.textContent ?? '';
 
 const STOP = 'Stop';
+
+const START = 'Yes, every weekday';
 
 const button = (name: string) =>
   [...document.querySelectorAll('button')].find((each) => each.textContent === name);
@@ -256,7 +284,7 @@ describe('a direct chat with an AI employee', () => {
 
     const offer = 'Do this every weekday at 9:00?';
     await vi.waitFor(() => expect(document.body.textContent).toContain(offer));
-    await act(async () => button('Yes, every weekday')?.click());
+    await act(async () => button(START)?.click());
     await vi.waitFor(() =>
       expect(document.body.textContent).toContain('Desk now does this by itself'),
     );
@@ -271,11 +299,63 @@ describe('a direct chat with an AI employee', () => {
     });
   });
 
+  it('keeps the offer when the job could not be turned on, and tries the same one again', async () => {
+    server.entries = ANSWERED;
+    server.messages = MESSAGES.slice(1);
+    server.down = '/core/v1/automations/workflow-1/activate';
+    await open();
+
+    await vi.waitFor(() => expect(button(START)).toBeDefined());
+    await act(async () => button(START)?.click());
+    await vi.waitFor(() => expect(server.workflows).toMatchObject([{ status: 'draft' }]));
+    await vi.waitFor(() => expect(button(START)?.disabled).toBe(false));
+
+    server.down = '';
+    await act(async () => button(START)?.click());
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('Desk now does this by itself'),
+    );
+    expect(server.posted.filter((path) => path === 'automations')).toHaveLength(1);
+  });
+
+  it('reads back to the answers on screen, however long the thread is', async () => {
+    server.entries = [...ANSWERED, ...STOPPED];
+    server.page = 2;
+    await open();
+
+    await vi.waitFor(() => expect(shown('answer-1')).toContain('Learned: Prices in MNT'));
+  });
+
+  it.each([ENTRIES, '/core/v1/agents'])('says so when %s can’t be read', async (path) => {
+    server.entries = ANSWERED;
+    server.down = path;
+    await open();
+
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Service Unavailable'));
+
+    server.down = '';
+    await act(async () => button('Try again')?.click());
+    await vi.waitFor(() => expect(shown('answer-1')).toContain('Learned: Prices in MNT'));
+    expect(document.body.textContent).not.toContain('Service Unavailable');
+  });
+
+  it('offers no schedule for a job longer than a workflow takes', async () => {
+    server.entries = ANSWERED;
+    server.messages = [
+      MESSAGES[1] ?? {},
+      messageOf('ask-1', 'u1', `We quote in MNT ${'.'.repeat(4000)}`),
+    ];
+    await open();
+    await vi.waitFor(() => expect(shown('answer-1')).toContain('Learned: Prices in MNT'));
+
+    expect(button(START)).toBeUndefined();
+  });
+
   it('offers nothing once the member asked for more', async () => {
     server.entries = [...ANSWERED, ...STOPPED];
     await open();
     await vi.waitFor(() => expect(shown('answer-1')).toContain('Learned: Prices in MNT'));
 
-    expect(button('Yes, every weekday')).toBeUndefined();
+    expect(button(START)).toBeUndefined();
   });
 });

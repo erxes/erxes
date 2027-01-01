@@ -26,7 +26,8 @@ export const workflowProblems = (error: Error) =>
  */
 export const useSaveWorkflow = (automation: Automation | null = null) => {
   const client = useQueryClient();
-  const [id, setId] = useState(automation?.id);
+  const [savedId, setSavedId] = useState<string>();
+  const id = savedId ?? automation?.id;
 
   return useMutation({
     mutationFn: async ({
@@ -41,7 +42,7 @@ export const useSaveWorkflow = (automation: Automation | null = null) => {
         ? await orpc.automations.update.call({ id, ...fields })
         : await orpc.automations.create.call(fields);
 
-      setId(saved.id);
+      setSavedId(saved.id);
 
       return on && saved.status !== 'active'
         ? orpc.automations.activate.call({ id: saved.id })

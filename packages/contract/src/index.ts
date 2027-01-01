@@ -24,6 +24,8 @@ export * from './activityEntries';
 
 export * from '@erxes/core-db/automationDefinition';
 
+export { AI_GOAL_MAX } from '@erxes/core-db/enums';
+
 export * from './automation';
 
 export * from './automationRuns';

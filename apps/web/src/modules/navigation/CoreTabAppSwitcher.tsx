@@ -77,19 +77,27 @@ export const CoreTabAppSwitcher = ({
   apps,
   activeId,
   onSelect,
+  onLeave,
   children,
 }: {
   apps: NavApp[];
   activeId?: string;
   onSelect: (app: NavApp) => void;
+  /** An app or a favorite was picked. */
+  onLeave?: () => void;
   children: ReactNode;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const [open, setOpen] = useState(false);
   const side = useCoreTabSide();
 
-  const select = (app: NavApp) => {
+  const leave = () => {
     setOpen(false);
+    onLeave?.();
+  };
+
+  const select = (app: NavApp) => {
+    leave();
     onSelect(app);
   };
 
@@ -98,7 +106,7 @@ export const CoreTabAppSwitcher = ({
       {children}
       <Popover.Content align="start" side={side} sideOffset={8} variant="compact" className="w-80">
         <Suspense fallback={null}>
-          <FavoritesList onOpen={() => setOpen(false)} />
+          <FavoritesList onOpen={leave} />
         </Suspense>
         <AppGroup
           label={t('plugins', 'Plugins')}

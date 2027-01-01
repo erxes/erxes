@@ -24,6 +24,9 @@ const server = {
   /** What the chat sent, and the messages it took back. */
   sent: [] as unknown[],
   takenBack: [] as string[],
+  stopped: 0,
+  /** Whether sends wait for their answer. */
+  held: false,
   /** Sends the server refuses before it takes one. */
   failures: 0,
   watch: null as ReadableStreamDefaultController<Uint8Array> | null,
@@ -78,6 +81,11 @@ const ANSWERS: Record<string, () => Response> = {
 
     return Response.json({ code: 'INTERNAL_SERVER_ERROR', message: 'Busy' }, { status: 500 });
   },
+  '/core/v1/assistant/threads/t1/stop': () => {
+    server.stopped += 1;
+
+    return Response.json({ ok: true });
+  },
   '/core/v1/assistant/threads/t1/watch': () =>
     new Response(
       new ReadableStream<Uint8Array>({
@@ -92,7 +100,10 @@ const ANSWERS: Record<string, () => Response> = {
 const answer = async (input: RequestInfo | URL) => {
   const { pathname } = new URL(input instanceof Request ? input.url : String(input));
 
-  if (input instanceof Request && pathname.endsWith('/send')) server.sent.push(await input.json());
+  if (input instanceof Request && pathname.endsWith('/send')) {
+    server.sent.push(await input.json());
+    await vi.waitUntil(() => !server.held, 5000);
+  }
 
   if (input instanceof Request && input.method === 'DELETE') {
     server.takenBack.push(pathname);
@@ -119,6 +130,8 @@ beforeAll(async () => {
 beforeEach(() => {
   server.sent = [];
   server.takenBack = [];
+  server.stopped = 0;
+  server.held = false;
   server.failures = 0;
   server.watch = null;
 });
@@ -251,10 +264,10 @@ describe('the first message of a chat', () => {
   });
 });
 
-const waitingDocs = (mode: string, text: string) => ({
+const waitingDocs = (mode: string, text: string, id = 5) => ({
   ...RUNNING,
   'pi.inbox': {
-    items: [{ id: 5, mode, entry: { kind: 'assistant.user', data: [{ type: 'text', text }] } }],
+    items: [{ id, mode, entry: { kind: 'assistant.user', data: [{ type: 'text', text }] } }],
   },
 });
 
@@ -295,7 +308,36 @@ describe('a message sent while it replies', () => {
       expect(server.takenBack).toEqual(['/core/v1/assistant/threads/t1/waiting/5']),
     );
 
+    await act(async () => deliver([ASKED], waitingDocs('followUp', 'Then a summary', 6)));
+    await vi.waitFor(() => expect(chat.textContent).not.toContain('Then make a chart'));
+
+    // Pressed again before the chat shows it gone, Stop doesn't bring the words twice.
     await press(chat, 'Stop');
-    expect(chat.querySelector('textarea')?.value).toBe('Then make a chart');
+    await press(chat, 'Stop');
+    await vi.waitFor(() => expect(server.stopped).toBe(2));
+    expect(chat.querySelector('textarea')?.value).toBe('Then a summary');
+  });
+
+  it('shows one on its way while an older one leaves, and Stop waits for no answer', async () => {
+    const chat = await replying();
+
+    await act(async () => deliver([ASKED], waitingDocs('followUp', 'Then make a chart')));
+    await vi.waitFor(() => expect(chat.textContent).toContain('Queued, number 1'));
+
+    server.held = true;
+
+    await type(chat, 'Then a summary');
+    await press(chat, 'Queue');
+    await act(async () => deliver([ASKED], RUNNING));
+    await vi.waitFor(() => expect(chat.textContent).not.toContain('Then make a chart'));
+    expect(times(chat, 'Then a summary')).toBe(1);
+
+    await press(chat, 'Stop');
+    await vi.waitFor(() => expect(server.stopped).toBe(1));
+    expect(chat.querySelector('textarea')?.value).toBe('Then a summary');
+
+    // What got in all the same starts no reply of its own.
+    server.held = false;
+    await vi.waitFor(() => expect(server.stopped).toBe(2));
   });
 });

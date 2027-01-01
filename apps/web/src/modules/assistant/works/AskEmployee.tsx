@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, DropdownMenu, useToast } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { QueryFailed } from '~/components/QueryState';
 import { useRoster } from '~/modules/settings/agents/useRoster';
 import { AgentBloub } from '../AgentBloub';
 import { WordsForm } from './WordsForm';
@@ -12,7 +13,7 @@ export const AskEmployee = ({ type, id }: { type: string; id: string }) => {
   const { t } = useTranslation('common', { keyPrefix: 'assistant-work' });
   const client = useQueryClient();
   const { toast } = useToast();
-  const { employees } = useRoster();
+  const { query, employees } = useRoster();
   const [chosen, setChosen] = useState<string>();
   const employee = employees.find((each) => each.id === chosen) ?? employees[0];
 
@@ -23,7 +24,10 @@ export const AskEmployee = ({ type, id }: { type: string; id: string }) => {
     }),
   );
 
-  if (!employee) return null;
+  if (!employee)
+    return query.isError ? (
+      <QueryFailed error={query.error} retry={query.refetch} className="flex-row px-0 py-2" />
+    ) : null;
 
   return (
     <div className="flex items-center gap-1.5 py-2">

@@ -1,3 +1,4 @@
+import { CHAT_BODY_MAX } from '@erxes/core-contract/chatLimits';
 import { IconLock } from '@tabler/icons-react';
 import { cn, IconTip } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
@@ -104,6 +105,7 @@ export const HomeAsk = ({
         model={null}
         agentName={picked?.name ?? null}
         placeholder={picked ? undefined : t('ask.placeholder')}
+        bodyMax={picked ? CHAT_BODY_MAX : undefined}
         busy={false}
         block={noKey ? 'no-key' : null}
         blockShown={false}

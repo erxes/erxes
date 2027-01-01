@@ -95,6 +95,7 @@ const en = {
     finished: 'Finished',
     dismiss: 'Dismiss',
     'show-all': 'Show all {{count}}',
+    'show-more': 'Show more',
   },
   team: {
     'default-brief': 'Dedicated AI teammate ready to chat or run scheduled routines.',
@@ -194,6 +195,7 @@ const mn: typeof en = {
     finished: 'Дууссан',
     dismiss: 'Хаах',
     'show-all': 'Бүгдийг харах ({{count}})',
+    'show-more': 'Цааш нь харах',
   },
   team: {
     'default-brief': 'Чатлах эсвэл тогтмол ажил гүйцэтгэхэд бэлэн AI ажилтан.',

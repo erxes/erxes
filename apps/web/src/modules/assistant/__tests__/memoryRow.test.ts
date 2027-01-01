@@ -120,6 +120,21 @@ it('goes back to what the fact replaced on Undo', async () => {
   expect(facts).toMatchObject([{ key: 'currency', content: 'Prices in USD' }]);
 });
 
+it('goes on from a fact that was forgotten and brought back under another id', async () => {
+  facts = [{ id: 'memory-2', key: 'currency', content: 'Prices in MNT' }];
+  await undo(await show('Prices in USD'));
+  expect(facts).toMatchObject([{ key: 'currency', content: 'Prices in USD' }]);
+});
+
+it('offers no Undo for a fact renamed since, which would leave both', async () => {
+  facts = [{ id: 'memory-1', key: 'price-currency', content: 'Prices in MNT' }];
+
+  const container = await show('Prices in USD');
+
+  await vi.waitFor(() => expect(container.textContent).toContain('Edit'));
+  expect(container.textContent).not.toContain('Undo');
+});
+
 it('offers nothing to change while the reply is still being written', async () => {
   const container = await show(null, false);
 

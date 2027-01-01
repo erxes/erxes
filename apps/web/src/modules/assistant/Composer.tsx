@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { type ComposerPlace, takeComposerFocus } from './assistantState';
 import { AttachButton, AttachmentTray } from './ComposerAttachments';
 import { MENTION_MENU_ID, MentionMenu } from './MentionMenu';
+import { withRecordLinks } from './mentionSegments';
 import { ModelPicker } from './ModelPicker';
 import { PageContextChip } from './PageContextChip';
 import { PickButton } from './PickButton';
@@ -59,6 +60,7 @@ const useDraft = (
   canSend: boolean,
   page: AssistantPage | null,
   attachments: Attachments,
+  bodyMax: number,
   onSend: (message: ComposerMessage, when: WhenBusy) => void,
 ) => {
   const [text, setText] = useState('');
@@ -70,12 +72,12 @@ const useDraft = (
   const { selections } = picker;
   const settled = !attachments.uploading && !picker.capturing;
   const hasContent = text.trim().length > 0 || files.length > 0 || selections.length > 0;
-  const ready = canSend && settled && hasContent;
+  const message = text.trim();
+  const over = withRecordLinks(message, mentions.inText(message)).length - bodyMax;
+  const ready = canSend && settled && hasContent && over <= 0;
 
   const send = (when: WhenBusy) => {
     if (!ready) return;
-
-    const message = text.trim();
 
     onSend({ text: message, mentions: mentions.inText(message), page, files, selections }, when);
     setText('');
@@ -89,7 +91,7 @@ const useDraft = (
     if (words) setText((typed) => [words, typed].filter(Boolean).join('\n\n'));
   };
 
-  return { text, setText, textarea, mentions, attachments, picker, ready, send, restore };
+  return { text, setText, textarea, mentions, attachments, picker, over, ready, send, restore };
 };
 
 const composerKey = (
@@ -104,6 +106,16 @@ const composerKey = (
     event.preventDefault();
     send(event.altKey ? 'followUp' : 'steer');
   }
+};
+
+const TooLong = ({ over }: { over: number }) => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <output className="px-2 text-xs text-destructive-text">
+      {t('composer.too-long', 'Too long by {{over}} characters', { over })}
+    </output>
+  );
 };
 
 interface ComposerProps {
@@ -126,6 +138,8 @@ interface ComposerProps {
   /** A message may be sent while it works. */
   addsWhileBusy?: boolean;
   placeholder?: string;
+  /** The longest message whoever gets it takes, its records written as links. */
+  bodyMax?: number;
   minimal?: boolean;
   /** A page shows beside the chat, so the member can select part of it. */
   canPick?: boolean;
@@ -150,6 +164,7 @@ export const Composer = ({
   onStop,
   addsWhileBusy = false,
   placeholder: customPlaceholder,
+  bodyMax = Infinity,
   minimal = false,
   canPick = false,
   to,
@@ -158,7 +173,7 @@ export const Composer = ({
   const picks = !minimal && canPick;
   const placeholder = usePlaceholder(blockShown ? null : block, agentName, customPlaceholder);
   const locked = block !== null;
-  const draft = useDraft((addsWhileBusy || !busy) && !locked, page, attachments, onSend);
+  const draft = useDraft((addsWhileBusy || !busy) && !locked, page, attachments, bodyMax, onSend);
   const { mentions, textarea } = draft;
   const stop = () => draft.restore(onStop());
   const { onPaste } = useFileDrop(attachments.add, !locked && !minimal);
@@ -204,6 +219,7 @@ export const Composer = ({
             composerKey(event, busy ? stop : null, draft.send);
         }}
       />
+      {draft.over > 0 && <TooLong over={draft.over} />}
       <div className="flex min-w-0 items-end gap-0.5">
         {!minimal && <AttachButton attachments={draft.attachments} disabled={locked} />}
         {picks && <PickButton picker={draft.picker} disabled={locked} />}
