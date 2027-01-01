@@ -29,7 +29,7 @@ import { useOutgoing } from './useOutgoing';
 import { useSeenReply } from './useSeenReply';
 import { useSubagentRefresh } from './useSubagents';
 import { conversationOptions, shownView, useThread } from './useThread';
-import { type WaitingMessage, type WhenBusy, wordsBy } from './waitingMessages';
+import { type WaitingMessage, type WhenBusy, waitingKey, wordsBy } from './waitingMessages';
 
 /**
  * Calls `onEnded` when a run stops. A run can end before the panel ever shows it running, so a
@@ -113,15 +113,18 @@ const useRunRefresh = (transcript: ReturnType<typeof transcriptOf>, open: boolea
  */
 const useStopReply = (
   threadId: string | null,
-  send: { isPending: boolean; submittedAt: number },
+  { send, arrivedAs }: Pick<ReturnType<typeof useOutgoing>, 'send' | 'arrivedAs'>,
 ) => {
   const { toast } = useToast();
   const { user } = useSession();
   const wanted = useRef(false);
-  const givenBack = useRef(new Set<number>());
+  const givenBack = useRef(new Set<string>());
+  const onItsWay = `sent-${send.submittedAt}`;
+  const keyOf = ({ id }: WaitingMessage) => (id === null ? onItsWay : waitingKey(id));
 
-  /** One on its way has no id yet. */
-  const idOf = ({ id }: WaitingMessage) => id ?? -send.submittedAt;
+  useEffect(() => {
+    if (arrivedAs && givenBack.current.has(onItsWay)) givenBack.current.add(arrivedAs);
+  }, [arrivedAs, onItsWay]);
 
   const stopThread = useMutation(
     orpc.assistant.stopThread.mutationOptions({
@@ -143,9 +146,9 @@ const useStopReply = (
 
       wanted.current = send.isPending;
 
-      const left = waiting.filter((message) => !givenBack.current.has(idOf(message)));
+      const left = waiting.filter((message) => !givenBack.current.has(keyOf(message)));
 
-      for (const message of left) givenBack.current.add(idOf(message));
+      for (const message of left) givenBack.current.add(keyOf(message));
 
       return wordsBy(user.id, left);
     },
@@ -220,8 +223,8 @@ export const useConversation = ({
 
   const history = useHistory(tab.threadId, watch.data, transcript.messages);
 
-  const { send, shown } = useOutgoing(transcript, watch.isError);
-  const stopper = useStopReply(tab.threadId, send);
+  const { send, arrivedAs, shown } = useOutgoing(transcript, watch.isError);
+  const stopper = useStopReply(tab.threadId, { send, arrivedAs });
 
   const sent = {
     /** A new chat learns its thread from the reply to its first message, then watches it. */

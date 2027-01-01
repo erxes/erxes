@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useSession } from '~/modules/auth/session';
 import { userText } from './messageWords';
 import { OUTGOING, type TranscriptMessage, type transcriptOf } from './transcriptRows';
-import type { WaitingMessage } from './waitingMessages';
+import { type WaitingMessage, waitingKey } from './waitingMessages';
 
 type Transcript = Pick<ReturnType<typeof transcriptOf>, 'messages' | 'running' | 'waiting'>;
 
@@ -15,7 +15,7 @@ const heldIn = ({ messages, waiting }: Transcript) => [
   ...messages.flatMap((row) =>
     row.role === 'user' && row.postedBy === null ? [{ id: row.key, parts: row.parts }] : [],
   ),
-  ...waiting.map(({ id, parts }) => ({ id: `waiting-${id}`, parts })),
+  ...waiting.flatMap(({ id, parts }) => (id === null ? [] : [{ id: waitingKey(id), parts }])),
 ];
 
 /**
@@ -39,11 +39,10 @@ export const useOutgoing = (transcript: Transcript, watchFailed: boolean) => {
   const words = send.variables && userText(send.variables.message.parts);
 
   // Another message may come in, or leave, while this one is on its way.
+  const came = context ? held.filter(({ id }) => !context.before.has(id)) : [];
+
   const arrived =
-    context !== undefined &&
-    held.some(
-      ({ id, parts }) => !context.before.has(id) && (send.isSuccess || userText(parts) === words),
-    );
+    came.find(({ parts }) => userText(parts) === words) ?? (send.isSuccess ? came[0] : undefined);
 
   if (arrived && settled !== send.submittedAt) setSettled(send.submittedAt);
 
@@ -65,6 +64,8 @@ export const useOutgoing = (transcript: Transcript, watchFailed: boolean) => {
 
   return {
     send,
+    /** What the chat calls the message sent last, once it came in. */
+    arrivedAs: arrived?.id,
     /** The chat with the message on its way, or with `asked`, one about to be sent. */
     shown: (asked: AssistantMessagePart[] | undefined) => {
       const parts = asked ?? outgoing;

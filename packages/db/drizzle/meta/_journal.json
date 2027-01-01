@@ -1632,6 +1632,13 @@
       "when": 1798838687211,
       "tag": "0232_dizzy_demogoblin",
       "breakpoints": true
+    },
+    {
+      "idx": 233,
+      "version": "7",
+      "when": 1798840879966,
+      "tag": "0233_thick_ezekiel_stane",
+      "breakpoints": true
     }
   ]
 }

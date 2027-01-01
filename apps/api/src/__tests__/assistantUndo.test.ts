@@ -1,17 +1,31 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { sql } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { useChangesChat } from './changesChat';
+import { adminDb } from './db';
+
+const noting = (body: string) => ({
+  trigger: { kind: 'event' as const, event: 'core.customer.created' },
+  steps: [{ id: 'note', type: 'action' as const, action: 'core.note.add', input: { body } }],
+});
 
 describe('what the assistant changed and can take back', { timeout: 120_000 }, () => {
   const { t, askFor, changesOf, newTag } = useChangesChat('fake-kimi-key-for-tests-0052');
 
-  const undo = async (threadId: string) => {
-    const made = await changesOf(threadId);
+  const undoable = async (threadId: string) =>
+    (await changesOf(threadId)).flatMap(({ id, canUndo }) => (canUndo ? [id] : []));
 
-    return t.owner().assistant.undoChanges({
-      id: threadId,
-      changeIds: made.flatMap(({ id, canUndo }) => (canUndo ? [id] : [])),
-    });
-  };
+  const undo = async (threadId: string) =>
+    t.owner().assistant.undoChanges({ id: threadId, changeIds: await undoable(threadId) });
+
+  beforeAll(async () => {
+    for (const key of ['tier', 'region', 'visits'])
+      await t.owner().dataFields.create({
+        recordType: 'core.customer',
+        key,
+        label: key,
+        type: 'text',
+      });
+  });
 
   it('goes back to what each record held, the latest first', async () => {
     const { id } = await t.owner().customers.create({ firstName: 'Bat', lastName: 'Erdene' });
@@ -86,14 +100,6 @@ describe('what the assistant changed and can take back', { timeout: 120_000 }, (
   });
 
   it('leaves the custom fields someone else filled in since', async () => {
-    for (const key of ['tier', 'region', 'visits'])
-      await t.owner().dataFields.create({
-        recordType: 'core.customer',
-        key,
-        label: key,
-        type: 'text',
-      });
-
     const { id } = await t.owner().customers.create({
       firstName: 'Bat',
       values: { tier: 'Silver', region: 'North' },
@@ -130,22 +136,41 @@ describe('what the assistant changed and can take back', { timeout: 120_000 }, (
     expect(values['visits']).toBe('3');
   });
 
-  it('turns a workflow it paused on again', async () => {
-    const { id } = await t.owner().automations.create({
-      name: 'Running',
-      definition: {
-        trigger: { kind: 'event', event: 'core.customer.created' },
-        steps: [{ id: 'note', type: 'action', action: 'core.note.add', input: { body: 'hi' } }],
-      },
-    });
+  /** A workflow that ran until the assistant paused it. */
+  const pausedByIt = async () => {
+    const { id } = await t
+      .owner()
+      .automations.create({ name: 'Running', definition: noting('hi') });
 
     await t.owner().automations.activate({ id });
 
     const { threadId } = await askFor([{ procedure: 'automations.pause', input: { id } }]);
 
     expect(await t.owner().automations.get({ id })).toMatchObject({ status: 'paused' });
+
+    return { id, threadId };
+  };
+
+  it('turns a workflow it paused on again', async () => {
+    const { id, threadId } = await pausedByIt();
+
     expect(await undo(threadId)).toEqual({ undone: 1, failed: [] });
     expect(await t.owner().automations.get({ id })).toMatchObject({ status: 'active' });
+  });
+
+  it('puts nothing live that someone wrote in a workflow after it paused it', async () => {
+    const { id, threadId } = await pausedByIt();
+
+    await t.owner().automations.update({ id, definition: noting('not ready yet') });
+
+    expect(await undo(threadId)).toMatchObject({
+      undone: 0,
+      failed: [{ reason: 'Someone changed it since, so it stays as it is' }],
+    });
+    expect(await t.owner().automations.get({ id })).toMatchObject({
+      status: 'paused',
+      activeVersion: 1,
+    });
   });
 
   it('says which removed record could not come back, and tries only that one again', async () => {
@@ -186,13 +211,38 @@ describe('what the assistant changed and can take back', { timeout: 120_000 }, (
       { procedure: 'customers.update', input: { id, firstName: 'Bold' } },
     ]);
 
-    const answers = await Promise.all([undo(threadId), undo(threadId)]);
+    const both = { id: threadId, changeIds: await undoable(threadId) };
+
+    const answers = await Promise.all(
+      [both, both].map((asked) => t.owner().assistant.undoChanges(asked)),
+    );
 
     expect(answers.toSorted((a, b) => b.undone - a.undone)).toEqual([
       { undone: 1, failed: [] },
       { undone: 0, failed: [] },
     ]);
     expect(await t.owner().customers.get({ id })).toMatchObject({ firstName: 'Bat' });
+  });
+
+  it('can be asked for again once erxes went down with it', async () => {
+    const { id } = await t.owner().customers.create({ firstName: 'Bat' });
+
+    const { threadId } = await askFor([
+      { procedure: 'customers.update', input: { id, firstName: 'Bold' } },
+    ]);
+
+    const begunAgo = (minutes: number) =>
+      adminDb().execute(
+        sql`update core_assistant_changes set undoing_at = now() - make_interval(mins => ${minutes}) where thread_id = ${threadId}`,
+      );
+
+    await begunAgo(1);
+    expect(await changesOf(threadId)).toMatchObject([{ status: 'done', canUndo: false }]);
+
+    await begunAgo(31);
+    expect(await undo(threadId)).toEqual({ undone: 1, failed: [] });
+    expect(await t.owner().customers.get({ id })).toMatchObject({ firstName: 'Bat' });
+    expect(await changesOf(threadId)).toMatchObject([{ status: 'undone' }]);
   });
 
   it('keeps what it made once someone worked on it', async () => {

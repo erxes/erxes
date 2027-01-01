@@ -1,14 +1,15 @@
 import { assistantWorks, type Db, withOrg } from '@erxes/core-db';
 import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import { ORPCError } from '@orpc/server';
-import { and, eq, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
 import { AI_ANSWERS, defineJob } from '~/modules/jobs/jobs';
-import { MEMBER_ENTRY, WORK_QUEUE } from '../names';
+import { WORK_QUEUE } from '../names';
 import { askTeamAgent } from '../teamAgentTask';
 import { TurnPayload } from './turnPayload';
 import { announce, moved, type WorkRow } from './works.service';
+import { turnEntry, workingOn } from './workTurn';
 
 const Denied = z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) });
 
@@ -19,13 +20,18 @@ type Outcome =
   | { answer: string; permissions: readonly string[] }
   | { error: ORPCError<string, unknown> };
 
-const turn = (orgId: string, memberId: string, work: WorkRow, input: string): Promise<Outcome> =>
+const turn = (
+  orgId: string,
+  { memberId, turnId }: TurnPayload,
+  work: WorkRow,
+  input: string,
+): Promise<Outcome> =>
   askTeamAgent(orgId, memberId, {
     agentId: work.agentId,
     title: work.recordId,
     threadId: work.threadId,
     content: input,
-    entry: { kind: MEMBER_ENTRY, data: [{ type: 'text', text: input }] },
+    entry: turnEntry(input, turnId),
     check: (tx) => assertTimelineAccess(tx, work.recordType, work.recordId),
   }).then(
     (done) => ({ answer: done.answer, permissions: done.permissions }),
@@ -96,7 +102,7 @@ export const workTurnJob = defineJob({
     if (work?.status !== 'working' || !isOn(work, payload.turnId)) return;
 
     const input = payload.input ?? firstTurn(work, payload.note);
-    const outcome = await turn(orgId, payload.memberId, work, input);
+    const outcome = await turn(orgId, payload, work, input);
 
     await withOrg(orgId, (tx) => settle(tx, payload, outcome));
   },
@@ -108,14 +114,6 @@ export const workTurnJob = defineJob({
         result: "It couldn't finish this time.",
         ...moved(),
       })
-      .where(
-        and(
-          eq(assistantWorks.id, payload.workId),
-          eq(assistantWorks.status, 'working'),
-          payload.turnId
-            ? eq(assistantWorks.turnId, payload.turnId)
-            : isNull(assistantWorks.turnId),
-        ),
-      );
+      .where(workingOn(payload.workId, payload.turnId));
   },
 });

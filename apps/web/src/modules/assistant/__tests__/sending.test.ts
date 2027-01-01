@@ -155,10 +155,13 @@ const type = async (chat: HTMLElement, text: string) => {
   return textarea;
 };
 
-const press = async (chat: HTMLElement, name: string) => {
-  const button = [...chat.querySelectorAll('button')].find(
+const buttonOf = (chat: HTMLElement, name: string) =>
+  [...chat.querySelectorAll('button')].find(
     (each) => (each.getAttribute('aria-label') ?? each.textContent) === name,
   );
+
+const press = async (chat: HTMLElement, name: string) => {
+  const button = buttonOf(chat, name);
 
   if (!button) throw new Error(`No button named ${name}`);
 
@@ -358,8 +361,15 @@ describe('a message sent while it replies', () => {
     await vi.waitFor(() => expect(server.stopped).toBe(1));
     expect(chat.querySelector('textarea')?.value).toBe('Then a summary');
 
-    // What got in all the same starts no reply of its own.
-    server.held = false;
+    // It gets in all the same: another Stop doesn't bring its words twice.
+    await act(async () => deliver([ASKED], waitingDocs('followUp', 'Then a summary', 7)));
+    await vi.waitFor(() => expect(buttonOf(chat, 'Take back')).toBeDefined());
+    await press(chat, 'Stop');
     await vi.waitFor(() => expect(server.stopped).toBe(2));
+    expect(chat.querySelector('textarea')?.value).toBe('Then a summary');
+
+    // It starts no reply of its own either.
+    server.held = false;
+    await vi.waitFor(() => expect(server.stopped).toBe(3));
   });
 });

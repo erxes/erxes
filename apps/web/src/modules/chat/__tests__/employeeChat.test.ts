@@ -4,6 +4,7 @@ import { act, createElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { AT, EMPLOYEE, LAST_PAGE } from '~/modules/settings/__tests__/employee';
+import { messageOf, MESSAGES, SECTION, THREAD } from './employeeMessages';
 import { mount, setUpSettings, unmount } from '~/modules/settings/__tests__/settingsHarness';
 
 const live = vi.hoisted(() => ({ hear: (_typing: StreamTyping): void => undefined }));
@@ -31,8 +32,6 @@ vi.mock('~/modules/auth/session', () => ({
   }),
 }));
 
-const THREAD = 'thread-1';
-
 const CHANNEL = {
   id: 'dm',
   kind: 'direct',
@@ -43,26 +42,6 @@ const CHANNEL = {
   canPost: true,
   assistantThreadId: THREAD,
 };
-
-const messageOf = (id: string, userId: string, body: string, answerId: string | null = null) => ({
-  id,
-  channelId: 'dm',
-  threadId: null,
-  userId,
-  kind: 'message',
-  source: 'erxes',
-  body,
-  answerId,
-  mentions: [],
-  fileIds: [],
-  artifacts: [],
-  sections: [],
-  reactions: [],
-  repliers: [],
-  replyCount: 0,
-  person: { id: userId, name: userId === EMPLOYEE.userId ? EMPLOYEE.name : 'Bat' },
-  createdAt: AT,
-});
 
 const asked = (id: number, messageId: string) => ({
   id,
@@ -149,12 +128,6 @@ const watch = () =>
     }),
     { headers: { 'content-type': 'text/event-stream' } },
   );
-
-const MESSAGES = [
-  messageOf('ask-2', 'u1', 'List the deals'),
-  messageOf('answer-1', EMPLOYEE.userId, 'Noted.', `${THREAD}:4`),
-  messageOf('ask-1', 'u1', 'We quote in MNT'),
-];
 
 const workflow = (made: Record<string, unknown>) => ({
   ...made,
@@ -359,6 +332,11 @@ describe('a direct chat with an AI employee', () => {
       { messages: [MESSAGES[1], messageOf('ask-1', 'u1', 'We quote in MNT '.repeat(300))] },
     ],
     ['the member drafted a workflow of their own for it', { workflows: [OWN_DRAFT] }],
+    ['the job came with a file', { messages: [MESSAGES[1], { ...MESSAGES[2], fileIds: ['f1'] }] }],
+    [
+      'the job points to a part of a page',
+      { messages: [MESSAGES[1], { ...MESSAGES[2], sections: [SECTION] }] },
+    ],
   ])('offers no schedule once %s', async (_, chat) => {
     Object.assign(server, { entries: ANSWERED, messages: MESSAGES.slice(1) }, chat);
     await open();

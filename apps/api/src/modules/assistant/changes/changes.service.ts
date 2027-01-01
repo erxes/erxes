@@ -8,7 +8,7 @@ import {
   requestOrgId,
   withOrg,
 } from '@erxes/core-db';
-import { and, desc, eq, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail, notFound } from '~/http/errors';
 import { inOrder } from '~/lib/sequence';
@@ -23,14 +23,18 @@ import { allow } from './allowances.service';
 
 const KEPT_DAYS = 30;
 
-/** Longer than any approved change runs. */
+/** Longer than any change takes to be made, or taken back. */
 const RUNS_MINUTES = 30;
+
+const longAgo = sql`now() - make_interval(mins => ${RUNS_MINUTES})`;
 
 const OUTCOME_MAX = 2000;
 
 const log = logger.child({ component: 'assistant' });
 
-const canUndo = sql<boolean>`${assistantChanges.status} = 'done' and ${assistantChanges.undo} is not null`;
+/** Nobody takes it back right now: a claim that erxes went down with runs out. */
+const canUndo = sql<boolean>`(${assistantChanges.status} = 'done' and ${assistantChanges.undo} is not null
+  and coalesce(${assistantChanges.undoingAt} < ${longAgo}, true))`;
 
 const columns = {
   id: assistantChanges.id,
@@ -235,13 +239,16 @@ const takeBack = async (scope: ToolScope, { calls, expected }: ChangeUndo): Prom
   return runInOrder(scope, calls);
 };
 
-/** Of two requests to undo one change, one gets it; null for the other. */
+/**
+ * Of two requests to undo one change, one gets it; null for the other. It is `undone` only once it
+ * was taken back, which a second try finds by what the record holds.
+ */
 const claimUndo = (orgId: string, id: string) =>
   withOrg(orgId, async (tx) => {
     const [change] = await tx
       .update(assistantChanges)
-      .set({ status: 'undone' })
-      .where(and(eq(assistantChanges.id, id), eq(assistantChanges.status, 'done')))
+      .set({ undoingAt: new Date() })
+      .where(and(eq(assistantChanges.id, id), canUndo))
       .returning();
 
     return change?.undo ? { ...change, undo: change.undo } : null;
@@ -262,8 +269,7 @@ export const undoChanges = async (threadId: string, changeIds: string[]) => {
         and(
           eq(assistantChanges.threadId, thread.id),
           inArray(assistantChanges.id, changeIds),
-          eq(assistantChanges.status, 'done'),
-          isNotNull(assistantChanges.undo),
+          canUndo,
         ),
       )
       .orderBy(...newestFirst);
@@ -287,9 +293,10 @@ export const undoChanges = async (threadId: string, changeIds: string[]) => {
 
     if (stays) {
       failed.push({ id, reason: stays.reason });
-      await settle(orgId, id, { status: 'done', undo: { ...undo, calls: stays.calls } });
+      await settle(orgId, id, { undoingAt: null, undo: { ...undo, calls: stays.calls } });
     } else {
       undone += 1;
+      await settle(orgId, id, { undoingAt: null, status: 'undone' });
     }
   });
 
@@ -307,10 +314,5 @@ export const sweepChanges = async (tx: Db) => {
   await tx
     .update(assistantChanges)
     .set({ status: 'failed', outcome: 'erxes stopped while it did this: check if it happened' })
-    .where(
-      and(
-        eq(assistantChanges.status, 'approved'),
-        lt(assistantChanges.decidedAt, sql`now() - make_interval(mins => ${RUNS_MINUTES})`),
-      ),
-    );
+    .where(and(eq(assistantChanges.status, 'approved'), lt(assistantChanges.decidedAt, longAgo)));
 };

@@ -1,12 +1,12 @@
 import { AssistantWorkQuestion } from '@erxes/core-contract';
 import { assistantWorks, withOrg } from '@erxes/core-db';
 import { ASSISTANT_WORK_OUTCOMES } from '@erxes/core-db/assistantEnums';
-import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { agentTool } from '~/modules/agents/tool';
 import type { Denial } from '~/modules/apiTools/calls';
 import { permissionCatalog } from '~/modules/roles/roles.service';
 import { announce, moved } from './works.service';
+import { turnOf, workingOn } from './workTurn';
 
 const Steps = z.object({
   steps: z
@@ -54,8 +54,8 @@ const Finish = z.object({
 
 const STATUS_OF = { done: 'done', partly: 'partial', not_done: 'blocked' } as const;
 
-const working = (workId: string) =>
-  and(eq(assistantWorks.id, workId), eq(assistantWorks.status, 'working'));
+/** Its team answered, sent the work back or stopped it while this turn still ran. */
+const WENT_ON = { saved: false, next: 'This work went on without this turn. End your turn now.' };
 
 /** The tools a turn on an assigned record gets: its plan, a question for the team, its outcome. */
 interface Turn {
@@ -69,12 +69,18 @@ export const workTools = (orgId: string, workId: string, turn: Turn) => [
     description:
       'Show the plan of the record you were assigned, and tick steps off as you finish them. Send the whole list each time.',
     input: Steps,
-    execute: async ({ steps }) => {
-      await withOrg(orgId, (tx) =>
-        tx.update(assistantWorks).set({ steps, updatedAt: new Date() }).where(working(workId)),
+    execute: async ({ steps }, call) => {
+      const on = workingOn(workId, await turnOf(call));
+
+      const rows = await withOrg(orgId, (tx) =>
+        tx
+          .update(assistantWorks)
+          .set({ steps, updatedAt: new Date() })
+          .where(on)
+          .returning({ id: assistantWorks.id }),
       );
 
-      return { shown: steps.length };
+      return rows.length ? { shown: steps.length } : WENT_ON;
     },
   }),
   agentTool({
@@ -83,8 +89,10 @@ export const workTools = (orgId: string, workId: string, turn: Turn) => [
       'Ask your team to decide or approve a step of the record you were assigned. They answer by pressing one of the options; your turn ends here and the answer comes as the next message.',
     input: Question,
     terminate: true,
-    execute: async (question) =>
-      withOrg(orgId, async (tx) => {
+    execute: async (question, call) => {
+      const on = workingOn(workId, await turnOf(call));
+
+      return withOrg(orgId, async (tx) => {
         const known = (await permissionCatalog(tx)).map((entry) => entry.action);
 
         if (question.permission && !known.includes(question.permission))
@@ -95,13 +103,16 @@ export const workTools = (orgId: string, workId: string, turn: Turn) => [
         const [row] = await tx
           .update(assistantWorks)
           .set({ status: 'needs_you', question, ...moved() })
-          .where(working(workId))
+          .where(on)
           .returning();
 
-        if (row) await announce(tx, row, 'needs_you');
+        if (!row) return WENT_ON;
+
+        await announce(tx, row, 'needs_you');
 
         return { asked: true, next: 'End your turn now; the answer comes as the next message.' };
-      }),
+      });
+    },
   }),
   agentTool({
     name: 'finishWork',
@@ -109,10 +120,11 @@ export const workTools = (orgId: string, workId: string, turn: Turn) => [
       'End your work on the assigned record and say how it went. A search that finds nothing proves nothing when your access may not reach those records. Your turn ends here.',
     input: Finish,
     terminate: true,
-    execute: async ({ outcome, summary }) => {
+    execute: async ({ outcome, summary }, call) => {
+      const on = workingOn(workId, await turnOf(call));
       const visibleWith = [...(await turn.permissions())];
 
-      await withOrg(orgId, (tx) =>
+      const rows = await withOrg(orgId, (tx) =>
         tx
           .update(assistantWorks)
           .set({
@@ -122,10 +134,11 @@ export const workTools = (orgId: string, workId: string, turn: Turn) => [
             visibleWith,
             ...moved(),
           })
-          .where(working(workId)),
+          .where(on)
+          .returning({ id: assistantWorks.id }),
       );
 
-      return { finished: outcome };
+      return rows.length ? { finished: outcome } : WENT_ON;
     },
   }),
 ];

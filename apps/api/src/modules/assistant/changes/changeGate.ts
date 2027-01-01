@@ -1,6 +1,6 @@
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable';
 import { assistantChanges, assistantWorks, type Db, newId, withOrg } from '@erxes/core-db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, type SQL } from 'drizzle-orm';
 import type { AgentScope } from '~/modules/agents/agent';
 import type { AgentToolCall } from '~/modules/agents/tool';
 import type { ChangeSource } from '~/modules/apiTools/agentTools';
@@ -11,6 +11,7 @@ import { asksFirst, type Change } from '~/modules/apiTools/undo';
 import { type Thread, threadOf } from '../threadCaller';
 import { startedByWorkflow } from '../tools/workflowRun';
 import { announce, moved } from '../works/works.service';
+import { turnOf, workingOn } from '../works/workTurn';
 import { isAllowed } from './allowances.service';
 import { APPROVAL_OPTIONS } from './approval';
 
@@ -55,8 +56,8 @@ const waitingLike = async (tx: Db, { threadId, procedure, input }: NewChange) =>
   return same?.id;
 };
 
-/** The work asks the team, unless it waits for another answer. */
-const askOnWork = async (tx: Db, workId: string, change: NewChange) => {
+/** The work asks the team, unless it waits for another answer or went on without this turn. */
+const askOnWork = async (tx: Db, on: SQL | undefined, change: NewChange) => {
   const { id, effect, facts, title, summary } = change;
 
   if (!effect) return false;
@@ -72,7 +73,7 @@ const askOnWork = async (tx: Db, workId: string, change: NewChange) => {
       },
       ...moved(),
     })
-    .where(and(eq(assistantWorks.id, workId), eq(assistantWorks.status, 'working')))
+    .where(on)
     .returning();
 
   if (row) await announce(tx, row, 'needs_you');
@@ -114,11 +115,13 @@ export const changeGate =
           status: 'waiting',
         };
 
+        const on = thread.workId ? workingOn(thread.workId, await turnOf(call)) : undefined;
+
         return withOrg(scope.orgId, async (tx) => {
           const same = await waitingLike(tx, row);
 
           if (!same) {
-            if (thread.workId && !(await askOnWork(tx, thread.workId, row)))
+            if (on && !(await askOnWork(tx, on, row)))
               return refusal('NEEDS_APPROVAL', DECIDES_ELSEWHERE);
 
             await tx.insert(assistantChanges).values(row);

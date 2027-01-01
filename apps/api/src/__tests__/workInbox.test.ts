@@ -5,7 +5,7 @@ import { adminDb, useTestDatabase } from './db';
 import { connectProvider, fakeModel, inSteps, userTextOf } from './fakeModel';
 import { makeDue, settle } from './settle';
 import { useTwoOrgs } from './support';
-import { teamAgent } from './teamAgent';
+import { giveEmployeeRole, teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0045';
 
@@ -29,6 +29,7 @@ describe('the works a member gave, as their inbox', { timeout: 120_000 }, () => 
       timelines: [{ type: 'hr.employee', label: 'Employee' }],
     });
     agent = await teamAgent(t.owner(), 'Onboarder');
+    await giveEmployeeRole(t.owner(), agent.userId, ['contacts.view', 'tags.delete']);
   });
 
   afterAll(() => model.close());
@@ -180,8 +181,26 @@ describe('the works a member gave, as their inbox', { timeout: 120_000 }, () => 
     expect(await inInbox(id)).toBe(true);
   });
 
-  it('keeps a work sent back while its last turn still talks on the new turn', async () => {
-    const talk = { text: 'So long. '.repeat(20), delayMs: 60 };
+  it.each([
+    ['talks', { text: 'So long. '.repeat(20), delayMs: 60 }],
+    [
+      'says how it went',
+      { tool: 'finishWork', input: { outcome: 'partly', summary: 'Old news.' }, delayMs: 1500 },
+    ],
+    [
+      'asks',
+      {
+        tool: 'askTeam',
+        input: { text: 'Which list?', options: ['April', 'May'] },
+        delayMs: 1500,
+      },
+    ],
+    [
+      'makes a change a person approves',
+      { tool: 'callApi', input: { procedure: 'tags.remove', input: { id: 'old' } }, delayMs: 1500 },
+    ],
+  ])('keeps a work sent back while its last turn still %s on the new turn', async (does, late) => {
+    const recordId = `emp-6-${does}`;
 
     model.script((request) =>
       userTextOf(request).includes('Use the May list')
@@ -189,22 +208,22 @@ describe('the works a member gave, as their inbox', { timeout: 120_000 }, () => 
             tool: 'finishWork',
             input: { outcome: 'done', summary: 'Redone with May.' },
           })(request)
-        : // A second call in its last step has the turn read both answers, so it talks on.
+        : // A second call in its last step has the turn read both answers, so it goes on.
           inSteps(
             { tools: [finish, { tool: 'searchApi', input: { query: 'deals' } }] },
-            talk,
-            talk,
+            late,
+            late,
           )(request),
     );
 
-    const given = give('emp-6');
+    const given = give(recordId);
 
-    await vi.waitFor(async () => expect(await workOn('emp-6')).toMatchObject({ status: 'done' }), {
+    await vi.waitFor(async () => expect(await workOn(recordId)).toMatchObject({ status: 'done' }), {
       timeout: 20_000,
       interval: 20,
     });
 
-    const { id } = await workOn('emp-6');
+    const { id } = await workOn(recordId);
 
     await t.owner().assistantWorks.redo({ id, note: 'Use the May list' });
 

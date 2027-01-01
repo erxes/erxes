@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { memberSide } from './memberSide';
 import { userText } from './messageWords';
 
+/** What a waiting message is called among all the messages of its chat. */
+export const waitingKey = (id: number) => `waiting-${id}`;
+
 /** `pi.inbox`: what was sent while a reply is being written, until the reply reads it. */
 const Inbox = z.object({
   items: z.array(

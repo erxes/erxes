@@ -1,0 +1,1 @@
+ALTER TABLE "core_assistant_changes" ADD COLUMN "undoing_at" timestamp with time zone;

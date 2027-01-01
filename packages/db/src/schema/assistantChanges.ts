@@ -49,6 +49,8 @@ export const assistantChanges = pgTable(
       .notNull(),
     status: text({ enum: ASSISTANT_CHANGE_STATUSES }).notNull(),
     undo: jsonb().$type<ChangeUndo>(),
+    /** Since when it is being taken back; one erxes went down with can be asked for again. */
+    undoingAt: timestamp({ withTimezone: true, mode: 'date' }),
     /** What the call answered, cut short, or why it failed: the agent reads it next. */
     outcome: text(),
     decidedBy: text(),

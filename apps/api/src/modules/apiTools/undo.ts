@@ -67,6 +67,10 @@ const takesParts = (field: unknown) =>
     ({ type }) => type === 'null',
   ) ?? false;
 
+/** What a record holds in these fields; one it does not show is left out. */
+const heldIn = (row: Row, keys: string[]) =>
+  Object.fromEntries(keys.flatMap((key) => (key in row ? [[key, row[key]]] : [])));
+
 /** A field as it was. One sent in part, like custom field values, goes back in part. */
 const fieldBefore = (field: unknown, sent: unknown, before: unknown, after: unknown) => {
   const parts = Row.safeParse(sent).data;
@@ -162,9 +166,7 @@ const made = ({ entry, input, routes, read }: Change): Plan | null => {
         expected: {
           procedure: reader.name,
           input: place,
-          fields: Object.fromEntries(
-            Object.keys(takenBy(entry)).flatMap((key) => (key in left ? [[key, left[key]]] : [])),
-          ),
+          fields: heldIn(left, Object.keys(takenBy(entry))),
         },
       }),
       calls: [
@@ -188,14 +190,15 @@ const SWITCHES: Record<string, { back: string; to: string }> = {
 const State = z.object({ status: z.string().optional(), archivedAt: z.unknown().optional() });
 
 const stateOf = (record: unknown) => {
-  const state = State.safeParse(rowOf(record)).data;
+  const state = State.safeParse(record).data;
 
   return state?.status ?? (state?.archivedAt ? 'archived' : 'active');
 };
 
 /**
  * An archived record is restored, a workflow turned on is paused, and the other way round; not one
- * that was in neither state before, like a draft.
+ * that was in neither state before, like a draft. One edited since stays: turning a workflow on
+ * would publish that edit.
  */
 const switched = async ({ entry, input, routes, read }: Change): Promise<Plan | null> => {
   const at = entry.path.lastIndexOf('/');
@@ -211,11 +214,22 @@ const switched = async ({ entry, input, routes, read }: Change): Promise<Plan | 
 
   if (!reader) return () => undo;
 
-  const state = async () => stateOf(await read(reader.name, addressed(reader, values)));
+  const editor = routeAt(routes, 'PATCH', place) ?? routeAt(routes, 'PUT', place);
+  const edits = editor ? Object.keys(takenBy(editor)) : [];
+  const where = addressed(reader, values);
+  const record = async () => rowOf(await read(reader.name, where));
 
-  if ((await state()) !== change.to) return null;
+  if (stateOf(await record()) !== change.to) return null;
 
-  return async () => ((await state()) === change.to ? null : undo);
+  return async () => {
+    const after = await record();
+
+    if (!after || stateOf(after) === change.to) return null;
+
+    const fields = heldIn(after, [...Object.keys(State.shape), ...edits]);
+
+    return { ...undo, expected: { procedure: reader.name, input: where, fields } };
+  };
 };
 
 const Ids = z.object({ ids: z.array(z.string()).min(1) });

@@ -27,12 +27,14 @@ const NAME_MAX = 120;
 
 /**
  * What the member asked first, once the employee answered and nothing else was asked. Empty for one
- * longer than a workflow's task may be.
+ * longer than a workflow's task may be, or with files or parts of pages, which a workflow can't take.
  */
 export const firstJobOf = ([first, ...rest]: ChatMessage[], employeeId: string) =>
   first &&
   first.userId !== employeeId &&
   first.body.trim().length <= AI_GOAL_MAX &&
+  !first.fileIds.length &&
+  !first.sections.length &&
   rest.some(({ answerId }) => answerId) &&
   rest.every(({ userId }) => userId === employeeId)
     ? first.body.trim()
