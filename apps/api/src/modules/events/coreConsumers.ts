@@ -10,6 +10,8 @@ import {
   runAs,
 } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { agentAmong, contactName } from '~/modules/activities/noteMentions';
 import { pluginTimeline } from '~/modules/activities/timelineAccess';
 import { followAssignment } from '~/modules/assistant/works/works.service';
 import { notify } from '~/modules/notifications/notifications.service';
@@ -137,6 +139,55 @@ export const timelineConsumer: EventConsumer = {
 
     await addRecordEntry(tx, event);
     await addSubjectEntry(tx, event);
+  },
+};
+
+/** What core says of a contact's owner: as it was created, and each change from one to another. */
+const Ownership = z.object({
+  ownerId: z.string().nullish(),
+  changes: z
+    .object({ ownerId: z.tuple([z.string().nullish(), z.string().nullish()]).optional() })
+    .optional(),
+  _import: z.unknown().optional(),
+});
+
+const OWNED = new Set([
+  'core.customer.created',
+  'core.customer.updated',
+  'core.company.created',
+  'core.company.updated',
+]);
+
+/**
+ * A customer or company a member gives to an AI employee becomes its work, as a plugin's record
+ * does; taking it back stops that. An import's rows don't: thousands would start at once.
+ */
+export const contactOwnersConsumer: EventConsumer = {
+  name: 'core.contact_owners',
+  async handle(tx, event) {
+    const { subjectType, subjectId } = event;
+
+    if (event.source !== 'core' || !OWNED.has(event.type) || !subjectType || !subjectId) return;
+
+    const { ownerId, changes, _import } = Ownership.parse(event.payload);
+    const [before, after] = changes ? (changes.ownerId ?? []) : [null, ownerId];
+    const owners = [before, after].flatMap((id) => id ?? []);
+
+    if (_import || !(await agentAmong(tx, owners))) return;
+
+    const recordName = await contactName(tx, subjectType, subjectId);
+
+    await followAssignment(
+      tx,
+      event.orgId,
+      { recordType: subjectType, recordId: subjectId },
+      {
+        userIds: after ? [after] : [],
+        by: actorUserOf(event),
+        title: recordName ?? subjectType,
+        recordName,
+      },
+    );
   },
 };
 

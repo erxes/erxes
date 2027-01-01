@@ -5,7 +5,14 @@ import { onTimeline, readersOf } from '~/modules/activities/timelineAccess';
 import { scoped, unscoped } from '~/orpc';
 import { decideEscalation, escalateWork, recordReaders } from './escalations.service';
 import { redoWork, reviewWork, snoozeWork } from './workInbox.service';
-import { answerWork, getWork, listGivenWorks, stopWork, workTarget } from './works.service';
+import {
+  answerWork,
+  getWork,
+  giveWork,
+  listGivenWorks,
+  stopWork,
+  workTarget,
+} from './works.service';
 
 const workOfEscalation = (id: string) => async (tx: Db) => {
   const [row] = await tx
@@ -25,6 +32,9 @@ const recordOf = (input: { recordType: string; recordId: string }) => async () =
 
 export const assistantWorksRouter = {
   given: scoped.assistantWorks.given.handler(({ input }) => listGivenWorks(db(), input)),
+  give: unscoped.assistantWorks.give.handler(({ input }) =>
+    onTimeline(recordOf(input), (tx) => giveWork(tx, requestOrgId(), input)),
+  ),
   get: unscoped.assistantWorks.get.handler(({ input }) =>
     onTimeline(recordOf(input), (tx) => getWork(tx, input)),
   ),

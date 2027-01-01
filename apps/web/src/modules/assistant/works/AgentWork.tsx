@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
 import { liveOptions } from '~/lib/live';
 import { Progress, Segments, StepList } from './AgentSteps';
+import { AskEmployee } from './AskEmployee';
 import { Escalation } from './Escalation';
 import { WorkActions, WorkOutcome, WorkQuestion, WorkStatus, type WorkT } from './WorkParts';
 
@@ -36,7 +37,7 @@ const Footer = ({ work, t }: { work: AssistantWork; t: WorkT }) => {
   );
 };
 
-/** An AI employee's work on a record: its steps, question, request and outcome. */
+/** An AI employee's work on a record: its steps, question, request and outcome, or a line to ask for some. */
 export const AgentWork = ({ type, id }: { type: string; id: string }) => {
   const { t } = useTranslation('common', { keyPrefix: 'assistant-work' });
 
@@ -50,7 +51,7 @@ export const AgentWork = ({ type, id }: { type: string; id: string }) => {
   const work = query.data;
   const agent = useMembersById([work?.agentId], memberQueries).get(work?.agentId ?? '');
 
-  if (!work) return null;
+  if (!work) return query.isPending ? null : <AskEmployee type={type} id={id} />;
 
   const name = agent ? memberName(agent) : t('title', 'AI employee');
   const finished = work.status === 'done' || work.status === 'partial' || work.status === 'blocked';
@@ -88,6 +89,7 @@ export const AgentWork = ({ type, id }: { type: string; id: string }) => {
         <Escalation work={work} t={t} />
         <Footer work={work} t={t} />
       </div>
+      {!live && <AskEmployee type={type} id={id} />}
     </section>
   );
 };

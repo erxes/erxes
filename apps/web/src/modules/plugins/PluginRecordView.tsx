@@ -10,7 +10,6 @@ import {
 } from 'erxes-ui';
 import { type ComponentType, type ElementType, type ReactNode, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { SharedTimeline } from '~/modules/activity/SharedTimeline';
 import { useDataValuesTab } from '~/modules/dataExtensions/values/useDataValuesTab';
 import { ContactDetailScroll } from '~/modules/side-panel/details/ContactDetailFields';
@@ -18,6 +17,7 @@ import { RecordFrame } from '~/modules/side-panel/RecordFrame';
 import { ACTIVITY_TAB } from '~/modules/side-panel/RecordSidePanelTabs';
 import type { IRecordSidePanelTab } from '~/modules/side-panel/recordSidePanelTypes';
 import type { IRecordViewProps } from '~/modules/side-panel/recordView';
+import { RecordWork } from '~/modules/side-panel/RecordWork';
 import { useCreatedPanelRecord } from '~/modules/side-panel/useCreatedPanelRecord';
 import { useSidePanel, useSidePanelDraft } from '~/modules/side-panel/useSidePanel';
 import { PluginBoundary } from './PluginBoundary';
@@ -27,8 +27,6 @@ import { EveryRecordSections } from './PluginRecordSections';
 import { usePluginRelations } from './PluginRelations';
 import { pluginName, usePluginText } from './pluginText';
 import { usePluginRecordType } from './usePluginRecordType';
-
-const AgentWork = lazyNamed(() => import('~/modules/assistant/works/AgentWork'), 'AgentWork');
 
 const FIELDS_TAB = 'fields';
 
@@ -169,13 +167,7 @@ const PluginRecordPanel = ({
       summary={optional(type.Summary)}
       detail={
         <>
-          {type.activity && (
-            <div className="px-4">
-              <Suspense fallback={null}>
-                <AgentWork type={type.activity} id={record.contentId} />
-              </Suspense>
-            </div>
-          )}
+          {type.activity && <RecordWork type={type.activity} id={record.contentId} />}
           <Slot plugin={plugin} component={type.Detail} record={record} />
           <EveryRecordSections contentType={record.contentType} contentId={record.contentId} />
         </>

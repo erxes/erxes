@@ -778,6 +778,8 @@
     "title": "AI ажилтан",
     "working": "Ажиллаж байна",
     "needs-you": "Таны хариу хэрэгтэй",
+    "ask-employee": "{{name}}-д энд хийх зүйл хэлэх",
+    "choose-employee": "AI ажилтан: {{name}}",
     "own-words": "Эсвэл өөрийн үгээр хариулах",
     "accept": "Хүлээж авах",
     "dismiss": "Хаах",

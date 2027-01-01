@@ -22,6 +22,10 @@ const contactLabel = async (client: Db, targetType: ActivityTarget, targetId: st
   return row?.name ?? undefined;
 };
 
+/** A customer's or company's name; undefined for a plugin's record, which core can't name. */
+export const contactName = async (client: Db, targetType: string, targetId: string) =>
+  isCoreTarget(targetType) ? contactLabel(client, targetType, targetId) : undefined;
+
 export const recordRef = async (client: Db, targetType: string, targetId: string) => {
   const id = encodeURIComponent(targetId);
 

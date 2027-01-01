@@ -1,4 +1,4 @@
-import type { AssistantWork, GivenWorksQuery } from '@erxes/core-contract';
+import type { AssistantWork, GivenWorksQuery, GiveWorkInput } from '@erxes/core-contract';
 import type { z } from 'zod';
 import { assistantThreads, assistantWorks, caller, type Db, newId, users } from '@erxes/core-db';
 import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
@@ -6,7 +6,7 @@ import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { keysetPage } from '~/lib/keyset';
 import { can } from '~/http/access';
 import { fail, notAllowed, notFound } from '~/http/errors';
-import { agentAmong, nameOfAgent, recordRef } from '~/modules/activities/noteMentions';
+import { agentAmong, contactName, nameOfAgent, recordRef } from '~/modules/activities/noteMentions';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
 import { enqueueJob } from '~/modules/jobs/jobs';
 import { markRecordRead } from '~/modules/notifications/inbox.service';
@@ -33,7 +33,7 @@ export const moved = () => ({ updatedAt: new Date(), reviewedAt: null, snoozedUn
 export const queueTurn = (client: Db, orgId: string, payload: TurnPayload) =>
   enqueueJob(client, { orgId, queue: WORK_QUEUE, payload });
 
-/** An agent was assigned a record: its work and chat begin, unless one is open. */
+/** An agent was given a record: its work and chat begin; undefined when one is open. */
 const startWork = async (
   tx: Db,
   orgId: string,
@@ -44,6 +44,7 @@ const startWork = async (
     askedBy: string;
     agentId: string;
     title: string;
+    note?: string;
   },
 ) => {
   const [open] = await tx
@@ -56,11 +57,11 @@ const startWork = async (
       ),
     );
 
-  if (open) return;
+  if (open) return undefined;
 
   const threadId = newId();
   const id = newId();
-  const { title, ...row } = work;
+  const { title, note, ...row } = work;
   const { link } = await recordRef(tx, work.recordType, work.recordId);
 
   await tx.insert(assistantThreads).values({
@@ -70,8 +71,15 @@ const startWork = async (
     title: work.recordName ?? title,
     background: true,
   });
-  await tx.insert(assistantWorks).values({ ...row, id, threadId, link });
-  await queueTurn(tx, orgId, { workId: id, memberId: work.askedBy });
+
+  const [started] = await tx
+    .insert(assistantWorks)
+    .values({ ...row, id, threadId, link })
+    .returning();
+
+  await queueTurn(tx, orgId, { workId: id, memberId: work.askedBy, note });
+
+  return started;
 };
 
 const titles = {
@@ -308,6 +316,31 @@ export const stopWork = async (tx: Db, record: { recordType: string; recordId: s
   await assertTimelineAccess(tx, record.recordType, record.recordId);
 
   return closeWork(tx, record);
+};
+
+/** A member asks an AI employee for something on a record they see. */
+export const giveWork = async (
+  tx: Db,
+  orgId: string,
+  { recordType, recordId, agentId, note }: GiveWorkInput,
+) => {
+  await assertTimelineAccess(tx, recordType, recordId);
+
+  if (!(await agentAmong(tx, [agentId]))) throw notFound('AI employee');
+
+  const work = await startWork(tx, orgId, {
+    recordType,
+    recordId,
+    recordName: await contactName(tx, recordType, recordId),
+    askedBy: caller('user').userId,
+    agentId,
+    title: note,
+    note,
+  });
+
+  if (!work) throw fail('NOT_ALLOWED', 'This record already has work going on');
+
+  return viewOf(tx, work);
 };
 
 export const followAssignment = async (

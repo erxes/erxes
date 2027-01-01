@@ -806,6 +806,16 @@
         }
       }
     },
+    "give": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/works"
+        }
+      }
+    },
     "get": {
       "~orpc": {
         "errorMap": {},

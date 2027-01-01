@@ -19,6 +19,7 @@ import { CompanyPanelName, CustomerPanelName } from './details/ContactPanelNames
 import { CompanyPanelSubtitle, CustomerPanelSubtitle } from './details/ContactPanelSubtitle';
 import { CustomerPanelDetail } from './details/CustomerPanelDetail';
 import { RecordFrame, RecordFrameLoading } from './RecordFrame';
+import { RecordWork } from './RecordWork';
 import { ACTIVITY_TAB } from './RecordSidePanelTabs';
 import type { IRecordSidePanelTab } from './recordSidePanelTypes';
 import type { IRecordViewProps } from './recordView';
@@ -71,6 +72,7 @@ const ContactRecord = ({
   contact,
   name,
   website,
+  detail,
   onAvatar,
   ...frame
 }: PanelNavigation & {
@@ -123,6 +125,12 @@ const ContactRecord = ({
             contentId={contact.id}
             state={contact.state}
           />
+        </>
+      }
+      detail={
+        <>
+          <RecordWork type={side} id={contact.id} />
+          {detail}
         </>
       }
       tabs={tabs}

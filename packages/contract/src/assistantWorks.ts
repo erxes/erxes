@@ -82,6 +82,13 @@ export type GivenWorksQuery = z.infer<typeof GivenWorksQuery>;
 
 const RecordRef = z.object({ recordType: TimelineTarget, recordId: Id });
 
+export const GiveWorkInput = RecordRef.extend({
+  agentId: Id,
+  note: z.string().trim().min(1).max(2000),
+});
+
+export type GiveWorkInput = z.infer<typeof GiveWorkInput>;
+
 const base = oc.errors(COMMON_ERRORS);
 
 export const assistantWorksContract = {
@@ -95,6 +102,16 @@ export const assistantWorksContract = {
     })
     .input(GivenWorksQuery)
     .output(cursorPageOf(AssistantWorkGiven)),
+  give: base
+    .route({
+      method: 'POST',
+      path: '/assistant/works',
+      summary: 'Give an AI employee work on a record',
+      description:
+        'The AI employee (agentId, its team member id) works on what the note asks, on a customer, company or plugin record the caller sees; they hear when it needs them or ends. 403 NOT_ALLOWED when the record has other work going on',
+    })
+    .input(GiveWorkInput)
+    .output(AssistantWork),
   get: base
     .route({
       method: 'GET',

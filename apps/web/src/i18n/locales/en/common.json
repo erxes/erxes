@@ -676,6 +676,8 @@
     "title": "AI employee",
     "working": "Working",
     "needs-you": "Needs you",
+    "ask-employee": "Ask {{name}} to do something here",
+    "choose-employee": "AI employee: {{name}}",
     "own-words": "Or answer in your own words",
     "accept": "Accept",
     "dismiss": "Dismiss",

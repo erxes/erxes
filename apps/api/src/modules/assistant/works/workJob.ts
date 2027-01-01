@@ -12,20 +12,20 @@ import { announce, moved, type WorkRow } from './works.service';
 
 const Denied = z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) });
 
-const firstTurn = (work: WorkRow) =>
-  `You were assigned the ${work.recordType} ${work.recordId}${work.recordName ? ` "${work.recordName}"` : ''}${work.link ? ` (${work.link})` : ''}. Work it through: look it up first. Show your plan with reportSteps and tick a step off only when a tool result showed it happened. When a step needs a person's decision or approval, call askTeam with 2 to 4 short options, and the permission a person needs to approve when only some roles may make that change; your turn then ends. When you can go no further, call finishWork and say honestly whether it is done, partly done or not done.`;
+const firstTurn = (work: WorkRow, note: string | undefined) =>
+  `You were assigned the ${work.recordType} ${work.recordId}${work.recordName ? ` "${work.recordName}"` : ''}${work.link ? ` (${work.link})` : ''}. Work it through: look it up first. Show your plan with reportSteps and tick a step off only when a tool result showed it happened. When a step needs a person's decision or approval, call askTeam with 2 to 4 short options, and the permission a person needs to approve when only some roles may make that change; your turn then ends. When you can go no further, call finishWork and say honestly whether it is done, partly done or not done.${note ? `\n\nWhat is asked of you: ${note}` : ''}`;
 
 type Outcome =
   | { answer: string; permissions: readonly string[] }
   | { error: ORPCError<string, unknown> };
 
-const turn = (orgId: string, memberId: string, work: WorkRow, input?: string): Promise<Outcome> =>
+const turn = (orgId: string, memberId: string, work: WorkRow, input: string): Promise<Outcome> =>
   askTeamAgent(orgId, memberId, {
     agentId: work.agentId,
     title: work.recordId,
     threadId: work.threadId,
-    content: input ?? firstTurn(work),
-    entry: { kind: MEMBER_ENTRY, data: [{ type: 'text', text: input ?? firstTurn(work) }] },
+    content: input,
+    entry: { kind: MEMBER_ENTRY, data: [{ type: 'text', text: input }] },
     check: (tx) => assertTimelineAccess(tx, work.recordType, work.recordId),
   }).then(
     (done) => ({ answer: done.answer, permissions: done.permissions }),
@@ -93,7 +93,8 @@ export const workTurnJob = defineJob({
 
     if (work?.status !== 'working') return;
 
-    const outcome = await turn(orgId, payload.memberId, work, payload.input);
+    const input = payload.input ?? firstTurn(work, payload.note);
+    const outcome = await turn(orgId, payload.memberId, work, input);
 
     await withOrg(orgId, (tx) => settle(tx, work.id, outcome));
   },
