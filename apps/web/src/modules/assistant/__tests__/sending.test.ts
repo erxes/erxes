@@ -297,6 +297,28 @@ describe('a message sent while it replies', () => {
     await vi.waitFor(() => expect(server.sent.at(-1)).toMatchObject({ whenBusy: 'followUp' }));
   });
 
+  it('leaves the next one in the box until this one is in', async () => {
+    const chat = await replying();
+
+    server.held = true;
+    await type(chat, 'Only this year');
+    await press(chat, 'Queue');
+
+    const sent = server.sent.length;
+    const textarea = await type(chat, 'Then make a chart');
+
+    await act(async () => textarea?.form?.requestSubmit());
+    expect(textarea?.value).toBe('Then make a chart');
+    expect(server.sent).toHaveLength(sent);
+
+    server.held = false;
+    await vi.waitFor(async () => {
+      await act(async () => textarea?.form?.requestSubmit());
+      expect(server.sent).toHaveLength(sent + 1);
+    });
+    expect(textarea?.value).toBe('');
+  });
+
   it('is taken back from the list, and comes back to the box when the reply is stopped', async () => {
     const chat = await replying();
 

@@ -164,6 +164,19 @@ const workflow = (made: Record<string, unknown>) => ({
   nextRunAt: null,
 });
 
+const SCHEDULE = { kind: 'schedule', every: 'week', at: '09:00', weekdays: [1, 2, 3, 4, 5] };
+
+/** The job the offer is for, as the member set it up. */
+const OWN_DRAFT = workflow({
+  name: 'We quote in MNT',
+  status: 'draft',
+  definition: {
+    trigger: SCHEDULE,
+    steps: [{ id: 'ai', type: 'ai', agentId: EMPLOYEE.userId, goal: 'We quote in MNT' }],
+    reentry: 'once',
+  },
+});
+
 const ANSWERS: Record<string, () => unknown> = {
   '/core/v1/agents': () => ({ data: [EMPLOYEE], pageInfo: LAST_PAGE }),
   '/core/v1/agents/agent-1/memories': () => ({
@@ -293,7 +306,7 @@ describe('a direct chat with an AI employee', () => {
     expect(server.made).toMatchObject({
       name: 'We quote in MNT',
       definition: {
-        trigger: { kind: 'schedule', every: 'week', at: '09:00', weekdays: [1, 2, 3, 4, 5] },
+        trigger: SCHEDULE,
         steps: [{ type: 'ai', agentId: EMPLOYEE.userId, goal: 'We quote in MNT' }],
       },
     });
@@ -339,20 +352,15 @@ describe('a direct chat with an AI employee', () => {
     expect(document.body.textContent).not.toContain('Service Unavailable');
   });
 
-  it('offers no schedule for a job longer than a workflow takes', async () => {
-    server.entries = ANSWERED;
-    server.messages = [
-      MESSAGES[1] ?? {},
-      messageOf('ask-1', 'u1', `We quote in MNT ${'.'.repeat(4000)}`),
-    ];
-    await open();
-    await vi.waitFor(() => expect(shown('answer-1')).toContain('Learned: Prices in MNT'));
-
-    expect(button(START)).toBeUndefined();
-  });
-
-  it('offers nothing once the member asked for more', async () => {
-    server.entries = [...ANSWERED, ...STOPPED];
+  it.each([
+    ['the member asked for more', { entries: [...ANSWERED, ...STOPPED], messages: MESSAGES }],
+    [
+      'the job is longer than a workflow takes',
+      { messages: [MESSAGES[1], messageOf('ask-1', 'u1', 'We quote in MNT '.repeat(300))] },
+    ],
+    ['the member drafted a workflow of their own for it', { workflows: [OWN_DRAFT] }],
+  ])('offers no schedule once %s', async (_, chat) => {
+    Object.assign(server, { entries: ANSWERED, messages: MESSAGES.slice(1) }, chat);
     await open();
     await vi.waitFor(() => expect(shown('answer-1')).toContain('Learned: Prices in MNT'));
 

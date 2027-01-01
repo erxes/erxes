@@ -289,8 +289,8 @@ export const useConversation = ({
     retry: () => {
       if (send.variables) send.mutate(send.variables, sent);
     },
-    /** The conversation is there to add to; a new one is not until its first message arrives. */
-    addsWhileBusy: transcript.running,
+    /** The conversation is there to add to, once the message before has reached it. */
+    addsWhileBusy: transcript.running && !send.isPending,
     /** Stops the reply, and gives back the member's words that waited for it. */
     stop: () => stopper.stop(waiting),
     actions: {

@@ -1,5 +1,6 @@
 import { AI_GOAL_MAX, type AutomationTrigger, type ChatMessage } from '@erxes/core-contract';
 import { IconCalendarRepeat } from '@tabler/icons-react';
+import { hashKey } from '@tanstack/react-query';
 import { Button, Spinner, useToast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -47,19 +48,25 @@ export const RoutineOffer = ({ agent, job }: { agent: TeamAgent; job: string }) 
   const own = workflows.data?.filter((workflow) => aiStepOf(workflow)?.agentId === agent.userId);
   const same = own?.filter((workflow) => aiStepOf(workflow)?.goal === job);
   const isOn = same?.some(({ status }) => status === 'active');
-  /** One that was made but could not be turned on: the next try goes on with it. */
-  const draft = same?.find(({ status }) => status === 'draft');
+
+  const offer = {
+    name: job.split('\n', 1).join('').slice(0, NAME_MAX).trim(),
+    definition: workflowDefinition(WEEKDAYS_AT_NINE, agent.userId, job),
+  };
+
+  /** It was made but could not be turned on: the next try goes on with it. */
+  const draft = same?.find(
+    ({ status, name, definition }) =>
+      status === 'draft' && hashKey([{ name, definition }]) === hashKey([offer]),
+  );
+
   const save = useSaveWorkflow(draft);
 
   if (!manages || workflows.isPending || (own?.length && !isOn && !draft)) return null;
 
   const turnOn = () =>
     save.mutate(
-      {
-        name: job.split('\n', 1).join('').slice(0, NAME_MAX),
-        definition: workflowDefinition(WEEKDAYS_AT_NINE, agent.userId, job),
-        on: true,
-      },
+      { ...offer, on: true },
       {
         onError: (error) =>
           toast({
