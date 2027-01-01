@@ -46,6 +46,20 @@ export const AgentMemory = createSelectSchema(agentMemories, {
 
 export type AgentMemory = z.infer<typeof AgentMemory>;
 
+/** What an agent's remember and forget answer: the chat shows it as a row the member can undo. */
+export const MemoryNote = z.object({
+  ok: z.literal(true),
+  /** The fact's id; null when it was forgotten. */
+  id: Id.nullable(),
+  key: MemoryKey,
+  /** What it remembers now; null when it was forgotten. */
+  content: MemoryContent.nullable(),
+  /** What it remembered under the key before; null when that was nothing. */
+  before: MemoryContent.nullable(),
+});
+
+export type MemoryNote = z.infer<typeof MemoryNote>;
+
 export const AgentSkill = createSelectSchema(agentSkills, {
   id: Id,
   createdAt: isoDate,

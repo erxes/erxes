@@ -10,7 +10,7 @@ import type { TeamAgent } from './chatAgent';
 
 /** A chat with an AI employee, which the whole team reads and writes in. */
 interface SharedChat {
-  agent: Pick<TeamAgent, 'name' | 'avatarBody' | 'avatarColor' | 'avatarExpression'>;
+  agent: Pick<TeamAgent, 'id' | 'name' | 'avatarBody' | 'avatarColor' | 'avatarExpression'>;
   /** Who started it: they wrote the messages from before the team shared the chat. */
   starter: AssistantSender | null;
 }

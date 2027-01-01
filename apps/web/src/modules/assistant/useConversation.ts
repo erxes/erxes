@@ -96,6 +96,8 @@ const useRunRefresh = (transcript: ReturnType<typeof transcriptOf>, open: boolea
 
     void client.invalidateQueries({ queryKey: orpc.assistant.thread.key() });
     void client.invalidateQueries({ queryKey: orpc.assistant.threads.key() });
+    void client.invalidateQueries({ queryKey: orpc.assistant.memories.key() });
+    void client.invalidateQueries({ queryKey: orpc.agents.memories.key() });
 
     if (transcript.changed) {
       void client.invalidateQueries({

@@ -2,6 +2,7 @@ import { cn, Spinner } from 'erxes-ui';
 import { lazy, Suspense } from 'react';
 import { AgentByline, BESIDE_FACE } from './AgentByline';
 import { CopyButton } from './CopyButton';
+import { MemoryRow } from './MemoryRow';
 import { PageActionCard } from './PageActionCard';
 import { PlanCard } from './PlanCard';
 import { Reply, type ReplyActions } from './Reply';
@@ -58,6 +59,8 @@ const Row = ({
       );
     case 'pageAction':
       return <PageActionCard action={row.action} rowKey={row.key} />;
+    case 'memory':
+      return <MemoryRow note={row.note} settled={!(last && actions.busy)} />;
   }
 };
 

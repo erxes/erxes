@@ -70,6 +70,37 @@ export const recentMemories = (client: Db, scope: MemoryScope, limit: number) =>
     .orderBy(desc(agentMemories.updatedAt))
     .limit(limit);
 
+const FOUND_MAX = 20;
+
+/** The facts an agent may use here that hold any of the words, those with the most words first. */
+export const searchMemories = async (client: Db, scope: MemoryScope, query: string) => {
+  const words = query.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [];
+
+  const hits = (await recentMemories(client, scope, MEMORY_MAX * 2)).map((row) => {
+    const text = `${row.key} ${row.content}`.toLowerCase();
+
+    return { row, found: words.filter((word) => text.includes(word)).length };
+  });
+
+  return hits
+    .filter(({ found }) => found > 0)
+    .toSorted((one, other) => other.found - one.found)
+    .slice(0, FOUND_MAX)
+    .map(({ row }) => row);
+};
+
+/** What is remembered under a key; null when nothing is. */
+export const memoryUnder = async (client: Db, scope: MemoryScope, key: string) => {
+  const [row] = await client
+    .select({ content: agentMemories.content })
+    .from(agentMemories)
+    .where(and(inScope(scope), eq(agentMemories.key, key)))
+    .limit(1)
+    .for('update');
+
+  return row?.content ?? null;
+};
+
 const KEY_WORDS = 5;
 
 const KEY_CHARS = 48;
@@ -240,13 +271,14 @@ export const saveMemory = async (
   return upsertMemory(client, scope, { key, content: input.content, source });
 };
 
+/** Forgets the fact under a key and returns what it was; null when there was none. */
 export const forgetMemory = async (client: Db, scope: MemoryScope, key: string) => {
-  const removed = await client
+  const [removed] = await client
     .delete(agentMemories)
     .where(and(inScope(scope), eq(agentMemories.key, key)))
-    .returning({ id: agentMemories.id });
+    .returning({ content: agentMemories.content });
 
-  return removed.length > 0;
+  return removed?.content ?? null;
 };
 
 export const removeMemory = async (client: Db, owner: MemoryOwner, id: string) => {

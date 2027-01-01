@@ -29,6 +29,13 @@
     "queued": "Дараалалд {{number}}-рт",
     "withdraw": "Буцааж авах"
   },
+  "memory": {
+    "learned": "Сурсан:",
+    "forgot": "Мартсан:",
+    "edit": "Засах",
+    "undo": "Буцаах",
+    "undone": "Буцаасан"
+  },
   "reference": {
     "loading": "Ачаалж байна…",
     "unavailable": "Боломжгүй"
@@ -288,6 +295,9 @@
     "finish-running": "Дуусгаж байна",
     "finish-done": "Ажлаа дуусгалаа",
     "finish-failed": "Ажлаа дуусгаж чадсангүй",
+    "memory-search-running": "Санах ойгоосоо хайж байна",
+    "memory-search-done": "Санах ойгоосоо хайсан",
+    "memory-search-failed": "Санах ойгоосоо хайж чадсангүй",
     "subagent-running": "Даалгасан ажлыг гүйцэтгэж байна",
     "subagent-done": "Даалгасан ажлыг дуусгалаа",
     "subagent-failed": "Даалгасан ажил амжилтгүй боллоо",

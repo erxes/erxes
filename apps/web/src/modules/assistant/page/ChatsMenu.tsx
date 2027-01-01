@@ -49,7 +49,7 @@ const ChatsPopover = ({
           <IconHistory />
         </Popover.Trigger>
       </IconTip>
-      <Popover.Content align="start" className="w-80">
+      <Popover.Content align="start" aria-label={t('history', 'Conversations')} className="w-80">
         <nav aria-label={t('history', 'Conversations')} className="flex h-112 flex-col gap-2 p-1">
           <ChatBrowser
             filter={PERSONAL}
