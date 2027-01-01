@@ -8,6 +8,7 @@ import { SubagentSessionView } from '../SubagentSessionView';
 import { useTabTitle } from '../useThread';
 import { CanvasLayout } from './CanvasLayout';
 import { ChatHeader } from './ChatHeader';
+import { ChatsMenu } from './ChatsMenu';
 import type { PageChat } from './usePageChat';
 
 /**
@@ -17,14 +18,12 @@ import type { PageChat } from './usePageChat';
 export const ChatArea = ({
   chat,
   pageChat,
-  wide,
-  onShowChats,
+  onBack,
   onDeleted,
 }: {
   chat: AssistantTab;
   pageChat: PageChat;
-  wide: boolean;
-  onShowChats: () => void;
+  onBack: (() => void) | null;
   onDeleted: (threadId: string) => void;
 }) => {
   const { t } = useTranslation('assistant');
@@ -53,7 +52,14 @@ export const ChatArea = ({
       <ChatHeader
         info={info}
         employee={employee}
-        onShowChats={wide ? null : onShowChats}
+        start={
+          <ChatsMenu
+            currentId={chat.threadId}
+            onBack={onBack}
+            onNewChat={pageChat.newChat}
+            onDeleted={onDeleted}
+          />
+        }
         onDeleted={onDeleted}
       />
       <Conversation tab={chat} open onPage onThreadId={pageChat.adopt} onGone={pageChat.newChat} />

@@ -137,6 +137,7 @@ export const AppRoutes = () => (
         <Route path="ai-team/new" element={<NewAgentPage />} />
         <Route path="ai-team/:id" element={<AgentPage />} />
         <Route path="channels/:channelId" element={<ChannelPage />} />
+        <Route path="assistant" element={<AssistantPage />} />
       </Route>
       <Route path="contacts/*" element={<ContactsRoutes notFound={<NotFoundPage />} />} />
       <Route path="products/*" element={<ProductsRoutes notFound={<NotFoundPage />} />} />
@@ -148,7 +149,6 @@ export const AppRoutes = () => (
       <Route path="reports/*" element={<ReportsRoutes />} />
       <Route path="objects/*" element={<ObjectsRoutes />} />
       <Route path="settings/*" element={<SettingsRoutes />} />
-      <Route path="assistant" element={<AssistantPage />} />
       <Route path="notifications" element={<NotificationsPage />} />
       <Route path="notifications/:source" element={<NotificationsPage />} />
       <Route path="*" element={<PluginRoutes />} />
