@@ -173,6 +173,49 @@ describe('what the assistant changed and can take back', { timeout: 120_000 }, (
     });
   });
 
+  /** A broadcast's schedule, which the assistant changes to weekly: a PUT takes all of it. */
+  const madeWeekly = async (rule: { interval: number; maxRuns?: number }) => {
+    const { id } = await t.owner().broadcasts.create({ name: 'News', channel: 'email' });
+    const base = { id, at: '09:00', startsOn: '2099-01-01', ...rule };
+
+    const before = await t.owner().broadcastSchedules.save({ ...base, frequency: 'day' });
+
+    const { threadId } = await askFor([
+      {
+        procedure: 'broadcastSchedules.save',
+        input: { ...base, frequency: 'week', weekdays: [1] },
+      },
+    ]);
+
+    expect(await t.owner().broadcastSchedules.get({ id })).toMatchObject({ frequency: 'week' });
+
+    return { id, base, before, threadId };
+  };
+
+  it('puts back the whole of what was replaced', async () => {
+    const { id, before, threadId } = await madeWeekly({ interval: 2, maxRuns: 5 });
+
+    expect(await undo(threadId)).toEqual({ undone: 1, failed: [] });
+
+    const now = await t.owner().broadcastSchedules.get({ id });
+
+    expect(now).toEqual({ ...before, updatedAt: now?.updatedAt });
+  });
+
+  it('replaces nothing that someone set since, in any part of it', async () => {
+    const { id, base, threadId } = await madeWeekly({ interval: 2 });
+
+    await t
+      .owner()
+      .broadcastSchedules.save({ ...base, frequency: 'week', weekdays: [1], maxRuns: 3 });
+
+    expect(await undo(threadId)).toMatchObject({
+      undone: 0,
+      failed: [{ reason: 'Someone changed it since, so it stays as it is' }],
+    });
+    expect(await t.owner().broadcastSchedules.get({ id })).toMatchObject({ maxRuns: 3 });
+  });
+
   it('says which removed record could not come back, and tries only that one again', async () => {
     const removed = await Promise.all(
       ['first', 'second'].map((name) =>

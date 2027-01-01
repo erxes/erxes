@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useSession } from '~/modules/auth/session';
 import { userText } from './messageWords';
 import { OUTGOING, type TranscriptMessage, type transcriptOf } from './transcriptRows';
-import { type WaitingMessage, waitingKey } from './waitingMessages';
+import { isBy, type WaitingMessage, waitingKey } from './waitingMessages';
 
 type Transcript = Pick<ReturnType<typeof transcriptOf>, 'messages' | 'running' | 'waiting'>;
 
@@ -24,8 +24,11 @@ const heldIn = ({ messages, waiting }: Transcript) => [
  */
 export const useOutgoing = (transcript: Transcript, watchFailed: boolean) => {
   const { user } = useSession();
-  /** The send whose message came in: it may leave again, taken back before the reply read it. */
-  const [settled, setSettled] = useState(0);
+  /**
+   * The send whose message came in, and what the chat calls it. It is found once: the message may
+   * leave again, taken back before the reply read it, and a later one may say the same.
+   */
+  const [settled, setSettled] = useState<{ at: number; id: string } | null>(null);
 
   const held = heldIn(transcript);
 
@@ -38,13 +41,18 @@ export const useOutgoing = (transcript: Transcript, watchFailed: boolean) => {
   const { context } = send;
   const words = send.variables && userText(send.variables.message.parts);
 
+  const isIn = settled?.at === send.submittedAt;
+
   // Another message may come in, or leave, while this one is on its way.
-  const came = context ? held.filter(({ id }) => !context.before.has(id)) : [];
+  const came =
+    context && !isIn
+      ? held.filter(({ id, parts }) => !context.before.has(id) && isBy(user.id, parts))
+      : [];
 
   const arrived =
     came.find(({ parts }) => userText(parts) === words) ?? (send.isSuccess ? came[0] : undefined);
 
-  if (arrived && settled !== send.submittedAt) setSettled(send.submittedAt);
+  if (arrived) setSettled({ at: send.submittedAt, id: arrived.id });
 
   const withSender = (parts: AssistantMessagePart[]): AssistantMessagePart[] => [
     // The server adds the sender as it takes the message.
@@ -59,13 +67,12 @@ export const useOutgoing = (transcript: Transcript, watchFailed: boolean) => {
     parts: withSender(parts),
   });
 
-  const outgoing =
-    arrived || settled === send.submittedAt ? undefined : send.variables?.message.parts;
+  const outgoing = arrived || isIn ? undefined : send.variables?.message.parts;
 
   return {
     send,
     /** What the chat calls the message sent last, once it came in. */
-    arrivedAs: arrived?.id,
+    arrivedAs: isIn ? settled.id : undefined,
     /** The chat with the message on its way, or with `asked`, one about to be sent. */
     shown: (asked: AssistantMessagePart[] | undefined) => {
       const parts = asked ?? outgoing;

@@ -39,12 +39,14 @@ export const waitingIn = (docs: Readonly<Record<string, unknown>>): WaitingMessa
 
 const Sent = z.object({ type: z.literal('data-sender'), data: z.object({ id: z.string() }) });
 
-/** The words of the waiting messages a member wrote; a message that names no one is theirs. */
+/** Whether a member wrote a message; one that names no one is theirs. */
+export const isBy = (userId: string, parts: AssistantMessagePart[]) =>
+  parts.every((part) => (Sent.safeParse(part).data?.data.id ?? userId) === userId);
+
+/** The words of the waiting messages a member wrote. */
 export const wordsBy = (userId: string, waiting: WaitingMessage[]) =>
   waiting
-    .filter(({ parts }) =>
-      parts.every((part) => (Sent.safeParse(part).data?.data.id ?? userId) === userId),
-    )
+    .filter(({ parts }) => isBy(userId, parts))
     .map(({ parts }) => userText(parts))
     .filter(Boolean)
     .join('\n\n');

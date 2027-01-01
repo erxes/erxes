@@ -8,6 +8,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { AssistantTab } from '../assistantState';
 import { stackRows } from './rowLayout';
+import { ASKED, QUESTION, REPLY, RUNNING, waitingDocs } from './sentEntries';
 
 vi.mock('~/modules/auth/session', () => ({
   useCan: () => () => true,
@@ -17,8 +18,6 @@ vi.mock('~/modules/auth/session', () => ({
     permissions: [],
   }),
 }));
-
-const QUESTION = 'Where do our customers come from?';
 
 const server = {
   /** What the chat sent, and the messages it took back. */
@@ -40,22 +39,6 @@ const deliver = (entries: unknown[], docs: unknown) => {
     new TextEncoder().encode(`event: message\ndata: ${JSON.stringify({ value })}\n\n`),
   );
 };
-
-const ASKED = {
-  id: 1,
-  conversationId: 0,
-  kind: 'assistant.user',
-  data: [{ type: 'text', text: QUESTION }],
-};
-
-const REPLY = {
-  id: 2,
-  conversationId: 0,
-  kind: 'pi.assistant',
-  model: [{ role: 'assistant', content: [{ type: 'text', text: 'Mostly from Facebook.' }] }],
-};
-
-const RUNNING = { 'pi.live': { run: { taskId: 'run-1' } } };
 
 const ANSWERS: Record<string, () => Response> = {
   '/core/v1/plugins': () => Response.json({ data: [] }),
@@ -267,13 +250,6 @@ describe('the first message of a chat', () => {
   });
 });
 
-const waitingDocs = (mode: string, text: string, id = 5) => ({
-  ...RUNNING,
-  'pi.inbox': {
-    items: [{ id, mode, entry: { kind: 'assistant.user', data: [{ type: 'text', text }] } }],
-  },
-});
-
 const replying = async () => {
   const { chat } = await sendFirst();
 
@@ -371,5 +347,13 @@ describe('a message sent while it replies', () => {
     // It starts no reply of its own either.
     server.held = false;
     await vi.waitFor(() => expect(server.stopped).toBe(3));
+
+    // The same words queued from elsewhere are another message, which comes back too.
+    await act(async () => deliver([ASKED], RUNNING));
+    await vi.waitFor(() => expect(buttonOf(chat, 'Take back')).toBeUndefined());
+    await act(async () => deliver([ASKED], waitingDocs('followUp', 'Then a summary', 8)));
+    await vi.waitFor(() => expect(buttonOf(chat, 'Take back')).toBeDefined());
+    await press(chat, 'Stop');
+    expect(chat.querySelector('textarea')?.value).toBe('Then a summary\n\nThen a summary');
   });
 });

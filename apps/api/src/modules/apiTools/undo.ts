@@ -90,7 +90,10 @@ const fieldBefore = (field: unknown, sent: unknown, before: unknown, after: unkn
   return { before: at(was), after: at(is), inPart };
 };
 
-/** An edit goes back to what its record held, in every field it takes that changed with it. */
+/**
+ * An edit goes back to what its record held, in every field it takes that changed with it. A PUT
+ * replaces the rest too: what it sent goes along, and an edit of any field it takes stops the undo.
+ */
 const edited = async ({ entry, input, routes, read }: Change): Promise<Plan | null> => {
   const reader =
     entry.method === 'PATCH' || entry.method === 'PUT'
@@ -107,14 +110,18 @@ const edited = async ({ entry, input, routes, read }: Change): Promise<Plan | nu
   if (!before || sent.some((key) => !(key in before))) return null;
 
   const taken = takenBy(entry);
+  const replaces = entry.method === 'PUT';
 
   return async () => {
     const after = rowOf(await read(reader.name, place));
 
     if (!after) return null;
 
-    const fields = Object.keys(taken)
-      .filter((key) => !names.includes(key) && key in before && key in after)
+    const shown = Object.keys(taken).filter(
+      (key) => !names.includes(key) && key in before && key in after,
+    );
+
+    const fields = shown
       .filter((key) => !isDeepStrictEqual(before[key], after[key]))
       .map((key) => [key, fieldBefore(taken[key], input[key], before[key], after[key])] as const);
 
@@ -125,7 +132,7 @@ const edited = async ({ entry, input, routes, read }: Change): Promise<Plan | nu
         {
           procedure: entry.name,
           input: {
-            ...addressed(entry, valuesIn(entry, input)),
+            ...(replaces ? input : addressed(entry, valuesIn(entry, input))),
             ...Object.fromEntries(fields.map(([key, value]) => [key, value.before])),
           },
         },
@@ -133,7 +140,10 @@ const edited = async ({ entry, input, routes, read }: Change): Promise<Plan | nu
       expected: {
         procedure: reader.name,
         input: place,
-        fields: Object.fromEntries(fields.map(([key, value]) => [key, value.after])),
+        fields: {
+          ...(replaces && heldIn(after, shown)),
+          ...Object.fromEntries(fields.map(([key, value]) => [key, value.after])),
+        },
         inPart: fields.flatMap(([key, value]) => (value.inPart ? [key] : [])),
       },
     };
