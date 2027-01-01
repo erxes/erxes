@@ -6,7 +6,6 @@ import {
   ROOT_CONVERSATION_ID,
   type SubmissionId,
 } from '@earendil-works/pi-durable';
-import { ORPCError } from '@orpc/server';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { fixedWindow } from '~/http/rateLimit';
@@ -31,12 +30,18 @@ const countRun = async (orgId: string) => {
   }
 };
 
-/** Someone stopped the run: it has no answer, and nobody waits to hear why. */
-export class RunStopped extends ORPCError<'AGENT_RUN_FAILED', undefined> {
-  constructor() {
-    super('AGENT_RUN_FAILED', { status: 502, message: 'It was stopped.', defined: true });
-  }
-}
+const stopped = new WeakSet();
+
+/** Someone stopped the run: it has no answer, and nobody waits to hear why (`wasStopped`). */
+export const runStopped = () => {
+  const error = fail('AGENT_RUN_FAILED', 'It was stopped.');
+
+  stopped.add(error);
+
+  return error;
+};
+
+export const wasStopped = (error: unknown) => error instanceof Error && stopped.has(error);
 
 type Root = Awaited<ReturnType<Harness['root']>>;
 
@@ -95,7 +100,7 @@ export const askAgentRun = (
     const submission = await root.submit(input, BACKGROUND_CONTEXT);
     const settled = await submission.wait(BACKGROUND_CONTEXT);
 
-    if (settled.status !== 'done' && settled.reason === 'aborted') throw new RunStopped();
+    if (settled.status !== 'done' && settled.reason === 'aborted') throw runStopped();
 
     if (settled.status !== 'done')
       throw fail('AGENT_RUN_FAILED', runFailureText(settled.reason, settled.detail));

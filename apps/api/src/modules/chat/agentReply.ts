@@ -3,7 +3,7 @@ import { type ChatArtifact, chatMembers, type Db, enterScope, withOrg } from '@e
 import { ORPCError } from '@orpc/server';
 import { and, eq } from 'drizzle-orm';
 import { fail } from '~/http/errors';
-import { RunStopped } from '~/modules/agents/agentRun';
+import { wasStopped } from '~/modules/agents/agentRun';
 import { MEMBER_ENTRY } from '~/modules/assistant/names';
 import { AskedPayload, askedMessage, filesOf, task, transcript } from './askedMessage';
 import { chatWriter } from './agentMessages';
@@ -87,7 +87,7 @@ const answerOf = async (
       replyId: `${done.threadId}:${done.answeredBy}`,
     }),
     (error: unknown) => {
-      if (error instanceof RunStopped) return null;
+      if (wasStopped(error)) return null;
 
       if (error instanceof ORPCError)
         return { body: `I couldn't do that: ${error.message}`, artifacts: [] };

@@ -3,6 +3,7 @@ import { MEMORY_MAX } from '@erxes/core-contract/agentMemory';
 import { MemoryContent, MemoryKey, type MemoryNote } from '@erxes/core-contract/memoryNote';
 import { withOrg } from '@erxes/core-db';
 import { z } from 'zod';
+import { lockKeys } from '~/lib/locks';
 import { describeError, refusal } from '~/modules/apiTools/results';
 import { agentTool } from '../tool';
 import {
@@ -116,6 +117,8 @@ const writeTools = (setup: MemorySetup) => [
       if (!(await enabledNow(setup))) return MEMORY_OFF;
 
       return withOrg(setup.orgId, async (tx): Promise<MemoryNote> => {
+        await lockKeys(tx, [`memory:${setup.ownerId}:${setup.customerId}:${key}`]);
+
         const before = await memoryUnder(tx, setup, key);
         const row = await saveMemory(tx, setup, { key, content }, 'agent');
 

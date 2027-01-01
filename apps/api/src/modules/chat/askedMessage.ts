@@ -2,11 +2,13 @@ import {
   ASSISTANT_FILE_TYPES,
   ASSISTANT_FILES_MAX,
   type AssistantAttachment,
+  assistantFileLimitMb,
 } from '@erxes/core-contract';
 import { chatChannels, chatMessages, type Db, files, users } from '@erxes/core-db';
-import { and, desc, eq, gt, inArray, isNull, lte, notExists, or } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lte, notExists, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { MB } from '~/modules/assistant/attachments';
 import { visibleChannel } from './channelRows';
 import { answeringAgents } from './settings.service';
 
@@ -60,7 +62,7 @@ export const askedMessage = async (tx: Db, { messageId, agentId }: AskedPayload)
   return { ...row, channel };
 };
 
-/** The message's files the AI employee can read: pictures, documents and text. */
+/** The message's files the AI employee can read: pictures, documents and text that aren't too big. */
 export const filesOf = async (tx: Db, { fileIds }: Asked): Promise<AssistantAttachment[]> => {
   if (!fileIds.length) return [];
 
@@ -70,7 +72,9 @@ export const filesOf = async (tx: Db, { fileIds }: Asked): Promise<AssistantAtta
     .where(and(inArray(files.id, fileIds), inArray(files.contentType, [...ASSISTANT_FILE_TYPES])))
     .limit(ASSISTANT_FILES_MAX);
 
-  return rows.toSorted((a, b) => fileIds.indexOf(a.id) - fileIds.indexOf(b.id));
+  return rows
+    .filter((file) => file.size <= assistantFileLimitMb(file.contentType) * MB)
+    .toSorted((a, b) => fileIds.indexOf(a.id) - fileIds.indexOf(b.id));
 };
 
 export type Asked = NonNullable<Awaited<ReturnType<typeof askedMessage>>>;
@@ -79,7 +83,7 @@ const answers = alias(chatMessages, 'chat_answers');
 
 /**
  * The AI employee hasn't answered since the line, so its own thread lacks it. What its workflows
- * post is no answer: the thread doesn't know of it.
+ * post is no answer, nor is word that it couldn't: only an answer names the thread's reply.
  */
 const unansweredBy = (client: Db, agentId: string) =>
   notExists(
@@ -90,7 +94,7 @@ const unansweredBy = (client: Db, agentId: string) =>
         and(
           eq(answers.channelId, chatMessages.channelId),
           eq(answers.userId, agentId),
-          isNull(answers.automationId),
+          isNotNull(answers.externalId),
           gt(answers.createdAt, chatMessages.createdAt),
         ),
       ),

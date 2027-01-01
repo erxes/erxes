@@ -75,6 +75,7 @@ describe('a message sent while the assistant replies', () => {
     const { threadId, messageId } = await addWhileBusy('followUp');
 
     await expect(t.member().assistant.withdraw({ id: threadId, messageId })).rejects.toMatchObject({
+      status: 404,
       code: 'NOT_FOUND',
     });
     await expect(t.owner().assistant.withdraw({ id: threadId, messageId })).resolves.toEqual({

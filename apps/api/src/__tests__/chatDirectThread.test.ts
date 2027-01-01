@@ -87,6 +87,7 @@ describe('the thread behind a direct chat with an AI employee', { timeout: 120_0
       JSON.stringify({ type: 'data-chat', data: { messageId: asked.id } }),
     );
     await expect(t.member().assistant.entries({ id, limit: 50 })).rejects.toMatchObject({
+      status: 404,
       code: 'NOT_FOUND',
     });
 
@@ -98,7 +99,7 @@ describe('the thread behind a direct chat with an AI employee', { timeout: 120_0
         threadId: id,
         message: { parts: [{ type: 'text', text: 'Here instead' }] },
       }),
-    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    ).rejects.toMatchObject({ status: 403, code: 'NOT_ALLOWED' });
   });
 
   it('reads a message sent while it works, and answers both once', async () => {
