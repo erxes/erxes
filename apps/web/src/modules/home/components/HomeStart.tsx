@@ -5,9 +5,9 @@ import type { ComposerMessage } from '~/modules/assistant/Composer';
 import { useGreeting } from '~/lib/useGreeting';
 import { useEmployees } from '../useEmployees';
 import { HomeAsk } from './HomeAsk';
-import { HomeNeeds } from './HomeNeeds';
+import { HomeInbox } from './HomeInbox';
 
-/** Home before a chat: a face that says hello, a box to ask, and nothing else to read. */
+/** Home before a chat: a face that says hello, a box to ask, and what waits for the member. */
 export const HomeStart = ({
   onAsk,
 }: {
@@ -39,7 +39,7 @@ export const HomeStart = ({
           onSend={(message) => onAsk(message, picked?.id)}
         />
       )}
-      <HomeNeeds />
+      <HomeInbox />
     </div>
   );
 };

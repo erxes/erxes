@@ -18,6 +18,7 @@ import { paths } from '~/lib/paths';
 import { useTeamAgent } from '~/modules/settings/agents/useTeamAgent';
 import { LiveDot } from './AgentSteps';
 import { PermissionLabel } from './Escalation';
+import { WordsForm } from './WordsForm';
 
 // Its parser is heavy, and Home draws works on a cold visit.
 const Markdown = lazy(async () => ({ default: (await import('../Markdown')).Markdown }));
@@ -123,6 +124,14 @@ export const WorkQuestion = ({ work, t }: { work: AssistantWork; t: WorkT }) => 
         ))}
         <WorkActions work={work} t={t} />
       </div>
+      {work.canAnswer && (
+        <WordsForm
+          label={t('own-words', 'Or answer in your own words')}
+          send={t('answer', 'Answer')}
+          busy={answer.isPending}
+          onSend={(option) => answer.mutate({ id: work.id, option })}
+        />
+      )}
       {!work.canAnswer && work.question.permission && (
         <p className="flex items-center gap-1 text-xs text-muted-foreground">
           <IconLock aria-hidden className="size-3" />

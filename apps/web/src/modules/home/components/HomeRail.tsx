@@ -10,11 +10,10 @@ import { useCan } from '~/modules/auth/session';
 import { useNavApps } from '~/modules/navigation/apps';
 import { useAppTabs } from '~/modules/navigation/useAppTabs';
 import { useMayOpenIntegrations } from '~/modules/settings/integrations/catalog';
-import { useCurrentWorks } from '~/modules/assistant/works/useGivenWorks';
 import { useAgents } from '~/modules/settings/agents/useTeamAgent';
 import { HOME_NS } from '../i18n';
-import { needsMember } from '../needsMember';
 import { useEmployees, useStateCaption } from '../useEmployees';
+import { useInbox } from '../useInbox';
 import { RailChannels } from './RailChannels';
 import { WorkingSubagents } from './WorkingSubagents';
 
@@ -33,8 +32,8 @@ const Personal = () => {
   const { t } = useTranslation(HOME_NS);
   const { pathname } = useLocation();
   const chats = useCan()('assistant.chat');
-  const works = useCurrentWorks().data ?? [];
-  const waiting = works.filter(needsMember).length;
+  const { needs, failures } = useInbox();
+  const waiting = needs.length + failures.length;
 
   return (
     <Sidebar.Group variant="flush">

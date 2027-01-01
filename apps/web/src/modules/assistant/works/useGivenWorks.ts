@@ -22,6 +22,19 @@ export const useCurrentWorks = () =>
     ),
   );
 
+/** What waits for the member: questions, works that could not finish, and how the others ended. */
+export const useInboxWorks = () =>
+  useEveryPage(
+    useInfiniteQuery(
+      orpc.assistantWorks.given.infiniteOptions({
+        ...forwardPaging(100, { keepPages: true }),
+        input: (page) => ({ ...page, status: 'needs_you,blocked,done,partial', inbox: true }),
+        select: rowsOf,
+        ...liveOptions(['inbox']),
+      }),
+    ),
+  );
+
 /** The latest works that need nothing from the member. */
 export const useLatestWorks = () =>
   useQuery(

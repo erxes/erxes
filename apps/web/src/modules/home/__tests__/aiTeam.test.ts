@@ -109,6 +109,7 @@ const ANSWERS: Record<string, (asked: URLSearchParams) => unknown> = {
       server.works.filter((work) => asked.get('status')?.split(',').includes(work.status) ?? true),
       asked,
     ),
+  '/core/v1/notifications': (asked) => pageOf([], asked),
   '/core/v1/automations': () => ({
     data: [routine('r1', 'active'), routine('r2', 'active'), routine('r3', 'draft')],
   }),
@@ -306,7 +307,7 @@ const labelled = (page: Element, name: string) =>
   page.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
 
 describe('Home', () => {
-  it('asks the assistant first, and opens what waits for the member on a click', async () => {
+  it('asks the assistant first, and lists what waits for the member under the box', async () => {
     const { HomePage } = await import('../HomePage');
 
     server.works = [...WORKS, workOf('user-12', 'done')];
@@ -316,12 +317,13 @@ describe('Home', () => {
     expect(pressed(page)).toEqual(['Ask Assistant']);
     expect(page.querySelector('textarea')?.placeholder).toBe('Ask anything');
 
-    const waiting = page.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    const rowsUnder = (label: string) =>
+      [...page.querySelectorAll(`section[aria-label="${label}"] li`)].map((row) => row.textContent);
 
-    expect(page.querySelector('li')).toBeNull();
-    act(() => waiting?.click());
-    expect(page.querySelectorAll('li')).toHaveLength(1);
-    expect(page.querySelector('li')?.textContent).toContain('user-9');
+    expect(rowsUnder('Needs you')).toEqual([expect.stringContaining('user-9')]);
+    await vi.waitFor(() =>
+      expect(rowsUnder('Finished')).toEqual([expect.stringContaining('user-12')]),
+    );
   });
 
   it('asks the AI employee whose face is picked, and says the team sees the chat', async () => {

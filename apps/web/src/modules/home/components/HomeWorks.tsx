@@ -1,12 +1,8 @@
 import type { AssistantWorkGiven } from '@erxes/core-contract';
-import { IconArrowUpRight, IconCheck, IconCircleCheck } from '@tabler/icons-react';
-import { RelativeDateDisplay } from 'erxes-ui';
+import { IconCheck, IconCircleCheck } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { AgentBloub, agentAppearance } from '~/modules/assistant/AgentBloub';
-import { useCurrentWorks, useLatestWorks } from '~/modules/assistant/works/useGivenWorks';
-import { WorkOutcome, WorkQuestion, WorkStatus } from '~/modules/assistant/works/WorkParts';
+import { useInboxWorks, useLatestWorks } from '~/modules/assistant/works/useGivenWorks';
 import { HOME_NS } from '../i18n';
 import { needsMember } from '../needsMember';
 import { type Employee, useEmployees } from '../useEmployees';
@@ -15,69 +11,7 @@ import {
   DashboardWidgetEmptyState,
   DashboardWidgetListSkeleton,
 } from './DashboardWidgetCard';
-
-interface WorkProps {
-  work: AssistantWorkGiven;
-  employees: Employee[];
-}
-
-/** Who works on which record, and the way to it. */
-const WorkHead = ({ work, employees }: WorkProps) => {
-  const { t } = useTranslation(HOME_NS);
-  const { t: workT } = useTranslation('common', { keyPrefix: 'assistant-work' });
-  const employee = employees.find((row) => row.id === work.agentId);
-
-  return (
-    <div className="flex min-w-0 items-start gap-3 @sm:items-center">
-      <AgentBloub
-        appearance={employee?.look ?? agentAppearance()}
-        size="sm"
-        dot={work.status === 'working' ? 'working' : null}
-      />
-      {/* In a narrow tile the state goes under the names, which then have the width to show the time. */}
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 @sm:flex-row @sm:items-center @sm:gap-3">
-        <div className="flex w-full min-w-0 flex-col @sm:flex-1">
-          <span className="truncate text-sm font-medium text-foreground">
-            {work.recordName ?? work.agentName}
-          </span>
-          <span className="truncate text-xs text-muted-foreground">
-            {work.agentName}
-            <span aria-hidden> · </span>
-            <RelativeDateDisplay value={work.updatedAt}>
-              <RelativeDateDisplay.Value value={work.updatedAt} />
-            </RelativeDateDisplay>
-          </span>
-        </div>
-        {/* A question under it says by itself that it waits for an answer. */}
-        {work.status !== 'needs_you' && <WorkStatus work={work} t={workT} />}
-      </div>
-      {work.link?.startsWith('/') && (
-        <Link
-          to={work.link}
-          aria-label={t('work.open')}
-          className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:shadow-focus"
-        >
-          <IconArrowUpRight aria-hidden className="size-4" />
-        </Link>
-      )}
-    </div>
-  );
-};
-
-export const NeedsRow = ({ work, employees }: WorkProps) => {
-  const { t } = useTranslation('common', { keyPrefix: 'assistant-work' });
-
-  return (
-    <li className="flex flex-col gap-3 p-4">
-      <WorkHead work={work} employees={employees} />
-      {work.status === 'needs_you' ? (
-        <WorkQuestion work={work} t={t} />
-      ) : (
-        <WorkOutcome work={work} t={t} />
-      )}
-    </li>
-  );
-};
+import { InboxRow, WorkHead, type WorkProps } from './WorkRows';
 
 const LatestRow = ({ work, employees }: WorkProps) => (
   <li className="px-4 py-3 transition-colors hover:bg-foreground/[0.025]">
@@ -188,7 +122,7 @@ const WorksCard = ({
 /** What AI employees wait for the member with: a question to answer, or work they could not finish. */
 export const HomeNeedsYou = () => {
   const { t } = useTranslation(HOME_NS);
-  const { data, isPending, isError } = useCurrentWorks();
+  const { data, isPending, isError } = useInboxWorks();
   const latest = useLatestWorks();
   const { employees } = useEmployees();
   const recent = (latest.data ?? []).filter((work) => !needsMember(work));
@@ -199,7 +133,7 @@ export const HomeNeedsYou = () => {
       counted
       highlight
       works={{ data: data?.filter(needsMember), isPending, isError }}
-      Row={NeedsRow}
+      Row={InboxRow}
       empty={<AllClear recent={recent} employees={employees} />}
     />
   );

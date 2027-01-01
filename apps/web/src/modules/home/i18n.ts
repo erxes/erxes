@@ -90,6 +90,11 @@ const en = {
     'needs-explainer': 'When an AI employee has a question or needs sign-off, it pauses here.',
     'recent-heading': 'Recently handled',
   },
+  inbox: {
+    finished: 'Finished',
+    dismiss: 'Dismiss',
+    'show-all': 'Show all {{count}}',
+  },
   team: {
     'default-brief': 'Dedicated AI teammate ready to chat or run scheduled routines.',
     'ready-hint': 'Click to chat or add a routine',
@@ -182,6 +187,11 @@ const mn: typeof en = {
     hire: 'Ажилд авах',
     'needs-explainer': 'AI ажилтанд асуулт гарах эсвэл баталгаажуулалт хэрэгтэй үед энд зогсдог.',
     'recent-heading': 'Сүүлд гүйцэтгэсэн',
+  },
+  inbox: {
+    finished: 'Дууссан',
+    dismiss: 'Хаах',
+    'show-all': 'Бүгдийг харах ({{count}})',
   },
   team: {
     'default-brief': 'Чатлах эсвэл тогтмол ажил гүйцэтгэхэд бэлэн AI ажилтан.',
