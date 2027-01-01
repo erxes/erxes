@@ -18,7 +18,7 @@ import { useCan } from '~/modules/auth/session';
 import { AppConnect } from '../assistant/connectors/AppConnect';
 import { CustomMcpButton } from '../assistant/connectors/CustomMcpButton';
 import { SignInReturned } from '../assistant/connectors/SignInReturned';
-import { useMayOpenIntegrations } from './catalog';
+import { useMayOpenIntegrations } from './useMayOpenIntegrations';
 import { ConnectedSection, NothingConnected } from './ConnectedSection';
 import { FeatureHoldings } from './FeatureHoldings';
 import { type View, ViewRail, ViewSelect } from './IntegrationViews';

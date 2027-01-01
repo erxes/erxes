@@ -1,5 +1,5 @@
 import { AssistantArtifact, AssistantPageAction } from '@erxes/core-contract';
-import { MemoryNote } from '@erxes/core-contract/agentMemory';
+import { MemoryNote } from '@erxes/core-contract/memoryNote';
 import { z } from 'zod';
 
 /** callApi's answer for a change the member decides on. */

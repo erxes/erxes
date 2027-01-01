@@ -1,4 +1,4 @@
-import type { MemoryNote } from '@erxes/core-contract/agentMemory';
+import type { MemoryNote } from '@erxes/core-contract/memoryNote';
 import { IconBrain } from '@tabler/icons-react';
 import { Button, cn } from 'erxes-ui';
 import { use, useState } from 'react';

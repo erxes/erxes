@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 import { usePlan } from '~/modules/saas/usePlan';
-import { useMayOpenIntegrations } from '../integrations/catalog';
+import { useMayOpenIntegrations } from '../integrations/useMayOpenIntegrations';
 
 export const useSettingsAssistantPaths = (): { name: string; to: string; icon: Icon }[] => {
   const { t } = useTranslation('common', { keyPrefix: 'sidebar' });

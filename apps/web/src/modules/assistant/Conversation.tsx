@@ -16,7 +16,7 @@ import {
 import { CompactWelcome } from './CompactWelcome';
 import { Composer, type ComposerBlock } from './Composer';
 import { useFileDrop } from './useFileDrop';
-import { DropOverlay } from './ComposerAttachments';
+import { DropOverlay } from './DropOverlay';
 import { usePageContext } from './PageContextChip';
 import { ChangesContext } from './changes/useChanges';
 import { SharedChatContext, useChatEmployee, useChatSharing } from './sharedChat';

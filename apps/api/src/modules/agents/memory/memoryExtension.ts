@@ -1,10 +1,6 @@
 import { section } from '@earendil-works/pi-durable';
-import {
-  MEMORY_MAX,
-  MemoryContent,
-  MemoryKey,
-  type MemoryNote,
-} from '@erxes/core-contract/agentMemory';
+import { MEMORY_MAX } from '@erxes/core-contract/agentMemory';
+import { MemoryContent, MemoryKey, type MemoryNote } from '@erxes/core-contract/memoryNote';
 import { withOrg } from '@erxes/core-db';
 import { z } from 'zod';
 import { describeError, refusal } from '~/modules/apiTools/results';

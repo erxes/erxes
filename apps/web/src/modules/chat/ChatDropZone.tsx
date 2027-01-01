@@ -6,7 +6,7 @@ import {
   useLayoutEffect,
   useState,
 } from 'react';
-import { DropOverlay } from '~/modules/assistant/ComposerAttachments';
+import { DropOverlay } from '~/modules/assistant/DropOverlay';
 import { useFileDrop } from '~/modules/assistant/useFileDrop';
 
 type Attach = (files: File[]) => void;

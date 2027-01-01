@@ -10,8 +10,6 @@ export const PickedParts = ({
 }) => {
   const { t } = useTranslation('chat');
 
-  if (!picker.items.length) return null;
-
   return (
     <ul
       aria-label={t('sections-to-send', 'Parts of the page to send')}

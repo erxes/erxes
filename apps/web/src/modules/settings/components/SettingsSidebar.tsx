@@ -38,7 +38,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useCan } from '~/modules/auth/session';
 import { usePluginSettingsLinks } from '~/modules/plugins/pluginSettingsLinks';
 import { usePlan } from '~/modules/saas/usePlan';
-import { useMayOpenIntegrations } from '../integrations/catalog';
+import { useMayOpenIntegrations } from '../integrations/useMayOpenIntegrations';
 import { useSettingsAssistantPaths } from './assistantPaths';
 import { useSettingsDataModelPaths } from './dataModelPaths';
 import { settingsReturnTo } from './settingsReturn';

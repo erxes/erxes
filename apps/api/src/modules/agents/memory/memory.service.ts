@@ -1,5 +1,6 @@
 import type { MemoryInput } from '@erxes/core-contract/agentMemory';
-import { MEMORIES_LISTED_MAX, MEMORY_MAX, MemoryKey } from '@erxes/core-contract/agentMemory';
+import { MEMORIES_LISTED_MAX, MEMORY_MAX } from '@erxes/core-contract/agentMemory';
+import { MemoryKey } from '@erxes/core-contract/memoryNote';
 import { agentMemories, customers, type Db, newId } from '@erxes/core-db';
 import type { MEMORY_OWNER_KINDS, MEMORY_SOURCES } from '@erxes/core-db/assistantEnums';
 import type { z } from 'zod';

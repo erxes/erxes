@@ -5,7 +5,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
-import { useMayOpenIntegrations } from '../../integrations/catalog';
+import { useMayOpenIntegrations } from '../../integrations/useMayOpenIntegrations';
 import { ConnectorSection } from './ConnectorSection';
 import { SignInReturned } from './SignInReturned';
 import { useConnectors } from './useConnectors';

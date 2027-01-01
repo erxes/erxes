@@ -5,7 +5,7 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { Id, isoDate } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
-import { MEMORY_CONTENT_MAX } from './memoryLimits';
+import { MemoryContent, MemoryKey } from './memoryNote';
 import { SKILL_NAME } from './skillNames';
 
 export const MEMORY_MAX = 100;
@@ -13,13 +13,6 @@ export const MEMORY_MAX = 100;
 export const SKILLS_MAX = 50;
 
 export const MEMORIES_LISTED_MAX = 1000;
-
-export const MemoryKey = z
-  .string()
-  .trim()
-  .regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, 'lower case letters, digits, - and _');
-
-export const MemoryContent = z.string().trim().min(1).max(MEMORY_CONTENT_MAX);
 
 export const SkillName = z.string().trim().regex(SKILL_NAME, 'lower case letters, digits and -');
 
@@ -45,20 +38,6 @@ export const AgentMemory = createSelectSchema(agentMemories, {
   .extend({ customerName: z.string().nullable() });
 
 export type AgentMemory = z.infer<typeof AgentMemory>;
-
-/** What an agent's remember and forget answer: the chat shows it as a row the member can undo. */
-export const MemoryNote = z.object({
-  ok: z.literal(true),
-  /** The fact's id; null when it was forgotten. */
-  id: Id.nullable(),
-  key: MemoryKey,
-  /** What it remembers now; null when it was forgotten. */
-  content: MemoryContent.nullable(),
-  /** What it remembered under the key before; null when that was nothing. */
-  before: MemoryContent.nullable(),
-});
-
-export type MemoryNote = z.infer<typeof MemoryNote>;
 
 export const AgentSkill = createSelectSchema(agentSkills, {
   id: Id,

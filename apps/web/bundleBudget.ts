@@ -18,6 +18,7 @@ const BUDGET_KB: Record<string, number> = {
   'chat/ChannelPage': 775,
   'contacts/ContactsRoutes': 855,
   'dataExtensions/records/ObjectsRoutes': 780,
+  'home/AiTeamPage': 760,
   'home/HomePage': 780,
   'home/HomeShell': 755,
   'notifications/NotificationsPage': 760,

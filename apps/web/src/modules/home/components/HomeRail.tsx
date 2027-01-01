@@ -9,7 +9,7 @@ import { AssistantAvatar } from '~/modules/assistant/AssistantAvatar';
 import { useCan } from '~/modules/auth/session';
 import { useNavApps } from '~/modules/navigation/apps';
 import { useAppTabs } from '~/modules/navigation/useAppTabs';
-import { useMayOpenIntegrations } from '~/modules/settings/integrations/catalog';
+import { useMayOpenIntegrations } from '~/modules/settings/integrations/useMayOpenIntegrations';
 import { useAgents } from '~/modules/settings/agents/useTeamAgent';
 import { HOME_NS } from '../i18n';
 import { useEmployees, useStateCaption } from '../useEmployees';

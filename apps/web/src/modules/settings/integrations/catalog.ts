@@ -7,7 +7,6 @@ import { orpc } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
 import type { TIntegrationTab } from 'erxes-ui';
-import { useCan } from '~/modules/auth/session';
 import { usePlugins } from '~/modules/plugins/usePlugins';
 import { initialMark, logoOf, packageUiOf } from './logos';
 
@@ -66,17 +65,6 @@ const joinHosts = (all: Listed[]) => {
 /** The tab of its host's page a joined integration's `tab` shows in. */
 export const joinedTab = (joined: Pick<Listed, 'slug'>, tab: string) =>
   tab.startsWith(`${joined.slug}.`) ? tab : `${joined.slug}.${tab}`;
-
-export const useMayOpenIntegrations = () => {
-  const can = useCan();
-
-  return (
-    can('integrations.manage') ||
-    can('payments.manage') ||
-    can('assistant.manage') ||
-    can('ebarimt.view')
-  );
-};
 
 export const useIntegrations = () => {
   const { plugins, loading } = usePlugins();
