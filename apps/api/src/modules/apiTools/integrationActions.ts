@@ -1,5 +1,6 @@
 import { type Db, newId } from '@erxes/core-db';
 import { z } from 'zod';
+import { checked, filledInput } from '~/modules/automations/actions/context';
 import { connectedIntegrations, INTEGRATION_ACTIONS } from '~/modules/integrations/actions';
 import { INTEGRATIONS } from '~/modules/integrations/registry';
 import { type ApiProcedure, inputSchemaOf } from './catalog';
@@ -52,7 +53,7 @@ export const integrationProcedures = async (client: Db): Promise<IntegrationProc
       changes: !action.reads,
       asks: action.reads ? null : 'outside',
       creates: false,
-      accepts: (input) => action.input.safeParse(input).success,
+      check: (input) => void checked(action.input, filledInput({ input })),
       denied: false,
     }));
   });

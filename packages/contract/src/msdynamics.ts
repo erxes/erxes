@@ -5,7 +5,7 @@ import {
 } from '@erxes/core-db/integrationEnums';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { CursorQuery, cursorPageOf, Id, isoDate } from './common';
+import { asksFirst, CursorQuery, cursorPageOf, Id, isoDate } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 
 const base = oc.errors({
@@ -116,6 +116,7 @@ export const msdynamicsContract = {
       summary: 'Sync from Microsoft Dynamics',
       description:
         'Check again and do `action` for the rows of `codes` it still finds: create or update them in erxes from Microsoft Dynamics, or delete them (archive products, remove categories). Each row on its own: one that fails is in `failed` and the rest go on. The sync is kept in the history. Prices only update and customers are never deleted: 400 INVALID_INPUT otherwise. 409 NOT_CONNECTED, 400 GATEWAY_REFUSED',
+      spec: asksFirst('permanent'),
     })
     .input(
       z
@@ -147,6 +148,7 @@ export const msdynamicsContract = {
       summary: 'Send a failed sales order again',
       description:
         'Queue a failed order to be sent again. An order sent without an answer (`mayExist`) may already be in Microsoft Dynamics: it goes again only with `confirmed`, once someone has looked there. 409 NOT_FAILED when it is not failed, Microsoft Dynamics made it (finish its lines there), or it may exist and `confirmed` is missing',
+      spec: asksFirst('outside'),
     })
     .input(z.object({ invoiceId: Id, confirmed: z.boolean().optional() }))
     .output(MsdOrder),

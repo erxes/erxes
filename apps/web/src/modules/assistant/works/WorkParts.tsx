@@ -127,7 +127,7 @@ export const WorkQuestion = ({ work, t }: { work: AssistantWork; t: WorkT }) => 
             onDecide={(decision) => {
               const option = options[OPTION_AT[decision]];
 
-              if (option) answer.mutate({ id: work.id, option });
+              if (option) answer.mutate({ id: work.id, option, changeId: approval.changeId });
             }}
           >
             <WorkActions work={work} t={t} />

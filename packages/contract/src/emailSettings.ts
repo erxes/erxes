@@ -2,7 +2,7 @@ import { emailSettings } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { isoDate } from './common';
+import { asksFirst, isoDate } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 
 export const EmailSettings = createSelectSchema(emailSettings, {
@@ -156,6 +156,7 @@ export const emailSettingsContract = {
       summary: 'Send a test email',
       description:
         'Send a test email with the saved settings, to me or to `to`, and say how it went. 409 EMAIL_NOT_CONFIGURED when email can’t be delivered',
+      spec: asksFirst('outside'),
     })
     .input(z.object({ to: z.string().trim().check(z.email()).max(254).optional() }))
     .output(

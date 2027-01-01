@@ -88,6 +88,7 @@ export const dataChangesContract = {
       summary: 'Convert a field to another type',
       description:
         'Converts a field to another type and carries its values over where they fit. `apply` false is a dry run; 409 UNCONVERTIBLE when values would be cleared and `clearUnconvertible` is not set; 400 INVALID_TYPE for a plugin’s record type, whose plugin keeps the values.',
+      spec: asksFirst('permanent', 'clearUnconvertible'),
     })
     .input(DataExtensionFieldConvert)
     .output(DataExtensionConversion),

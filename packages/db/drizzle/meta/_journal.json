@@ -1618,6 +1618,13 @@
       "when": 1798824038003,
       "tag": "0230_heavy_hellcat",
       "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1798835616676,
+      "tag": "0231_zippy_khan",
+      "breakpoints": true
     }
   ]
 }

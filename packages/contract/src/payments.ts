@@ -203,6 +203,7 @@ export const paymentsContract = {
       summary: 'Cancel an invoice',
       description:
         'Cancel a pending gateway invoice; the gateway is told, and its failure is only logged. 409 NOT_PENDING once it is paid or cancelled',
+      spec: asksFirst('outside'),
     })
     .input(z.object({ id: Id }))
     .output(Invoice),

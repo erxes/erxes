@@ -1,6 +1,5 @@
 import { assistantWorks, caller, type Db } from '@erxes/core-db';
-import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { nameOfAgent } from '~/modules/activities/noteMentions';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
@@ -11,6 +10,7 @@ import {
   announce,
   moved,
   nameOf,
+  openWork,
   queueTurn,
   readNotices,
   viewOf,
@@ -72,7 +72,12 @@ export const snoozeWork = async (tx: Db, orgId: string, id: string, until: strin
 
   const work = await givenWork(tx, id);
 
-  await wakeJob.enqueueAt(tx, { orgId, payload: { workId: id }, dedupeKey: id, runAt });
+  await wakeJob.enqueueAt(tx, {
+    orgId,
+    payload: { workId: id, until },
+    dedupeKey: `${id}:${until}`,
+    runAt,
+  });
 
   return change(tx, work, { reviewedAt: work.reviewedAt, snoozedUntil: runAt });
 };
@@ -89,7 +94,7 @@ export const wakeJob = defineJob({
       .where(eq(assistantWorks.id, payload.workId))
       .for('update');
 
-    if (!work?.snoozedUntil) return;
+    if (work?.snoozedUntil?.getTime() !== Date.parse(payload.until)) return;
 
     await tx
       .update(assistantWorks)
@@ -108,18 +113,7 @@ export const goOn = async (
   work: WorkRow,
   next: { memberId: string; input: string },
 ) => {
-  const [open] = await tx
-    .select({ id: assistantWorks.id })
-    .from(assistantWorks)
-    .where(
-      and(
-        eq(assistantWorks.recordType, work.recordType),
-        eq(assistantWorks.recordId, work.recordId),
-        inArray(assistantWorks.status, [...ASSISTANT_WORK_OPEN]),
-      ),
-    );
-
-  if (open) return false;
+  if (await openWork(tx, work)) return false;
 
   await tx
     .update(assistantWorks)

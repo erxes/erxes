@@ -1,6 +1,7 @@
 import { assistantAllowances, caller, type Db, newId } from '@erxes/core-db';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
+import { recordAudit } from '~/modules/audit/audit.service';
 import type { Thread } from '../threadCaller';
 
 /** The member's assistant, or an AI employee working for them. */
@@ -24,17 +25,32 @@ export const isAllowed = async (
   return row !== undefined;
 };
 
-export const allow = (
+const auditOf = (
+  action: string,
+  row: Pick<typeof assistantAllowances.$inferSelect, 'id' | 'agentId' | 'action' | 'label'>,
+) => ({
+  action,
+  targetType: 'assistant_allowance',
+  targetId: row.id,
+  targetLabel: row.label,
+  metadata: { procedure: row.action, agentId: row.agentId },
+});
+
+export const allow = async (
   tx: Db,
   allowance: Pick<
     typeof assistantAllowances.$inferInsert,
     'userId' | 'agentId' | 'action' | 'label'
   >,
-) =>
-  tx
+) => {
+  const [row] = await tx
     .insert(assistantAllowances)
     .values({ id: newId(), ...allowance })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning();
+
+  if (row) await recordAudit(tx, auditOf('assistant.always_allowed', row));
+};
 
 export const listAllowances = async (tx: Db, agentId: string | null) => ({
   data: await tx
@@ -50,9 +66,11 @@ export const removeAllowance = async (tx: Db, id: string) => {
     .where(
       and(eq(assistantAllowances.id, id), eq(assistantAllowances.userId, caller('user').userId)),
     )
-    .returning({ id: assistantAllowances.id });
+    .returning();
 
   if (!row) throw notFound('Permission');
+
+  await recordAudit(tx, auditOf('assistant.always_allowed_ended', row));
 
   return { ok: true as const };
 };

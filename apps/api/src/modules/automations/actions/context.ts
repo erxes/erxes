@@ -96,7 +96,7 @@ export const list = (value: unknown): string[] => {
 export const parseInput = <T>(ctx: CallContext, schema: z.ZodType<T>, single: string[] = []) =>
   checked(schema, filledInput(ctx, single));
 
-export const filledInput = (ctx: CallContext, single: string[] = []) =>
+export const filledInput = (ctx: Pick<CallContext, 'input'>, single: string[] = []) =>
   Object.fromEntries(
     Object.entries(ctx.input).flatMap(([key, value]) => {
       if (value === undefined || value === null || value === '') return [];

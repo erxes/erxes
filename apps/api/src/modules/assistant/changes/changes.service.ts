@@ -198,7 +198,7 @@ const takeBack = async (scope: ToolScope, { calls, expected }: ChangeUndo) => {
 
     if (!('result' in now)) return now.message;
 
-    if (!isUntouched(now.result, expected.fields)) return CHANGED_SINCE;
+    if (!isUntouched(now.result, expected)) return CHANGED_SINCE;
   }
 
   let refused: string | null = null;
@@ -245,15 +245,7 @@ export const undoChanges = async (threadId: string, changeIds: string[]) => {
   let undone = 0;
 
   await inOrder(rows, async ({ id, procedure, undo }) => {
-    const [claimed] = await withOrg(orgId, (tx) =>
-      tx
-        .update(assistantChanges)
-        .set({ status: 'undone' })
-        .where(and(eq(assistantChanges.id, id), eq(assistantChanges.status, 'done')))
-        .returning({ id: assistantChanges.id }),
-    );
-
-    if (!claimed || !undo) return;
+    if (!undo) return;
 
     const reason = await takeBack(scope, undo).catch(
       (error: unknown) => broke({ id, procedure })(error).message,
@@ -261,9 +253,9 @@ export const undoChanges = async (threadId: string, changeIds: string[]) => {
 
     if (reason === null) {
       undone += 1;
+      await settle(orgId, id, { status: 'undone' });
     } else {
       failed.push({ id, reason });
-      await settle(orgId, id, { status: 'done' });
     }
   });
 

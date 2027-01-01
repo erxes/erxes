@@ -47,7 +47,12 @@ const restoreOf = ({ entry, routes }: Change) =>
   entry.method === 'DELETE' ? routeAt(routes, 'POST', `${entry.path}/restore`) : undefined;
 
 /** Why a member decides before the change is made; null when it can be taken back or does no harm. */
-export const asksFirst = (change: Change) => (restoreOf(change) ? null : change.entry.asks);
+export const asksFirst = (change: Change) => {
+  const { entry, input } = change;
+  const harmless = entry.asksWith !== undefined && !input[entry.asksWith];
+
+  return harmless || restoreOf(change) ? null : entry.asks;
+};
 
 /** The fields a route takes. */
 const takenBy = ({ input }: ApiProcedure) =>
@@ -59,14 +64,17 @@ const fieldBefore = (sent: unknown, before: unknown, after: unknown) => {
   const was = Row.safeParse(before).data;
   const is = Row.safeParse(after).data;
 
-  if (!parts || !was || !is) return { before, after };
+  if (!parts || !was || !is) return { before, after, inPart: false };
 
   const all = [...new Set([...Object.keys(was), ...Object.keys(is)])];
   const inPart = Object.keys(is).some((key) => !(key in parts));
-  const keys = inPart ? all.filter((key) => !isDeepStrictEqual(was[key], is[key])) : all;
+
+  if (!inPart) return { before, after, inPart };
+
+  const keys = all.filter((key) => !isDeepStrictEqual(was[key], is[key]));
   const at = (row: Row) => Object.fromEntries(keys.map((key) => [key, row[key] ?? null]));
 
-  return { before: at(was), after: at(is) };
+  return { before: at(was), after: at(is), inPart };
 };
 
 /** An edit goes back to what its record held, in every field it takes that changed with it. */
@@ -113,6 +121,7 @@ const edited = async ({ entry, input, routes, read }: Change): Promise<Plan | nu
         procedure: reader.name,
         input: place,
         fields: Object.fromEntries(fields.map(([key, value]) => [key, value.after])),
+        inPart: fields.flatMap(([key, value]) => (value.inPart ? [key] : [])),
       },
     };
   };
@@ -166,21 +175,39 @@ const OPPOSITES: Record<string, string> = {
   pause: 'activate',
 };
 
-/** An archived record is restored, a workflow turned on is paused, and the other way round. */
-const switched = ({ entry, input, routes }: Change): Plan | null => {
-  const at = entry.path.lastIndexOf('/');
-  const opposite = OPPOSITES[entry.path.slice(at + 1)];
-  const back = opposite && routeAt(routes, 'POST', `${entry.path.slice(0, at)}/${opposite}`);
+const State = z.object({ status: z.string().optional(), archivedAt: z.unknown() });
 
-  return back
-    ? () => ({ calls: [{ procedure: back.name, input: addressed(back, valuesIn(entry, input)) }] })
-    : null;
+const stateOf = (record: unknown) => {
+  const state = State.safeParse(rowOf(record)).data;
+
+  return state?.status ?? Boolean(state?.archivedAt);
+};
+
+/** An archived record is restored, a workflow turned on is paused, and the other way round. */
+const switched = async ({ entry, input, routes, read }: Change): Promise<Plan | null> => {
+  const at = entry.path.lastIndexOf('/');
+  const place = entry.path.slice(0, at);
+  const opposite = OPPOSITES[entry.path.slice(at + 1)];
+  const back = opposite && routeAt(routes, 'POST', `${place}/${opposite}`);
+
+  if (!back) return null;
+
+  const values = valuesIn(entry, input);
+  const undo = { calls: [{ procedure: back.name, input: addressed(back, values) }] };
+  const reader = routeAt(routes, 'GET', place);
+
+  if (!reader) return () => undo;
+
+  const state = async () => stateOf(await read(reader.name, addressed(reader, values)));
+  const before = await state();
+
+  return async () => ((await state()) === before ? null : undo);
 };
 
 const Ids = z.object({ ids: z.array(z.string()).min(1) });
 
 /** A removed record comes back by its own route, or out of the recycle bin. */
-const removed = (change: Change): Plan | null => {
+const removed = async (change: Change): Promise<Plan | null> => {
   const { entry, input, binned } = change;
   const back = restoreOf(change);
 
@@ -191,10 +218,11 @@ const removed = (change: Change): Plan | null => {
 
   if (entry.method !== 'DELETE' && !entry.path.endsWith('/remove')) return null;
 
-  const ids = Ids.safeParse(input).data?.ids ?? valuesIn(entry, input).slice(-1);
+  const ids = (Ids.safeParse(input).data?.ids ?? valuesIn(entry, input).slice(-1)).map(String);
+  const already = new Set(await binned(ids));
 
   return async () => {
-    const bin = await binned(ids.map(String));
+    const bin = (await binned(ids)).filter((id) => !already.has(id));
 
     return bin.length ? { calls: [{ procedure: 'trash.restore', input: { ids: bin } }] } : null;
   };
@@ -247,21 +275,25 @@ const tagged = async ({ entry, input, routes, read }: Change): Promise<Plan | nu
 export const planUndo = async (change: Change): Promise<Plan> =>
   (await edited(change)) ??
   made(change) ??
-  switched(change) ??
-  removed(change) ??
+  (await switched(change)) ??
+  (await removed(change)) ??
   (await tagged(change)) ??
   (() => null);
 
 /** Whether the record still holds what the change left in it. */
-export const isUntouched = (now: unknown, fields: Row) => {
+export const isUntouched = (
+  now: unknown,
+  { fields, inPart = [] }: NonNullable<ChangeUndo['expected']>,
+) => {
   const row = rowOf(now);
 
   return Object.entries(fields).every(([key, left]) => {
-    const parts = Row.safeParse(left).data;
     const held = Row.safeParse(row?.[key]).data;
 
-    return parts && held
-      ? Object.entries(parts).every(([name, value]) => isDeepStrictEqual(held[name] ?? null, value))
+    return inPart.includes(key) && held
+      ? Object.entries(Row.parse(left)).every(([name, value]) =>
+          isDeepStrictEqual(held[name] ?? null, value),
+        )
       : isDeepStrictEqual(row?.[key], left);
   });
 };

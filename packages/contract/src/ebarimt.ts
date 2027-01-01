@@ -2,7 +2,7 @@ import { ebarimtSettings } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { Id, isoDate, listOf } from './common';
+import { asksFirst, Id, isoDate, listOf } from './common';
 import { ebarimtPrintContract } from './ebarimtPrint';
 import { ebarimtProductsContract } from './ebarimtProducts';
 import { ebarimtItcContract } from './ebarimtItc';
@@ -262,6 +262,7 @@ export const ebarimtContract = {
       summary: 'Sync an invoice’s receipt',
       description:
         'Bring the invoice’s receipt up to date in the background: send a failed one again, issue a missing one. An unconfirmed receipt holds the invoice until staff resolve it: `markIssued` when the eBarimt portal shows its bill, `sendAgain` when it shows none. 409 EBARIMT_NOT_SET_UP',
+      spec: asksFirst('outside'),
     })
     .input(InvoiceRef)
     .output(z.object({ ok: z.literal(true) })),
@@ -272,6 +273,7 @@ export const ebarimtContract = {
       summary: 'Send an unconfirmed receipt again',
       description:
         'Set an unconfirmed receipt aside (it stays listed, inactive) and sync its invoice, which issues a new receipt while the invoice has an amount left to receipt (none once it is all refunded). Only when the eBarimt portal shows no bill for the sale: else the sale is billed twice, so its config must be on. 404 NOT_FOUND, 409 RECEIPT_NOT_UNCONFIRMED, EBARIMT_NOT_SET_UP',
+      spec: asksFirst('outside'),
     })
     .input(z.object({ id: Id }))
     .output(z.object({ ok: z.literal(true) })),
@@ -292,6 +294,7 @@ export const ebarimtContract = {
       summary: 'Change a receipt’s buyer',
       description:
         'Change who the invoice’s receipt is for (an issued one is replaced), or whether it gets one (`taxReceipt: false` returns an issued one). 404 COMPANY_NOT_FOUND, 503 TAX_OFFICE_UNAVAILABLE, 409 EBARIMT_NOT_SET_UP',
+      spec: asksFirst('outside'),
     })
     .input(InvoiceRef.extend({ taxBuyer: TaxBuyer.optional(), taxReceipt: z.boolean().optional() }))
     .output(z.object({ ok: z.literal(true) })),

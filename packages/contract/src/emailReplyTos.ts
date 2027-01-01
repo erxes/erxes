@@ -2,7 +2,7 @@ import { emailReplyTos } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { EmailAddress, Id, isoDate } from './common';
+import { asksFirst, EmailAddress, Id, isoDate } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { EmailProvider } from './values';
 
@@ -86,6 +86,7 @@ export const emailReplyTosContract = {
       summary: 'Add a Reply-To address',
       description:
         'Self-hosted, and a member’s own on SaaS: verified at once. Any other on SaaS gets a link to confirm it; asked again, a new link',
+      spec: asksFirst('outside'),
     })
     .input(z.object({ email: EmailAddress }))
     .output(EmailReplyTo),

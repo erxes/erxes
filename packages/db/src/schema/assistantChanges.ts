@@ -18,7 +18,11 @@ interface ProcedureCall {
  */
 export interface ChangeUndo {
   calls: ProcedureCall[];
-  expected?: ProcedureCall & { fields: Record<string, unknown> };
+  expected?: ProcedureCall & {
+    fields: Record<string, unknown>;
+    /** The fields compared by what `fields` holds of them alone, like custom field values. */
+    inPart?: string[];
+  };
 }
 
 /** What the assistant or an AI employee changed in a chat, or waits for the member to approve. */

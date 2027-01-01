@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { automationBase as base } from './automationBase';
 import { AutomationRun, DataField, RunStatus, RunStep } from './automationRuns';
-import { CursorQuery, cursorPageOf, Id } from './common';
+import { asksFirst, CursorQuery, cursorPageOf, Id } from './common';
 
 export const automationRunRoutes = {
   outputs: base
@@ -79,6 +79,7 @@ export const automationRunRoutes = {
       path: '/automations/runs/{runId}/retry',
       summary: 'Retry a failed run',
       description: 'Continue a failed run from the step that failed',
+      spec: asksFirst('outside'),
     })
     .input(z.object({ runId: Id }))
     .output(AutomationRun),

@@ -133,9 +133,16 @@ export const assistantWorksContract = {
       path: '/assistant/works/{id}/answer',
       summary: 'Answer an AI employee',
       description:
-        "Pick one of the options of its question, or answer in your own words. Members whose role allows the question's permission answer; the work goes on with their rights",
+        "Pick one of the options of its question, or answer in your own words. Members whose role allows the question's permission answer; the work goes on with their rights. A question that asks to approve a change takes its `changeId`: 403 NOT_ALLOWED when the work asks something else by now",
     })
-    .input(z.object({ id: Id, option: z.string().trim().min(1).max(2000) }))
+    .input(
+      z.object({
+        id: Id,
+        option: z.string().trim().min(1).max(2000),
+        /** The change the question they saw asks to approve. */
+        changeId: Id.optional(),
+      }),
+    )
     .output(AssistantWork),
   review: base
     .route({

@@ -1,0 +1,1 @@
+ALTER TABLE "core_assistant_works" ADD COLUMN "turn_id" text;

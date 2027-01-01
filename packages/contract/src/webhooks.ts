@@ -4,7 +4,7 @@ import { oc } from '@orpc/contract';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { CursorQuery, cursorPageOf, httpUrl, Id, isoDate, listOf } from './common';
+import { asksFirst, CursorQuery, cursorPageOf, httpUrl, Id, isoDate, listOf } from './common';
 import { EventTypeInfo } from './eventTypeInfo';
 
 export { CORE_EVENT_TYPES, eventMoneySpec } from './eventTypes';
@@ -151,6 +151,7 @@ export const webhooksContract = {
       path: '/webhooks/{id}/test',
       summary: 'Test a webhook',
       description: 'Send a `core.webhook.test` event to the endpoint now',
+      spec: asksFirst('outside'),
     })
     .input(z.object({ id: Id }))
     .output(WebhookDelivery),
@@ -169,6 +170,7 @@ export const webhooksContract = {
       path: '/webhooks/deliveries/{deliveryId}/redeliver',
       summary: 'Resend a webhook delivery',
       description: 'Send a delivery again',
+      spec: asksFirst('outside'),
     })
     .input(z.object({ deliveryId: Id }))
     .output(WebhookDelivery),

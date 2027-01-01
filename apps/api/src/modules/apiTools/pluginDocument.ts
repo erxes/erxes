@@ -1,5 +1,6 @@
 import {
   ASKS_EXTENSION,
+  ASKS_WITH_EXTENSION,
   ChangeEffect,
   CUSTOMER_TOKEN_SCHEME,
   PEOPLE_ONLY_EXTENSION,
@@ -47,6 +48,7 @@ const Operation = z.object({
   operationId: z.string().min(1).optional(),
   [READS_EXTENSION]: z.literal(true).optional(),
   [ASKS_EXTENSION]: ChangeEffect.optional(),
+  [ASKS_WITH_EXTENSION]: z.string().optional(),
   [PEOPLE_ONLY_EXTENSION]: z.literal(true).optional(),
   [PERMISSIONS_EXTENSION]: z.array(z.string().min(1)).default([]),
   summary: z.string().optional(),
@@ -197,7 +199,7 @@ const procedureOf = (
     description: (operation.description ?? '').slice(0, SUMMARY_MAX),
     input,
     changes: changesData(method, operation),
-    asks: asksOf(method, operation),
+    ...asksOf(method, operation),
     creates: method === 'post' && '201' in operation.responses,
     denied:
       operation[PEOPLE_ONLY_EXTENSION] === true ||

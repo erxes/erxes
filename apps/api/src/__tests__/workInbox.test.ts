@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { connectProvider, fakeModel, inSteps, userTextOf } from './fakeModel';
 import { makeDue, settle } from './settle';
 import { useTwoOrgs } from './support';
@@ -154,5 +155,52 @@ describe('the works a member gave, as their inbox', { timeout: 120_000 }, () => 
 
     expect(await inInbox(id)).toBe(true);
     expect(await unreadNews()).toBe(before + 1);
+  });
+
+  it('comes back at the last time picked, not at an earlier one', async () => {
+    model.script(() => finish);
+
+    const { id } = await give('emp-5');
+    const later = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
+
+    await t.owner().assistantWorks.snooze({ id, until: later });
+    await t.owner().assistantWorks.snooze({ id, until: TOMORROW });
+    await t.owner().assistantWorks.snooze({ id, until: later });
+
+    await adminDb().execute(
+      sql`update core_queue.job set start_after = now() where start_after < ${later}`,
+    );
+    await settle();
+
+    expect(await inInbox(id)).toBe(false);
+
+    await makeDue();
+    await settle();
+
+    expect(await inInbox(id)).toBe(true);
+  });
+
+  it('keeps a work sent back while its last turn still talks on the new turn', async () => {
+    model.script((request) =>
+      userTextOf(request).includes('Use the May list')
+        ? inSteps({
+            tool: 'finishWork',
+            input: { outcome: 'done', summary: 'Redone with May.' },
+          })(request)
+        : inSteps(finish, { text: 'So long. '.repeat(20), delayMs: 60 })(request),
+    );
+
+    const given = give('emp-6');
+
+    await vi.waitFor(async () => expect(await workOn('emp-6')).toMatchObject({ status: 'done' }), {
+      timeout: 20_000,
+      interval: 20,
+    });
+
+    const { id } = await workOn('emp-6');
+
+    await t.owner().assistantWorks.redo({ id, note: 'Use the May list' });
+
+    expect(await given).toMatchObject({ status: 'done', result: 'Redone with May.' });
   });
 });

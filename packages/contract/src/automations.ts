@@ -9,7 +9,7 @@ import { AutomationDefinition } from '@erxes/core-db/automationDefinition';
 import { automationBase as base } from './automationBase';
 import { automationRunRoutes } from './automationRunRoutes';
 import { ActionInfo, AutomationFieldPath, DataField, DryRun, TestEvent } from './automationRuns';
-import { Id, isoDate, listOf, readsByPost } from './common';
+import { asksFirst, Id, isoDate, listOf, readsByPost } from './common';
 import { EventType } from './platform';
 
 export const CatalogSearch = z.object({
@@ -146,6 +146,7 @@ export const automationsContract = {
       path: '/automations/{id}/start',
       summary: 'Run an automation now',
       description: 'Run a manual (or any) automation now: on the given records, or on its audience',
+      spec: asksFirst('outside'),
     })
     .input(z.object({ id: Id, subjects: z.array(Id).max(1000).optional() }))
     .output(

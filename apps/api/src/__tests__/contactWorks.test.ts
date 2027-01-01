@@ -89,4 +89,32 @@ describe('an AI employee on a customer or company', { timeout: 120_000 }, () => 
 
     expect(await t.owner().assistantWorks.get(record)).toMatchObject({ status: 'stopped' });
   });
+
+  it('passes the work on when another AI employee becomes the owner', async () => {
+    const other = await teamAgent(t.owner(), 'Closer');
+    const { id: recordId } = await t.owner().companies.create({ primaryName: 'Handed on' });
+    const record = { recordType: 'company', recordId };
+
+    model.script(inSteps({ tool: 'askTeam', input: { text: 'Which one?', options: ['A', 'B'] } }));
+
+    for (const { userId } of [agent, other]) {
+      await t.owner().companies.update({ id: recordId, ownerId: userId });
+      await settle();
+
+      expect(await t.owner().assistantWorks.get(record)).toMatchObject({
+        status: 'needs_you',
+        agentId: userId,
+      });
+    }
+  });
+
+  it('works only for the owner it has now, whatever it went through', async () => {
+    const { id: recordId } = await t.owner().companies.create({ primaryName: 'Back and forth' });
+
+    await t.owner().companies.update({ id: recordId, ownerId: agent.userId });
+    await t.owner().companies.update({ id: recordId, ownerId: t.ids.owner });
+    await settle();
+
+    expect(await t.owner().assistantWorks.get({ recordType: 'company', recordId })).toBeNull();
+  });
 });

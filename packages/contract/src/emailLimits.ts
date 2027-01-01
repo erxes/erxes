@@ -2,7 +2,7 @@ import { emailRamps } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { isoDate } from './common';
+import { asksFirst, isoDate } from './common';
 import { COMMON_ERRORS } from './errors';
 
 /** Whether the organisation's email is paced now: what a broadcast's page shows. */
@@ -126,6 +126,7 @@ export const emailLimitsContract = {
       summary: 'Resume email sending',
       description:
         'Resume halted sending, saying why: the limit goes down a step, held emails go out, and the rates count from now',
+      spec: asksFirst('outside'),
     })
     .input(z.object({ reason: z.string().trim().min(1).max(500) }))
     .output(EmailLimits),
@@ -137,6 +138,7 @@ export const emailLimitsContract = {
       summary: 'Turn the sending ramp on or off',
       description:
         'Turn the sending ramp off or on. Self-hosted with its own SendGrid or SES only: 402 NOT_IN_PLAN on SaaS, 400 INVALID_INPUT otherwise',
+      spec: asksFirst('outside'),
     })
     .input(z.object({ enabled: z.boolean() }))
     .output(EmailLimits),

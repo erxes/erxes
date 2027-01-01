@@ -11,9 +11,9 @@ import {
 } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { agentAmong, contactName } from '~/modules/activities/noteMentions';
+import { agentAmong, contactName, contactOwner } from '~/modules/activities/noteMentions';
 import { pluginTimeline } from '~/modules/activities/timelineAccess';
-import { followAssignment } from '~/modules/assistant/works/works.service';
+import { followAssignment } from '~/modules/assistant/works/assignment.service';
 import { notify } from '~/modules/notifications/notifications.service';
 import type { EventConsumer } from './consumers';
 
@@ -174,6 +174,9 @@ export const contactOwnersConsumer: EventConsumer = {
     const owners = [before, after].flatMap((id) => id ?? []);
 
     if (_import || !(await agentAmong(tx, owners))) return;
+
+    // Events may be handled out of turn: the one that tells of today's owner decides.
+    if ((await contactOwner(tx, subjectType, subjectId)) !== (after ?? null)) return;
 
     const recordName = await contactName(tx, subjectType, subjectId);
 

@@ -1,12 +1,12 @@
-import type { AssistantWork, GivenWorksQuery, GiveWorkInput } from '@erxes/core-contract';
+import type { AssistantWork, GivenWorksQuery } from '@erxes/core-contract';
 import type { z } from 'zod';
-import { assistantThreads, assistantWorks, caller, type Db, newId, users } from '@erxes/core-db';
+import { assistantWorks, caller, type Db, newId, users } from '@erxes/core-db';
 import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { keysetPage } from '~/lib/keyset';
 import { can } from '~/http/access';
 import { fail, notAllowed, notFound } from '~/http/errors';
-import { agentAmong, contactName, nameOfAgent, recordRef } from '~/modules/activities/noteMentions';
+import { nameOfAgent, recordRef } from '~/modules/activities/noteMentions';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
 import { enqueueJob } from '~/modules/jobs/jobs';
 import { markRecordRead } from '~/modules/notifications/inbox.service';
@@ -30,56 +30,29 @@ const ofRecord = (recordType: string, recordId: string) =>
 /** What a work that moves on sets: news for who gave it, whatever they did with it before. */
 export const moved = () => ({ updatedAt: new Date(), reviewedAt: null, snoozedUntil: null });
 
-export const queueTurn = (client: Db, orgId: string, payload: TurnPayload) =>
-  enqueueJob(client, { orgId, queue: WORK_QUEUE, payload });
+export const queueTurn = async (client: Db, orgId: string, next: Omit<TurnPayload, 'turnId'>) => {
+  const payload: TurnPayload = { ...next, turnId: newId() };
 
-/** An agent was given a record: its work and chat begin; undefined when one is open. */
-const startWork = async (
-  tx: Db,
-  orgId: string,
-  work: {
-    recordType: string;
-    recordId: string;
-    recordName?: string;
-    askedBy: string;
-    agentId: string;
-    title: string;
-    note?: string;
-  },
-) => {
+  await client
+    .update(assistantWorks)
+    .set({ turnId: payload.turnId })
+    .where(eq(assistantWorks.id, next.workId));
+  await enqueueJob(client, { orgId, queue: WORK_QUEUE, payload });
+};
+
+/** The work going on on a record. */
+export const openWork = async (tx: Db, record: { recordType: string; recordId: string }) => {
   const [open] = await tx
-    .select({ id: assistantWorks.id })
+    .select({ id: assistantWorks.id, agentId: assistantWorks.agentId })
     .from(assistantWorks)
     .where(
       and(
-        ofRecord(work.recordType, work.recordId),
+        ofRecord(record.recordType, record.recordId),
         inArray(assistantWorks.status, [...ASSISTANT_WORK_OPEN]),
       ),
     );
 
-  if (open) return undefined;
-
-  const threadId = newId();
-  const id = newId();
-  const { title, note, ...row } = work;
-  const { link } = await recordRef(tx, work.recordType, work.recordId);
-
-  await tx.insert(assistantThreads).values({
-    id: threadId,
-    userId: work.askedBy,
-    actsAs: work.agentId,
-    title: work.recordName ?? title,
-    background: true,
-  });
-
-  const [started] = await tx
-    .insert(assistantWorks)
-    .values({ ...row, id, threadId, link })
-    .returning();
-
-  await queueTurn(tx, orgId, { workId: id, memberId: work.askedBy, note });
-
-  return started;
+  return open;
 };
 
 const titles = {
@@ -298,7 +271,7 @@ export const answerWork = async (tx: Db, orgId: string, id: string, option: stri
   return viewOf(tx, row);
 };
 
-const closeWork = async (tx: Db, record: { recordType: string; recordId: string }) => {
+export const closeWork = async (tx: Db, record: { recordType: string; recordId: string }) => {
   const stopped = await tx
     .update(assistantWorks)
     .set({ status: 'stopped', question: null, ...moved() })
@@ -317,55 +290,4 @@ export const stopWork = async (tx: Db, record: { recordType: string; recordId: s
   await assertTimelineAccess(tx, record.recordType, record.recordId);
 
   return closeWork(tx, record);
-};
-
-/** A member asks an AI employee for something on a record they see. */
-export const giveWork = async (
-  tx: Db,
-  orgId: string,
-  { recordType, recordId, agentId, note }: GiveWorkInput,
-) => {
-  await assertTimelineAccess(tx, recordType, recordId);
-
-  if (!(await agentAmong(tx, [agentId]))) throw notFound('AI employee');
-
-  const work = await startWork(tx, orgId, {
-    recordType,
-    recordId,
-    recordName: await contactName(tx, recordType, recordId),
-    askedBy: caller('user').userId,
-    agentId,
-    title: note,
-    note,
-  });
-
-  if (!work) throw fail('NOT_ALLOWED', 'This record already has work going on');
-
-  return viewOf(tx, work);
-};
-
-export const followAssignment = async (
-  tx: Db,
-  orgId: string,
-  record: { recordType: string; recordId: string },
-  assigned: { userIds: string[]; by?: string; title: string; recordName?: string },
-) => {
-  const agentId = await agentAmong(tx, assigned.userIds);
-
-  if (!agentId) {
-    await closeWork(tx, record);
-
-    return undefined;
-  }
-
-  if (assigned.by)
-    await startWork(tx, orgId, {
-      ...record,
-      recordName: assigned.recordName,
-      askedBy: assigned.by,
-      agentId,
-      title: assigned.title,
-    });
-
-  return agentId;
 };

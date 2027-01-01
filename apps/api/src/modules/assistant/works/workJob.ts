@@ -46,6 +46,9 @@ const workOf = async (tx: Db, id: string) => {
   return work;
 };
 
+/** The work is still on this turn: nobody sent it back or answered it since. */
+const isOn = (work: WorkRow, turnId: string | undefined) => work.turnId === (turnId ?? null);
+
 const FINISHED = ['done', 'partial', 'blocked'] as const;
 
 const finished = (status: string): status is (typeof FINISHED)[number] =>
@@ -66,10 +69,10 @@ const unsaid = (outcome: Outcome) =>
  * A turn ended: it asked (needs_you, set by askTeam), said how it went (finishWork), stopped
  * talking without saying (partial: nothing proves it's done), or was refused.
  */
-const settle = async (tx: Db, id: string, outcome: Outcome) => {
+const settle = async (tx: Db, { workId: id, turnId }: TurnPayload, outcome: Outcome) => {
   const work = await workOf(tx, id);
 
-  if (!work) return;
+  if (!work || !isOn(work, turnId)) return;
 
   const [row] =
     work.status === 'working'
@@ -90,12 +93,12 @@ export const workTurnJob = defineJob({
   async handle({ orgId, payload }) {
     const work = await withOrg(orgId, (tx) => workOf(tx, payload.workId));
 
-    if (work?.status !== 'working') return;
+    if (work?.status !== 'working' || !isOn(work, payload.turnId)) return;
 
     const input = payload.input ?? firstTurn(work, payload.note);
     const outcome = await turn(orgId, payload.memberId, work, input);
 
-    await withOrg(orgId, (tx) => settle(tx, work.id, outcome));
+    await withOrg(orgId, (tx) => settle(tx, payload, outcome));
   },
   async onDead({ payload }, _error, tx) {
     await tx
@@ -105,6 +108,12 @@ export const workTurnJob = defineJob({
         result: "It couldn't finish this time.",
         ...moved(),
       })
-      .where(and(eq(assistantWorks.id, payload.workId), eq(assistantWorks.status, 'working')));
+      .where(
+        and(
+          eq(assistantWorks.id, payload.workId),
+          eq(assistantWorks.status, 'working'),
+          payload.turnId ? eq(assistantWorks.turnId, payload.turnId) : undefined,
+        ),
+      );
   },
 });

@@ -306,12 +306,22 @@ const changeOf = async (
 
 /** The call gets past its own checks, so a member is asked only about what would run. */
 const wouldRun = async (member: Member, entry: Entry, input: Record<string, unknown>) => {
-  if (!mayCall(member, entry) || entry.accepts?.(input) === false) return false;
+  if (!mayCall(member, entry)) return false;
 
   const procedure = getRouter(servedRouter(), entry.name.split('.'));
   const schema = isProcedure(procedure) ? procedure['~orpc'].inputSchema : undefined;
 
   return !(await schema?.['~standard'].validate(input))?.issues;
+};
+
+const refusedInput = ({ check }: Entry, input: Record<string, unknown>) => {
+  try {
+    check?.(input);
+
+    return null;
+  } catch (error) {
+    return describeError(error);
+  }
 };
 
 export const callProcedure = async (
@@ -364,6 +374,10 @@ export const callProcedure = async (
   if (isMcpEntry(entry) && !mayCall(member, entry)) {
     return refusal('FORBIDDEN', `The agent's access doesn't open ${entry.serverName}`);
   }
+
+  const refused = refusedInput(entry, input);
+
+  if (refused) return refused;
 
   const run = () => {
     if (isAppEntry(entry)) return runIntegrationAction(scope.orgId, name, input);

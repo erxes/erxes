@@ -208,6 +208,8 @@ export const assistantWorks = pgTable(
       };
     }>(),
     answeredBy: text(),
+    /** The turn it is on: what an earlier one comes to no longer counts. */
+    turnId: text(),
     result: text(),
     visibleWith: text().array(),
     denied: jsonb().$type<{ permission: string; lacking: PermissionLacking }>(),

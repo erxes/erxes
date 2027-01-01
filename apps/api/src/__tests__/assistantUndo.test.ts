@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { useChangesChat } from './changesChat';
+
+describe('what the assistant changed and can take back', { timeout: 120_000 }, () => {
+  const { t, askFor, changesOf, newTag } = useChangesChat('fake-kimi-key-for-tests-0052');
+
+  const undo = async (threadId: string) => {
+    const made = await changesOf(threadId);
+
+    return t.owner().assistant.undoChanges({
+      id: threadId,
+      changeIds: made.flatMap(({ id, canUndo }) => (canUndo ? [id] : [])),
+    });
+  };
+
+  it('goes back to what each record held, the latest first', async () => {
+    const { id } = await t.owner().customers.create({ firstName: 'Bat', lastName: 'Erdene' });
+
+    const edit = (firstName: string) => ({
+      procedure: 'customers.update',
+      input: { id, firstName },
+    });
+
+    const { threadId } = await askFor([edit('Bold'), edit('Bayar')]);
+
+    expect(await changesOf(threadId)).toMatchObject([
+      { status: 'done', effect: null, canUndo: true },
+      { status: 'done', effect: null, canUndo: true },
+    ]);
+
+    expect(await undo(threadId)).toEqual({ undone: 2, failed: [] });
+    expect(await t.owner().customers.get({ id })).toMatchObject({
+      firstName: 'Bat',
+      lastName: 'Erdene',
+    });
+    expect(await changesOf(threadId)).toMatchObject([
+      { status: 'undone', canUndo: false },
+      { status: 'undone', canUndo: false },
+    ]);
+  });
+
+  it('stays when someone changed the record since', async () => {
+    const { id } = await t.owner().customers.create({ firstName: 'Bat' });
+
+    const { threadId } = await askFor([
+      { procedure: 'customers.update', input: { id, firstName: 'Bold' } },
+    ]);
+
+    await t.owner().customers.update({ id, firstName: 'Boldoo' });
+
+    expect(await undo(threadId)).toMatchObject({
+      undone: 0,
+      failed: [{ reason: 'Someone changed it since, so it stays as it is' }],
+    });
+    expect(await t.owner().customers.get({ id })).toMatchObject({ firstName: 'Boldoo' });
+  });
+
+  it('takes what it made away, and brings back what it removed', async () => {
+    const { id } = await t.owner().customers.create({ firstName: 'Removed by it' });
+
+    const { threadId } = await askFor([
+      { procedure: 'customers.create', input: { firstName: 'Made by it' } },
+      { procedure: 'customers.remove', input: { ids: [id] } },
+    ]);
+
+    const names = async () =>
+      (await t.owner().customers.list({ search: 'by it' })).data.map((row) => row.firstName);
+
+    expect(await names()).toEqual(['Made by it']);
+    expect(await undo(threadId)).toEqual({ undone: 2, failed: [] });
+    expect(await names()).toEqual(['Removed by it']);
+  });
+
+  it('takes a tag off only the records that lacked it', async () => {
+    const tag = await newTag('Wholesale');
+    const had = await t.owner().customers.create({ firstName: 'Had', tagIds: [tag.id] });
+    const lacked = await t.owner().customers.create({ firstName: 'Lacked' });
+
+    const { threadId } = await askFor([
+      { procedure: 'customers.tag', input: { ids: [had.id, lacked.id], add: [tag.id] } },
+    ]);
+
+    expect(await undo(threadId)).toEqual({ undone: 1, failed: [] });
+    expect(await t.owner().customers.get({ id: had.id })).toMatchObject({ tagIds: [tag.id] });
+    expect(await t.owner().customers.get({ id: lacked.id })).toMatchObject({ tagIds: [] });
+  });
+
+  it('leaves the custom fields someone else filled in since', async () => {
+    for (const key of ['tier', 'region', 'visits'])
+      await t.owner().dataFields.create({
+        recordType: 'core.customer',
+        key,
+        label: key,
+        type: 'text',
+      });
+
+    const { id } = await t.owner().customers.create({
+      firstName: 'Bat',
+      values: { tier: 'Silver', region: 'North' },
+    });
+
+    const { threadId } = await askFor([
+      { procedure: 'customers.update', input: { id, values: { tier: 'Gold' } } },
+    ]);
+
+    await t.owner().customers.update({ id, values: { visits: '3' } });
+
+    expect(await undo(threadId)).toEqual({ undone: 1, failed: [] });
+    expect((await t.owner().customers.get({ id })).values).toEqual({
+      tier: 'Silver',
+      region: 'North',
+      visits: '3',
+    });
+  });
+
+  it('keeps what it made once someone worked on it', async () => {
+    const { threadId } = await askFor([
+      { procedure: 'customers.create', input: { firstName: 'Worked on' } },
+    ]);
+
+    const { data } = await t.owner().customers.list({ search: 'Worked on' });
+
+    await t.owner().customers.update({ id: data[0]?.id ?? '', lastName: 'Since' });
+
+    expect(await undo(threadId)).toMatchObject({ undone: 0, failed: [{}] });
+    expect((await t.owner().customers.list({ search: 'Worked on' })).data).toHaveLength(1);
+  });
+
+  it('offers nothing to take back when nothing changed', async () => {
+    const { id } = await t.owner().customers.create({ firstName: 'In the bin' });
+
+    await t.owner().customers.remove({ ids: [id] });
+
+    const automation = await t.owner().automations.create({
+      name: 'Never turned on',
+      definition: {
+        trigger: { kind: 'manual' },
+        steps: [{ id: 'note', type: 'action', action: 'core.note.add', input: { body: 'hi' } }],
+      },
+    });
+
+    const { threadId } = await askFor([
+      { procedure: 'customers.remove', input: { ids: [id] } },
+      { procedure: 'automations.pause', input: { id: automation.id } },
+    ]);
+
+    expect((await changesOf(threadId)).filter(({ canUndo }) => canUndo)).toEqual([]);
+    expect((await t.owner().trash.list({})).data.map((row) => row.recordId)).toContain(id);
+  });
+});
