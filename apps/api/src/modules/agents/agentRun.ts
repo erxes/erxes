@@ -33,7 +33,7 @@ const countRun = async (orgId: string) => {
 const stopped = new WeakSet();
 
 /** Someone stopped the run: it has no answer, and nobody waits to hear why (`wasStopped`). */
-export const runStopped = () => {
+const runStopped = () => {
   const error = fail('AGENT_RUN_FAILED', 'It was stopped.');
 
   stopped.add(error);
@@ -88,15 +88,18 @@ export const withdrawInput = (agent: Agent, scope: AgentScope, id: SubmissionId)
 /**
  * Sends `input` to the root conversation (`inRoot`) and waits for the answer, with the model
  * that gave it, why it handed off and the run's entries; 502 `AGENT_RUN_FAILED` says why it
- * gave none.
+ * gave none. Nothing is sent once `isStopped`.
  */
 export const askAgentRun = (
   agent: Agent,
   scope: AgentScope,
   input: InputSubmissionDraft,
   change?: AgentChange,
+  isStopped?: () => Promise<boolean>,
 ) =>
   inRoot(agent, scope, change, async (root) => {
+    if (await isStopped?.()) throw runStopped();
+
     const submission = await root.submit(input, BACKGROUND_CONTEXT);
     const settled = await submission.wait(BACKGROUND_CONTEXT);
 

@@ -1,5 +1,5 @@
 import { assistantThreads, chatChannels, type Db, newId } from '@erxes/core-db';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import type { Asked, AskedPayload } from './askedMessage';
 
 /**
@@ -43,4 +43,14 @@ export const directThread = async (
     .limit(1);
 
   return kept && { id: kept.id, started: false };
+};
+
+/** The asker stopped the AI employee after they sent the message. */
+export const stoppedSince = async (tx: Db, threadId: string, sentAt: Date) => {
+  const stopped = await tx
+    .select({ id: assistantThreads.id })
+    .from(assistantThreads)
+    .where(and(eq(assistantThreads.id, threadId), gt(assistantThreads.stoppedAt, sentAt)));
+
+  return stopped.length > 0;
 };

@@ -7,7 +7,7 @@ import { wasStopped } from '~/modules/agents/agentRun';
 import { MEMBER_ENTRY } from '~/modules/assistant/names';
 import { AskedPayload, askedMessage, filesOf, task, transcript } from './askedMessage';
 import { chatWriter } from './agentMessages';
-import { directThread } from './directThread';
+import { directThread, stoppedSince } from './directThread';
 import { readContents } from '~/modules/assistant/attachments';
 import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
 import { modelInput } from '~/modules/assistant/turnContext';
@@ -60,6 +60,9 @@ const answerOf = async (
     threadId,
     background: true,
     whenBusy: 'steer',
+    ...(threadId && {
+      stopped: () => withOrg(orgId, (tx) => stoppedSince(tx, threadId, asked.createdAt)),
+    }),
     content: modelInput(parts, await readContents(orgId, files)),
     entry: {
       kind: MEMBER_ENTRY,

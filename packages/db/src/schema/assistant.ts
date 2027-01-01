@@ -51,6 +51,8 @@ export const assistantThreads = pgTable(
     background: boolean().default(false).notNull(),
     /** The member's direct chat with the AI employee that it answers: private, and it lasts. */
     channelId: text(),
+    /** When someone last stopped its reply: what they sent before is not answered any more. */
+    stoppedAt: timestamp({ withTimezone: true, mode: 'date' }),
     purpose: text({ enum: ASSISTANT_THREAD_PURPOSES }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

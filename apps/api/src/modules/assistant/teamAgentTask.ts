@@ -2,7 +2,7 @@ import type { InputSubmissionDraft, UserInput } from '@earendil-works/pi-durable
 import { assistantThreads, type Db, enterScope, newId, withOrg } from '@erxes/core-db';
 import { fail } from '~/http/errors';
 import { logger } from '~/logger';
-import { askAgentRun, runStopped } from '~/modules/agents/agentRun';
+import { askAgentRun } from '~/modules/agents/agentRun';
 import { stopAgent, whenFree } from '~/modules/agents/host';
 import { employeeLink } from '~/modules/agents/links';
 import { agentNamed } from '~/modules/agents/names';
@@ -41,6 +41,8 @@ export const askTeamAgent = async (
     fromMember?: boolean;
     /** Aborts when whoever waits for the answer is stopped: the reply stops too. */
     signal?: AbortSignal | undefined;
+    /** Whether the member stopped it before it could begin. */
+    stopped?: () => Promise<boolean>;
   },
 ) => {
   const assistant = await agentCaller(orgId, task.agentId, memberId);
@@ -87,10 +89,10 @@ export const askTeamAgent = async (
   const assistantAgent = agentNamed(ASSISTANT_AGENT);
   const scope = { orgId, key: threadId };
 
-  const ask = async () => {
-    if (task.signal?.aborted) throw runStopped();
+  const isStopped = async () => task.signal?.aborted === true || (await task.stopped?.()) === true;
 
-    return askAgentRun(
+  const ask = () =>
+    askAgentRun(
       assistantAgent,
       scope,
       {
@@ -103,8 +105,8 @@ export const askTeamAgent = async (
         model: { provider: key.provider, modelId: key.model },
         thinkingLevel: initialThinkingLevel(key.provider, key.model, 'autonomous'),
       },
+      isStopped,
     );
-  };
 
   const { reply, run, answeredBy } = await whenFree(assistantAgent, scope, ask).finally(() =>
     task.signal?.removeEventListener('abort', stop),

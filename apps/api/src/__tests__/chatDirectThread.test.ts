@@ -127,4 +127,26 @@ describe('the thread behind a direct chat with an AI employee', { timeout: 120_0
 
     expect(await answers()).toEqual([]);
   });
+
+  it('never begins what the member stopped before, and answers what comes after', async () => {
+    const { say, threadId, answers } = await directWith('Stopped early');
+
+    model.script(() => ({ text: 'Noted.' }));
+
+    await say('Hello');
+    await settle();
+
+    const asked = model.chats().length;
+
+    await say('Read the long file');
+    await t.owner().assistant.stopThread({ id: await threadId() });
+    await settle();
+
+    expect(model.chats()).toHaveLength(asked);
+
+    await say('Read the short one');
+    await settle();
+
+    expect(await answers()).toEqual(['Noted.', 'Noted.']);
+  });
 });

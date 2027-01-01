@@ -90,7 +90,7 @@ export const assistantRouter = {
   updateThread: scoped.assistant.updateThread.handler(({ input: { id, ...changes } }) =>
     updateThread(db(), id, changes),
   ),
-  stopThread: scoped.assistant.stopThread.handler(({ input }) => stopThread(db(), input.id)),
+  stopThread: unscoped.assistant.stopThread.handler(({ input }) => stopThread(input.id)),
   seenReply: scoped.assistant.seenReply.handler(({ input }) =>
     seenReply(db(), input.id, input.answer),
   ),

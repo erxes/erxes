@@ -294,11 +294,25 @@ export const threadEntries = async ({
 };
 
 /** Stops the thread's reply on whichever server writes it; what it wrote stays. */
-export const stopThread = async (client: Db, id: string) => {
-  const { agent, scope } = threadAgent(await findThread(client, id));
+export const stopThread = async (id: string) => {
+  const orgId = requestOrgId();
 
-  await stopAgent(client, agent, scope);
-  await stopSubagents(client, id);
+  // Committed before the run is looked for: a reply about to begin reads it and doesn't.
+  const { agent, scope } = await withOrg(orgId, async (tx) => {
+    const thread = await findThread(tx, id);
+
+    await tx
+      .update(assistantThreads)
+      .set({ stoppedAt: sql`now()` })
+      .where(eq(assistantThreads.id, id));
+
+    return threadAgent(thread);
+  });
+
+  await withOrg(orgId, async (tx) => {
+    await stopAgent(tx, agent, scope);
+    await stopSubagents(tx, id);
+  });
 
   return { ok: true as const };
 };
