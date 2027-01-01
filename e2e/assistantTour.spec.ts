@@ -31,7 +31,8 @@ test('a tour walks the member over two pages and its chat card offers it again',
 
   await card.getByRole('button', { name: 'Next' }).click();
   await expect(card.getByText('Filter the list')).toBeVisible();
-  await expect(panel).toBeHidden();
+  // The docked panel covers nothing, so it stays beside what the tour shows.
+  await expect(panel).toBeVisible();
   await page.getByRole('button', { name: 'Filter', exact: true }).click({ trial: true });
 
   await page.keyboard.press('ArrowRight');

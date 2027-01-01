@@ -19,6 +19,8 @@ test('an admin connects an AI provider in Integrations, asks for a change and se
   await page.getByLabel('API key').fill(MODEL_KEY);
   await page.getByRole('button', { name: 'Connect Kimi Moonshot API' }).click();
   await expect(page.getByText(`${connection} is connected`)).toBeVisible();
+  // The connection opens in a panel once it is saved.
+  await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeVisible();
   await expectAccessible(page);
 
   await page.getByRole('button', { name: 'Assistant', exact: true }).click();

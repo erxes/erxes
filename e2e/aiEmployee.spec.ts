@@ -222,6 +222,8 @@ test('the employee page and Chat share one private DM per member', async ({
 
   await page.getByRole('link', { name: new RegExp(name) }).click();
   await expect(page).toHaveURL(`/ai-team/${id}`);
+  // The channel stays on screen until the employee's page has loaded.
+  await expect(main.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible();
   await expect(followUp).toBeVisible();
   const message = main.locator('[id^="message-"]').filter({ hasText: question });
   await message.hover();
