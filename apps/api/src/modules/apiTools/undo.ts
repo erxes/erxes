@@ -189,7 +189,7 @@ const SWITCHES: Record<string, { back: string; to: string }> = {
 
 const State = z.object({ status: z.string().optional(), archivedAt: z.unknown().optional() });
 
-const stateOf = (record: unknown) => {
+const stateOf = (record: Row) => {
   const state = State.safeParse(record).data;
 
   return state?.status ?? (state?.archivedAt ? 'archived' : 'active');
@@ -219,7 +219,9 @@ const switched = async ({ entry, input, routes, read }: Change): Promise<Plan | 
   const where = addressed(reader, values);
   const record = async () => rowOf(await read(reader.name, where));
 
-  if (stateOf(await record()) !== change.to) return null;
+  const before = await record();
+
+  if (!before || stateOf(before) !== change.to) return null;
 
   return async () => {
     const after = await record();
