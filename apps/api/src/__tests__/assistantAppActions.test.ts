@@ -162,12 +162,15 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
   });
 
   it('asks as well when a field it may leave out comes as null', async () => {
+    const opened = issueAuth().length;
+
     const { view } = await ask(
       t.owner(),
       callThen({ ...CREATE, input: { ...CREATE.input, body: null } }),
     );
 
     expect(resultsOf(view, 'callApi')).toMatchObject([{ ok: false, code: 'WAITING_FOR_APPROVAL' }]);
+    expect(issueAuth()).toHaveLength(opened);
   });
 
   it('opens it on the organisation’s GitHub when the employee’s role opens GitHub', async () => {
