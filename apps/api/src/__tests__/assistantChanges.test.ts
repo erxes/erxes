@@ -1,10 +1,11 @@
-import { auditLogs } from '@erxes/core-db';
+import { assistantChanges, auditLogs, withSystem } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { sweepChanges } from '~/modules/assistant/changes/changes.service';
 import { resultsOf } from './assistantChat';
 import { useChangesChat } from './changesChat';
 import { adminDb } from './db';
-import { inSteps, systemOf } from './fakeModel';
+import { inSteps, systemOf, userTextOf } from './fakeModel';
 import { settle } from './settle';
 import { giveEmployeeRole, teamAgent } from './teamAgent';
 
@@ -21,6 +22,47 @@ describe('what the assistant changes in a chat', { timeout: 120_000 }, () => {
     const [change] = await changesOf(threadId);
 
     return { threadId, view, call, change, id: change?.id ?? '' };
+  };
+
+  /** An AI employee's work that asks to delete the tag. */
+  const askingWork = async (name: string) => {
+    const agent = await teamAgent(t.owner(), `Cleans ${name}`);
+
+    await giveEmployeeRole(t.owner(), agent.userId, ['contacts.view', 'tags.delete']);
+
+    const { id: recordId } = await t.owner().companies.create({ primaryName: name });
+    const record = { recordType: 'company', recordId };
+    const { id } = await newTag(name);
+
+    model().script(
+      inSteps(
+        {
+          tool: 'callApi',
+          input: { procedure: 'tags.remove', input: { id }, title: `Delete ${name}` },
+        },
+        { text: 'It waits for you.' },
+      ),
+    );
+
+    await t.owner().assistantWorks.give({ ...record, agentId: agent.userId, note: 'Clean up' });
+    await settle();
+
+    const read = () => t.owner().assistantWorks.get(record);
+    const work = await read();
+
+    model().script(
+      inSteps({ tool: 'finishWork', input: { outcome: 'done', summary: 'Deleted.' } }),
+    );
+
+    const changeId = work?.question?.approval?.changeId;
+
+    return {
+      work,
+      read,
+      changeId,
+      answer: (option: string, about = changeId) =>
+        t.owner().assistantWorks.answer({ id: work?.id ?? '', option, changeId: about }),
+    };
   };
 
   describe('that nobody can take back', () => {
@@ -131,28 +173,7 @@ describe('what the assistant changes in a chat', { timeout: 120_000 }, () => {
     });
 
     it('asks the team on a work, whose next turn runs after they approve', async () => {
-      const agent = await teamAgent(t.owner(), 'Cleaner');
-
-      await giveEmployeeRole(t.owner(), agent.userId, ['contacts.view', 'tags.delete']);
-
-      const { id: recordId } = await t.owner().companies.create({ primaryName: 'Nomin' });
-      const record = { recordType: 'company', recordId };
-      const tag = await newTag('Unused');
-
-      model().script(
-        inSteps(
-          {
-            tool: 'callApi',
-            input: { procedure: 'tags.remove', input: { id: tag.id }, title: 'Delete Unused' },
-          },
-          { text: 'It waits for you.' },
-        ),
-      );
-
-      await t.owner().assistantWorks.give({ ...record, agentId: agent.userId, note: 'Clean up' });
-      await settle();
-
-      const work = await t.owner().assistantWorks.get(record);
+      const { work, read, answer } = await askingWork('Unused');
 
       expect(work).toMatchObject({
         status: 'needs_you',
@@ -164,24 +185,52 @@ describe('what the assistant changes in a chat', { timeout: 120_000 }, () => {
       });
       expect(await tagNames()).toContain('Unused');
 
-      model().script(
-        inSteps({ tool: 'finishWork', input: { outcome: 'done', summary: 'Deleted.' } }),
-      );
-
-      const approve = (changeId?: string) =>
-        t.owner().assistantWorks.answer({ id: work?.id ?? '', option: 'Approve', changeId });
-
-      await expect(approve('another-change')).rejects.toMatchObject({
+      await expect(answer('Approve', 'another-change')).rejects.toMatchObject({
         status: 403,
         code: 'NOT_ALLOWED',
       });
       expect(await tagNames()).toContain('Unused');
 
-      await approve(work?.question?.approval?.changeId);
+      await answer('Approve');
       expect(await tagNames()).not.toContain('Unused');
 
       await settle();
-      expect(await t.owner().assistantWorks.get(record)).toMatchObject({ status: 'done' });
+      expect(await read()).toMatchObject({ status: 'done' });
+    });
+
+    it('takes words as an answer that approves nothing, which the AI employee reads', async () => {
+      const { read, answer } = await askingWork('Seasonal');
+
+      await answer('Keep it until spring');
+      await settle();
+
+      expect(userTextOf(model().chats().at(-1))).toContain('Keep it until spring');
+      expect(await read()).toMatchObject({ status: 'done' });
+      expect(await tagNames()).toContain('Seasonal');
+    });
+
+    it('lets a work go on after erxes went down with its change, never making it twice', async () => {
+      const { read, answer, changeId } = await askingWork('Interrupted');
+
+      const approvedAt = async (decidedAt: Date) => {
+        await adminDb()
+          .update(assistantChanges)
+          .set({ status: 'approved', decidedAt })
+          .where(eq(assistantChanges.id, changeId ?? ''));
+        await withSystem('test: cleanup', (tx) => sweepChanges(tx));
+      };
+
+      await approvedAt(new Date());
+      await expect(answer('Approve')).rejects.toMatchObject({ status: 403, code: 'NOT_ALLOWED' });
+      expect(await read()).toMatchObject({ status: 'needs_you' });
+
+      await approvedAt(new Date(Date.now() - 3600 * 1000));
+      await answer('Approve');
+      await settle();
+
+      expect(model().chats().map(systemOf).at(-1)).toContain('check if it happened');
+      expect(await read()).toMatchObject({ status: 'done' });
+      expect(await tagNames()).toContain('Interrupted');
     });
   });
 });

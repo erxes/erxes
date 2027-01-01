@@ -54,12 +54,21 @@ export const asksFirst = (change: Change) => {
   return harmless || restoreOf(change) ? null : entry.asks;
 };
 
-/** The fields a route takes. */
-const takenBy = ({ input }: ApiProcedure) =>
-  Object.keys(Row.safeParse(input['properties']).data ?? {});
+/** The fields a route takes, each with its JSON schema. */
+const takenBy = ({ input }: ApiProcedure) => Row.safeParse(input['properties']).data ?? {};
+
+const ClearedByNull = z.object({
+  additionalProperties: z.object({ anyOf: z.array(z.looseObject({})) }),
+});
+
+/** A map whose values may be null is changed in part: what is not sent stays, and null clears. */
+const takesParts = (field: unknown) =>
+  ClearedByNull.safeParse(field).data?.additionalProperties.anyOf.some(
+    ({ type }) => type === 'null',
+  ) ?? false;
 
 /** A field as it was. One sent in part, like custom field values, goes back in part. */
-const fieldBefore = (sent: unknown, before: unknown, after: unknown) => {
+const fieldBefore = (field: unknown, sent: unknown, before: unknown, after: unknown) => {
   const parts = Row.safeParse(sent).data;
   const was = Row.safeParse(before).data;
   const is = Row.safeParse(after).data;
@@ -67,7 +76,7 @@ const fieldBefore = (sent: unknown, before: unknown, after: unknown) => {
   if (!parts || !was || !is) return { before, after, inPart: false };
 
   const all = [...new Set([...Object.keys(was), ...Object.keys(is)])];
-  const inPart = Object.keys(is).some((key) => !(key in parts));
+  const inPart = takesParts(field) || Object.keys(is).some((key) => !(key in parts));
 
   if (!inPart) return { before, after, inPart };
 
@@ -100,10 +109,10 @@ const edited = async ({ entry, input, routes, read }: Change): Promise<Plan | nu
 
     if (!after) return null;
 
-    const fields = taken
+    const fields = Object.keys(taken)
       .filter((key) => !names.includes(key) && key in before && key in after)
       .filter((key) => !isDeepStrictEqual(before[key], after[key]))
-      .map((key) => [key, fieldBefore(input[key], before[key], after[key])] as const);
+      .map((key) => [key, fieldBefore(taken[key], input[key], before[key], after[key])] as const);
 
     if (!fields.length) return null;
 
@@ -154,7 +163,7 @@ const made = ({ entry, input, routes, read }: Change): Plan | null => {
           procedure: reader.name,
           input: place,
           fields: Object.fromEntries(
-            takenBy(entry).flatMap((key) => (key in left ? [[key, left[key]]] : [])),
+            Object.keys(takenBy(entry)).flatMap((key) => (key in left ? [[key, left[key]]] : [])),
           ),
         },
       }),
@@ -168,27 +177,31 @@ const made = ({ entry, input, routes, read }: Change): Plan | null => {
   };
 };
 
-const OPPOSITES: Record<string, string> = {
-  archive: 'restore',
-  restore: 'archive',
-  activate: 'pause',
-  pause: 'activate',
+/** What switches a record over, with the way back and the state that way leads to. */
+const SWITCHES: Record<string, { back: string; to: string }> = {
+  archive: { back: 'restore', to: 'active' },
+  restore: { back: 'archive', to: 'archived' },
+  activate: { back: 'pause', to: 'paused' },
+  pause: { back: 'activate', to: 'active' },
 };
 
-const State = z.object({ status: z.string().optional(), archivedAt: z.unknown() });
+const State = z.object({ status: z.string().optional(), archivedAt: z.unknown().optional() });
 
 const stateOf = (record: unknown) => {
   const state = State.safeParse(rowOf(record)).data;
 
-  return state?.status ?? Boolean(state?.archivedAt);
+  return state?.status ?? (state?.archivedAt ? 'archived' : 'active');
 };
 
-/** An archived record is restored, a workflow turned on is paused, and the other way round. */
+/**
+ * An archived record is restored, a workflow turned on is paused, and the other way round; not one
+ * that was in neither state before, like a draft.
+ */
 const switched = async ({ entry, input, routes, read }: Change): Promise<Plan | null> => {
   const at = entry.path.lastIndexOf('/');
   const place = entry.path.slice(0, at);
-  const opposite = OPPOSITES[entry.path.slice(at + 1)];
-  const back = opposite && routeAt(routes, 'POST', `${place}/${opposite}`);
+  const change = SWITCHES[entry.path.slice(at + 1)];
+  const back = change && routeAt(routes, 'POST', `${place}/${change.back}`);
 
   if (!back) return null;
 
@@ -199,9 +212,10 @@ const switched = async ({ entry, input, routes, read }: Change): Promise<Plan | 
   if (!reader) return () => undo;
 
   const state = async () => stateOf(await read(reader.name, addressed(reader, values)));
-  const before = await state();
 
-  return async () => ((await state()) === before ? null : undo);
+  if ((await state()) !== change.to) return null;
+
+  return async () => ((await state()) === change.to ? null : undo);
 };
 
 const Ids = z.object({ ids: z.array(z.string()).min(1) });

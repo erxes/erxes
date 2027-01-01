@@ -1,7 +1,7 @@
 import { assistantWorks, type Db, withOrg } from '@erxes/core-db';
 import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import { ORPCError } from '@orpc/server';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
 import { AI_ANSWERS, defineJob } from '~/modules/jobs/jobs';
@@ -112,7 +112,9 @@ export const workTurnJob = defineJob({
         and(
           eq(assistantWorks.id, payload.workId),
           eq(assistantWorks.status, 'working'),
-          payload.turnId ? eq(assistantWorks.turnId, payload.turnId) : undefined,
+          payload.turnId
+            ? eq(assistantWorks.turnId, payload.turnId)
+            : isNull(assistantWorks.turnId),
         ),
       );
   },

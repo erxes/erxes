@@ -113,6 +113,88 @@ describe('what the assistant changed and can take back', { timeout: 120_000 }, (
     });
   });
 
+  it('empties the only custom field it filled, and leaves those filled in since', async () => {
+    const { id } = await t.owner().customers.create({ firstName: 'Blank' });
+
+    const { threadId } = await askFor([
+      { procedure: 'customers.update', input: { id, values: { tier: 'Gold' } } },
+    ]);
+
+    await t.owner().customers.update({ id, values: { visits: '3' } });
+
+    expect(await undo(threadId)).toEqual({ undone: 1, failed: [] });
+
+    const { values } = await t.owner().customers.get({ id });
+
+    expect(values['tier'] ?? null).toBeNull();
+    expect(values['visits']).toBe('3');
+  });
+
+  it('turns a workflow it paused on again', async () => {
+    const { id } = await t.owner().automations.create({
+      name: 'Running',
+      definition: {
+        trigger: { kind: 'event', event: 'core.customer.created' },
+        steps: [{ id: 'note', type: 'action', action: 'core.note.add', input: { body: 'hi' } }],
+      },
+    });
+
+    await t.owner().automations.activate({ id });
+
+    const { threadId } = await askFor([{ procedure: 'automations.pause', input: { id } }]);
+
+    expect(await t.owner().automations.get({ id })).toMatchObject({ status: 'paused' });
+    expect(await undo(threadId)).toEqual({ undone: 1, failed: [] });
+    expect(await t.owner().automations.get({ id })).toMatchObject({ status: 'active' });
+  });
+
+  it('says which removed record could not come back, and tries only that one again', async () => {
+    const removed = await Promise.all(
+      ['first', 'second'].map((name) =>
+        t.owner().customers.create({ firstName: name, primaryEmail: `${name}@bin.mn` }),
+      ),
+    );
+
+    const ids = removed.map(({ id }) => id);
+
+    const { threadId } = await askFor([{ procedure: 'customers.remove', input: { ids } }]);
+
+    const taker = await t
+      .owner()
+      .customers.create({ firstName: 'Taker', primaryEmail: 'second@bin.mn' });
+
+    expect(await undo(threadId)).toMatchObject({
+      undone: 0,
+      failed: [{ reason: 'Its email or phone now belongs to another record' }],
+    });
+    expect(await t.owner().customers.get({ id: ids[0] ?? '' })).toMatchObject({
+      firstName: 'first',
+    });
+
+    await t.owner().customers.remove({ ids: [taker.id] });
+
+    expect(await undo(threadId)).toEqual({ undone: 1, failed: [] });
+    expect(await t.owner().customers.get({ id: ids[1] ?? '' })).toMatchObject({
+      firstName: 'second',
+    });
+  });
+
+  it('is done once when asked twice at a time', async () => {
+    const { id } = await t.owner().customers.create({ firstName: 'Bat' });
+
+    const { threadId } = await askFor([
+      { procedure: 'customers.update', input: { id, firstName: 'Bold' } },
+    ]);
+
+    const answers = await Promise.all([undo(threadId), undo(threadId)]);
+
+    expect(answers.toSorted((a, b) => b.undone - a.undone)).toEqual([
+      { undone: 1, failed: [] },
+      { undone: 0, failed: [] },
+    ]);
+    expect(await t.owner().customers.get({ id })).toMatchObject({ firstName: 'Bat' });
+  });
+
   it('keeps what it made once someone worked on it', async () => {
     const { threadId } = await askFor([
       { procedure: 'customers.create', input: { firstName: 'Worked on' } },

@@ -1,47 +1,43 @@
+import type { AnswerWorkInput } from '@erxes/core-contract';
 import { assistantChanges, assistantThreads, assistantWorks, type Db } from '@erxes/core-db';
-import { and, eq, sql } from 'drizzle-orm';
-import { fail } from '~/http/errors';
+import { eq } from 'drizzle-orm';
+import { fail, notFound } from '~/http/errors';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
-import { decisionOf } from '../changes/approval';
-import { settleChange } from '../changes/changes.service';
+import { assertAsks } from './works.service';
 
 /**
- * The change a work's question asks to approve, for someone who sees its record. They answer the
- * one they saw: when the work asks something else by now, nothing is approved.
+ * The change an answer to a work decides on. Null when it is about none, or about one decided
+ * already: then the work only has to go on, as when it could not the first time.
  */
-export const changeAsked = async (tx: Db, workId: string, seenId: string | undefined) => {
+export const changeAsked = async (
+  tx: Db,
+  { id, changeId }: Pick<AnswerWorkInput, 'id' | 'changeId'>,
+) => {
   const [work] = await tx
     .select({
       recordType: assistantWorks.recordType,
       recordId: assistantWorks.recordId,
-      changeId: assistantChanges.id,
+      question: assistantWorks.question,
       actsAs: assistantThreads.actsAs,
     })
     .from(assistantWorks)
     .innerJoin(assistantThreads, eq(assistantThreads.id, assistantWorks.threadId))
-    .innerJoin(
-      assistantChanges,
-      and(
-        eq(assistantChanges.id, sql`${assistantWorks.question} -> 'approval' ->> 'changeId'`),
-        eq(assistantChanges.status, 'waiting'),
-      ),
-    )
-    .where(eq(assistantWorks.id, workId));
+    .where(eq(assistantWorks.id, id));
 
-  if (work) await assertTimelineAccess(tx, work.recordType, work.recordId);
+  if (!work) throw notFound('Work');
 
-  if (work?.changeId !== seenId)
-    throw fail('NOT_ALLOWED', 'The AI employee asks something else by now: look again');
+  await assertTimelineAccess(tx, work.recordType, work.recordId);
+  assertAsks(work.question, changeId);
 
-  if (!work) return null;
+  if (!changeId) return null;
 
-  return { id: work.changeId, actsAs: work.actsAs };
-};
+  const [change] = await tx
+    .select({ status: assistantChanges.status })
+    .from(assistantChanges)
+    .where(eq(assistantChanges.id, changeId));
 
-/** Decided before the answer lets the work go on, so its next turn reads what came of it. */
-export const approveAsked = async (
-  asked: Awaited<ReturnType<typeof changeAsked>>,
-  answer: string,
-) => {
-  if (asked) await settleChange(asked, decisionOf(answer));
+  if (change?.status === 'approved')
+    throw fail('NOT_ALLOWED', 'erxes is still doing this: try again in a moment');
+
+  return change?.status === 'waiting' ? { id: changeId, actsAs: work.actsAs } : null;
 };

@@ -156,7 +156,7 @@ export const WorkQuestion = ({ work, t }: { work: AssistantWork; t: WorkT }) => 
           label={t('own-words', 'Or answer in your own words')}
           send={t('answer', 'Answer')}
           busy={answer.isPending}
-          onSend={(option) => answer.mutate({ id: work.id, option })}
+          onSend={(option) => answer.mutate({ id: work.id, option, changeId: approval?.changeId })}
         />
       )}
       {!work.canAnswer && work.question.permission && (

@@ -1,4 +1,4 @@
-import type { AssistantWork, GivenWorksQuery } from '@erxes/core-contract';
+import type { AnswerWorkInput, AssistantWork, GivenWorksQuery } from '@erxes/core-contract';
 import type { z } from 'zod';
 import { assistantWorks, caller, type Db, newId, users } from '@erxes/core-db';
 import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
@@ -229,8 +229,18 @@ export const workTarget = async (tx: Db, id: string) => {
   return work;
 };
 
+/** Someone answers the question they saw: a change is approved only as an answer to its own. */
+export const assertAsks = (question: WorkRow['question'], changeId: string | undefined) => {
+  if (question?.approval?.changeId !== changeId)
+    throw fail('NOT_ALLOWED', 'The AI employee asks something else by now: look again');
+};
+
 /** Someone allowed to answers; the next turn runs with their rights. */
-export const answerWork = async (tx: Db, orgId: string, id: string, option: string) => {
+export const answerWork = async (
+  tx: Db,
+  orgId: string,
+  { id, option, changeId }: AnswerWorkInput,
+) => {
   const me = caller('user');
 
   const [work] = await tx
@@ -250,6 +260,8 @@ export const answerWork = async (tx: Db, orgId: string, id: string, option: stri
       'NOT_ALLOWED',
       `${await nameOfAgent(tx, work.agentId)} is not waiting for an answer`,
     );
+
+  assertAsks(question, changeId);
 
   if (question.permission && !can(me, question.permission)) throw notAllowed(question.permission);
 

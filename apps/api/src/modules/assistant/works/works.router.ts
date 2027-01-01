@@ -3,9 +3,11 @@ import { eq } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
 import { onTimeline, readersOf } from '~/modules/activities/timelineAccess';
 import { scoped, unscoped } from '~/orpc';
+import { decisionOf } from '../changes/approval';
+import { settleChange } from '../changes/changes.service';
 import { decideEscalation, escalateWork, recordReaders } from './escalations.service';
 import { giveWork } from './assignment.service';
-import { approveAsked, changeAsked } from './workApproval';
+import { changeAsked } from './workApproval';
 import { redoWork, reviewWork, snoozeWork } from './workInbox.service';
 import { answerWork, getWork, listGivenWorks, stopWork, workTarget } from './works.service';
 
@@ -36,11 +38,12 @@ export const assistantWorksRouter = {
   answer: unscoped.assistantWorks.answer.handler(async ({ input }) => {
     const target = (tx: Db) => workTarget(tx, input.id);
 
-    const asked = await onTimeline(target, (tx) => changeAsked(tx, input.id, input.changeId));
+    const asked = await onTimeline(target, (tx) => changeAsked(tx, input));
 
-    await approveAsked(asked, input.option);
+    // Decided before the answer lets the work go on, so its next turn reads what came of it.
+    if (asked) await settleChange(asked, decisionOf(input.option));
 
-    return onTimeline(target, (tx) => answerWork(tx, requestOrgId(), input.id, input.option));
+    return onTimeline(target, (tx) => answerWork(tx, requestOrgId(), input));
   }),
   review: scoped.assistantWorks.review.handler(({ input }) => reviewWork(db(), input.id)),
   snooze: scoped.assistantWorks.snooze.handler(({ input }) =>

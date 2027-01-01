@@ -128,6 +128,30 @@ it('takes an answer in the member’s own words, and a finished work as it is', 
   );
 });
 
+it('says which change an answer in the member’s own words is about', async () => {
+  const approval = { changeId: 'change-1', effect: 'permanent', facts: [] };
+
+  server.works = [
+    workOf('w1', 'needs_you', {
+      question: {
+        text: 'Delete the tag Old',
+        options: ['Approve', 'Always allow', 'Decline'],
+        approval,
+      },
+    }),
+  ];
+
+  const page = await open('Delete the tag Old');
+
+  await say(page, 'Or answer in your own words', 'Keep it until spring');
+
+  await vi.waitFor(() =>
+    expect(server.sent).toEqual([
+      ['assistant/works/w1/answer', '{"option":"Keep it until spring","changeId":"change-1"}'],
+    ]),
+  );
+});
+
 it('sends a work that could not finish back with what to change', async () => {
   server.works = [workOf('w3', 'blocked')];
 

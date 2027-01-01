@@ -181,13 +181,20 @@ describe('the works a member gave, as their inbox', { timeout: 120_000 }, () => 
   });
 
   it('keeps a work sent back while its last turn still talks on the new turn', async () => {
+    const talk = { text: 'So long. '.repeat(20), delayMs: 60 };
+
     model.script((request) =>
       userTextOf(request).includes('Use the May list')
         ? inSteps({
             tool: 'finishWork',
             input: { outcome: 'done', summary: 'Redone with May.' },
           })(request)
-        : inSteps(finish, { text: 'So long. '.repeat(20), delayMs: 60 })(request),
+        : // A second call in its last step has the turn read both answers, so it talks on.
+          inSteps(
+            { tools: [finish, { tool: 'searchApi', input: { query: 'deals' } }] },
+            talk,
+            talk,
+          )(request),
     );
 
     const given = give('emp-6');

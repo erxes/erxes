@@ -94,6 +94,15 @@ export const GiveWorkInput = RecordRef.extend({
 
 export type GiveWorkInput = z.infer<typeof GiveWorkInput>;
 
+export const AnswerWorkInput = z.object({
+  id: Id,
+  option: z.string().trim().min(1).max(2000),
+  /** The change the question they saw asks to approve. */
+  changeId: Id.optional(),
+});
+
+export type AnswerWorkInput = z.infer<typeof AnswerWorkInput>;
+
 const base = oc.errors(COMMON_ERRORS);
 
 export const assistantWorksContract = {
@@ -133,16 +142,9 @@ export const assistantWorksContract = {
       path: '/assistant/works/{id}/answer',
       summary: 'Answer an AI employee',
       description:
-        "Pick one of the options of its question, or answer in your own words. Members whose role allows the question's permission answer; the work goes on with their rights. A question that asks to approve a change takes its `changeId`: 403 NOT_ALLOWED when the work asks something else by now",
+        "Pick one of the options of its question, or answer in your own words. Members whose role allows the question's permission answer; the work goes on with their rights. A question that asks to approve a change takes its `changeId`: 403 NOT_ALLOWED when the work asks something else by now, or the change is still being made",
     })
-    .input(
-      z.object({
-        id: Id,
-        option: z.string().trim().min(1).max(2000),
-        /** The change the question they saw asks to approve. */
-        changeId: Id.optional(),
-      }),
-    )
+    .input(AnswerWorkInput)
     .output(AssistantWork),
   review: base
     .route({

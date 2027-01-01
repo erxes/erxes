@@ -9,6 +9,7 @@ import {
   withOrg,
 } from '@erxes/core-db';
 import { and, desc, eq, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { fail, notFound } from '~/http/errors';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
@@ -21,6 +22,9 @@ import { callersThread, visibleThread } from '../threads.service';
 import { allow } from './allowances.service';
 
 const KEPT_DAYS = 30;
+
+/** Longer than any approved change runs. */
+const RUNS_MINUTES = 30;
 
 const OUTCOME_MAX = 2000;
 
@@ -191,28 +195,57 @@ export const decideChange = async (id: string, decision: ChangeDecision) => {
 
 const CHANGED_SINCE = 'Someone changed it since, so it stays as it is';
 
-/** Why it stays; null once it is taken back. */
-const takeBack = async (scope: ToolScope, { calls, expected }: ChangeUndo) => {
+/** What a call on many records answers when some of them stay as they are. */
+const InPart = z.object({
+  failed: z.array(z.object({ id: z.string(), reason: z.string() })).min(1),
+});
+
+/** Why a change stays, and the calls that still have to run to take it back. */
+type Stays = { reason: string; calls: ChangeUndo['calls'] } | null;
+
+const runInOrder = async (
+  scope: ToolScope,
+  [call, ...rest]: ChangeUndo['calls'],
+): Promise<Stays> => {
+  if (!call) return null;
+
+  const answer = await callProcedure(scope, call.procedure, call.input);
+
+  if (!('result' in answer)) return { reason: answer.message, calls: [call, ...rest] };
+
+  const [first, ...others] = InPart.safeParse(answer.result).data?.failed ?? [];
+
+  if (!first) return runInOrder(scope, rest);
+
+  const ids = [first, ...others].map(({ id }) => id);
+
+  return { reason: first.reason, calls: [{ ...call, input: { ...call.input, ids } }, ...rest] };
+};
+
+/** Null once it is taken back. */
+const takeBack = async (scope: ToolScope, { calls, expected }: ChangeUndo): Promise<Stays> => {
   if (expected) {
     const now = await callProcedure(scope, expected.procedure, expected.input, 'read');
 
-    if (!('result' in now)) return now.message;
+    if (!('result' in now)) return { reason: now.message, calls };
 
-    if (!isUntouched(now.result, expected)) return CHANGED_SINCE;
+    if (!isUntouched(now.result, expected)) return { reason: CHANGED_SINCE, calls };
   }
 
-  let refused: string | null = null;
-
-  await inOrder(calls, async ({ procedure, input }) => {
-    if (refused !== null) return;
-
-    const answer = await callProcedure(scope, procedure, input);
-
-    if (!answer.ok) refused = answer.message;
-  });
-
-  return refused;
+  return runInOrder(scope, calls);
 };
+
+/** Of two requests to undo one change, one gets it; null for the other. */
+const claimUndo = (orgId: string, id: string) =>
+  withOrg(orgId, async (tx) => {
+    const [change] = await tx
+      .update(assistantChanges)
+      .set({ status: 'undone' })
+      .where(and(eq(assistantChanges.id, id), eq(assistantChanges.status, 'done')))
+      .returning();
+
+    return change?.undo ? { ...change, undo: change.undo } : null;
+  });
 
 /** Takes changes of a thread back as the member who asks, the latest first. */
 export const undoChanges = async (threadId: string, changeIds: string[]) => {
@@ -223,11 +256,7 @@ export const undoChanges = async (threadId: string, changeIds: string[]) => {
     const thread = await seenThread(tx, threadId);
 
     return tx
-      .select({
-        id: assistantChanges.id,
-        procedure: assistantChanges.procedure,
-        undo: assistantChanges.undo,
-      })
+      .select({ id: assistantChanges.id })
       .from(assistantChanges)
       .where(
         and(
@@ -244,29 +273,44 @@ export const undoChanges = async (threadId: string, changeIds: string[]) => {
   const failed: { id: string; reason: string }[] = [];
   let undone = 0;
 
-  await inOrder(rows, async ({ id, procedure, undo }) => {
-    if (!undo) return;
+  await inOrder(rows, async ({ id }) => {
+    const change = await claimUndo(orgId, id);
 
-    const reason = await takeBack(scope, undo).catch(
-      (error: unknown) => broke({ id, procedure })(error).message,
-    );
+    if (!change) return;
 
-    if (reason === null) {
-      undone += 1;
-      await settle(orgId, id, { status: 'undone' });
+    const { undo } = change;
+
+    const stays = await takeBack(scope, undo).catch((error: unknown) => ({
+      reason: broke(change)(error).message,
+      calls: undo.calls,
+    }));
+
+    if (stays) {
+      failed.push({ id, reason: stays.reason });
+      await settle(orgId, id, { status: 'done', undo: { ...undo, calls: stays.calls } });
     } else {
-      failed.push({ id, reason });
+      undone += 1;
     }
   });
 
   return { undone, failed };
 };
 
-/** Housekeeping (system scope): nobody undoes a change from weeks ago. */
-export const pruneChanges = async (tx: Db) => {
-  const result = await tx
+/**
+ * Housekeeping (system scope): nobody undoes a change from weeks ago, and one that erxes went down
+ * with is not running any more.
+ */
+export const sweepChanges = async (tx: Db) => {
+  await tx
     .delete(assistantChanges)
     .where(lt(assistantChanges.createdAt, sql`now() - make_interval(days => ${KEPT_DAYS})`));
-
-  return result.rowCount ?? 0;
+  await tx
+    .update(assistantChanges)
+    .set({ status: 'failed', outcome: 'erxes stopped while it did this: check if it happened' })
+    .where(
+      and(
+        eq(assistantChanges.status, 'approved'),
+        lt(assistantChanges.decidedAt, sql`now() - make_interval(mins => ${RUNS_MINUTES})`),
+      ),
+    );
 };
