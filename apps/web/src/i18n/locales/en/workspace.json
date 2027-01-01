@@ -180,6 +180,7 @@
     "banner-disabled": "This workspace is disabled on erxes.io.",
     "banner-read-only": "{{plugins}} left your plan: read-only until {{date}}, then turned off. Buy it again to keep using it.",
     "banner-past-due": "The payment for {{plugins}} didn't go through; erxes.io is retrying. Update your card to keep them.",
+    "hide": "Don't show again",
     "see-plan": "See your plan",
     "tier": {
       "free": "Free",
