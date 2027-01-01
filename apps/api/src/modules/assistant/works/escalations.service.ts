@@ -1,6 +1,5 @@
 import { agentEscalations, assistantWorks, caller, type Db, newId, users } from '@erxes/core-db';
-import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { can } from '~/http/access';
 import { fail, notAllowed, notFound } from '~/http/errors';
 import { nameOfAgent, recordRef } from '~/modules/activities/noteMentions';
@@ -16,7 +15,8 @@ import { allowedTo } from '~/modules/users/userRows';
 import { ESCALATION_QUEUE } from '../names';
 import { teamAgentOf } from '../teamAgent';
 import { type EscalationRow, latestEscalation, mayEscalate } from './escalationView';
-import { queueTurn, viewOf, type WorkRow } from './works.service';
+import { goOn } from './workInbox.service';
+import { nameOf, viewOf, type WorkRow } from './works.service';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
@@ -40,14 +40,6 @@ const touch = (tx: Db, id: string) =>
     .set({ updatedAt: new Date() })
     .where(eq(assistantWorks.id, id))
     .returning();
-
-const nameOf = async (tx: Db, id: string | null) => {
-  const [row] = id
-    ? await tx.select({ name: users.fullName }).from(users).where(eq(users.id, id))
-    : [];
-
-  return row?.name ?? 'A teammate';
-};
 
 const timelineOf = async (tx: Db, recordType: string) => {
   if (isCoreTarget(recordType)) return { read: 'contacts.view', timeline: null };
@@ -173,27 +165,6 @@ export const escalateWork = async (
 
 type Decision = { status: 'shared'; sharedText: string } | { status: 'declined'; note: string };
 
-const goOn = async (tx: Db, orgId: string, work: WorkRow, said: string) => {
-  const [open] = await tx
-    .select({ id: assistantWorks.id })
-    .from(assistantWorks)
-    .where(
-      and(
-        eq(assistantWorks.recordType, work.recordType),
-        eq(assistantWorks.recordId, work.recordId),
-        inArray(assistantWorks.status, [...ASSISTANT_WORK_OPEN]),
-      ),
-    );
-
-  if (open || work.status !== 'blocked') return;
-
-  await tx
-    .update(assistantWorks)
-    .set({ status: 'working', result: null, denied: null, updatedAt: new Date() })
-    .where(eq(assistantWorks.id, work.id));
-  await queueTurn(tx, orgId, { workId: work.id, memberId: work.askedBy, input: said });
-};
-
 const tellAsker = async (tx: Db, work: WorkRow, row: EscalationRow, holder: string) => {
   const { record, name } = await where(tx, work);
 
@@ -257,13 +228,11 @@ export const decideEscalation = async (tx: Db, orgId: string, id: string, decisi
 
   const holder = await nameOf(tx, me.userId);
 
-  if (decision.status === 'shared')
-    await goOn(
-      tx,
-      orgId,
-      work,
-      `${holder}, who holds ${row.permission}, answered the request "${row.question}" with:\n\n${decision.sharedText}\n\nGo on with exactly this. Add nothing they left out.`,
-    );
+  if (decision.status === 'shared' && work.status === 'blocked')
+    await goOn(tx, orgId, work, {
+      memberId: work.askedBy,
+      input: `${holder}, who holds ${row.permission}, answered the request "${row.question}" with:\n\n${decision.sharedText}\n\nGo on with exactly this. Add nothing they left out.`,
+    });
 
   await tellAsker(tx, work, row, holder);
 

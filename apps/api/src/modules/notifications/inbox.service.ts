@@ -97,6 +97,24 @@ export const markRead = async (client: Db, input: MarkReadInput) => {
   return { updated: result.rowCount ?? 0 };
 };
 
+/** Marks the member's notifications of one kind about a record read. */
+export const markRecordRead = (
+  client: Db,
+  about: Pick<Notification, 'kind' | 'entityType' | 'entityId'>,
+) =>
+  client
+    .update(notifications)
+    .set({ readAt: sql`now()` })
+    .where(
+      and(
+        mine(),
+        isNull(notifications.readAt),
+        eq(notifications.kind, about.kind),
+        eq(notifications.entityType, about.entityType ?? ''),
+        eq(notifications.entityId, about.entityId ?? ''),
+      ),
+    );
+
 export const removeNotification = async (client: Db, id: string) => {
   const result = await client.delete(notifications).where(and(mine(), eq(notifications.id, id)));
 

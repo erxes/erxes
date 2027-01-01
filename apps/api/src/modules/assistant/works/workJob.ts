@@ -8,7 +8,7 @@ import { defineJob } from '~/modules/jobs/jobs';
 import { MEMBER_ENTRY, WORK_QUEUE } from '../names';
 import { askTeamAgent } from '../teamAgentTask';
 import { TurnPayload } from './turnPayload';
-import { announce, type WorkRow } from './works.service';
+import { announce, moved, type WorkRow } from './works.service';
 
 const Denied = z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) });
 
@@ -75,7 +75,7 @@ const settle = async (tx: Db, id: string, outcome: Outcome) => {
     work.status === 'working'
       ? await tx
           .update(assistantWorks)
-          .set({ ...unsaid(outcome), updatedAt: new Date() })
+          .set({ ...unsaid(outcome), ...moved() })
           .where(eq(assistantWorks.id, id))
           .returning()
       : [work];
@@ -102,8 +102,8 @@ export const workTurnJob = defineJob({
       .update(assistantWorks)
       .set({
         status: 'blocked',
-        result: "It couldn't finish this time. Assign it again to retry.",
-        updatedAt: new Date(),
+        result: "It couldn't finish this time.",
+        ...moved(),
       })
       .where(and(eq(assistantWorks.id, payload.workId), eq(assistantWorks.status, 'working')));
   },

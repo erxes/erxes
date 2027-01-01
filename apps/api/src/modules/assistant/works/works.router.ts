@@ -4,6 +4,7 @@ import { notFound } from '~/http/errors';
 import { onTimeline, readersOf } from '~/modules/activities/timelineAccess';
 import { scoped, unscoped } from '~/orpc';
 import { decideEscalation, escalateWork, recordReaders } from './escalations.service';
+import { redoWork, reviewWork, snoozeWork } from './workInbox.service';
 import { answerWork, getWork, listGivenWorks, stopWork, workTarget } from './works.service';
 
 const workOfEscalation = (id: string) => async (tx: Db) => {
@@ -31,6 +32,16 @@ export const assistantWorksRouter = {
     onTimeline(
       (tx) => workTarget(tx, input.id),
       (tx) => answerWork(tx, requestOrgId(), input.id, input.option),
+    ),
+  ),
+  review: scoped.assistantWorks.review.handler(({ input }) => reviewWork(db(), input.id)),
+  snooze: scoped.assistantWorks.snooze.handler(({ input }) =>
+    snoozeWork(db(), requestOrgId(), input.id, input.until),
+  ),
+  redo: unscoped.assistantWorks.redo.handler(({ input }) =>
+    onTimeline(
+      (tx) => workTarget(tx, input.id),
+      (tx) => redoWork(tx, requestOrgId(), input.id, input.note),
     ),
   ),
   stop: unscoped.assistantWorks.stop.handler(({ input }) =>

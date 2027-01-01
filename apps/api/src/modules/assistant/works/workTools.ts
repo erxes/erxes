@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { agentTool } from '~/modules/agents/tool';
 import type { Denial } from '~/modules/apiTools/calls';
 import { permissionCatalog } from '~/modules/roles/roles.service';
-import { announce } from './works.service';
+import { announce, moved } from './works.service';
 
 const Steps = z.object({
   steps: z
@@ -94,7 +94,7 @@ export const workTools = (orgId: string, workId: string, turn: Turn) => [
 
         const [row] = await tx
           .update(assistantWorks)
-          .set({ status: 'needs_you', question, updatedAt: new Date() })
+          .set({ status: 'needs_you', question, ...moved() })
           .where(working(workId))
           .returning();
 
@@ -120,7 +120,7 @@ export const workTools = (orgId: string, workId: string, turn: Turn) => [
             result: summary,
             denied: outcome === 'done' ? null : (turn.lastDenial() ?? null),
             visibleWith,
-            updatedAt: new Date(),
+            ...moved(),
           })
           .where(working(workId)),
       );

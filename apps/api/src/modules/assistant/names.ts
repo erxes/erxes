@@ -10,4 +10,6 @@ export const MENTION_QUEUE = 'assistant.mention';
 
 export const WORK_QUEUE = 'assistant.work';
 
+export const WAKE_QUEUE = 'assistant.wake';
+
 export const ESCALATION_QUEUE = 'assistant.escalation';

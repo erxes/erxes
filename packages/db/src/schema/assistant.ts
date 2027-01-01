@@ -189,6 +189,10 @@ export const assistantWorks = pgTable(
     result: text(),
     visibleWith: text().array(),
     denied: jsonb().$type<{ permission: string; lacking: PermissionLacking }>(),
+    /** Who gave it took it out of their inbox: accepted how it ended, or dismissed it. */
+    reviewedAt: timestamp({ withTimezone: true, mode: 'date' }),
+    /** Out of their inbox for now; cleared when it comes back, or when the work changes. */
+    snoozedUntil: timestamp({ withTimezone: true, mode: 'date' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

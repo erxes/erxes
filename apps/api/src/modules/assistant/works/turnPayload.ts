@@ -7,3 +7,5 @@ export const TurnPayload = z.object({
 });
 
 export type TurnPayload = z.infer<typeof TurnPayload>;
+
+export const WakePayload = z.object({ workId: z.string() });

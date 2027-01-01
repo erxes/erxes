@@ -826,6 +826,36 @@
         }
       }
     },
+    "review": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/works/{id}/review"
+        }
+      }
+    },
+    "snooze": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/works/{id}/snooze"
+        }
+      }
+    },
+    "redo": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/works/{id}/redo"
+        }
+      }
+    },
     "stop": {
       "~orpc": {
         "errorMap": {},
