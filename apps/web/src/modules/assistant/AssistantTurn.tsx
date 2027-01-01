@@ -9,7 +9,8 @@ import { RunTrace } from './RunTrace';
 import { useSharedChat } from './sharedChat';
 import type { ActivityRow } from './stepLabels';
 import { ThinkingLine } from './ThinkingLine';
-import { replyText, type TranscriptMessage, type TranscriptRow } from './transcriptRows';
+import { replyText } from './messageWords';
+import type { TranscriptMessage, TranscriptRow } from './transcriptRows';
 
 const ArtifactRow = lazy(() =>
   import('./artifacts/ArtifactCard').then((module) => ({ default: module.ArtifactRow })),

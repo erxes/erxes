@@ -7,6 +7,7 @@ export const ASSISTANT_ACCESS = {
   'assistant.threads': needs('assistant.chat'),
   'assistant.thread': needs('assistant.chat'),
   'assistant.send': needs('assistant.chat'),
+  'assistant.withdraw': needs('assistant.chat'),
   'assistant.watch': needs('assistant.chat'),
   'assistant.entries': needs('assistant.chat'),
   'assistant.subagents': needs('assistant.chat'),

@@ -25,6 +25,7 @@ import { TranscriptFooter } from './TranscriptFooter';
 import { type Attachments, useAttachments } from './useAttachments';
 import { useConversation } from './useConversation';
 import { useThread } from './useThread';
+import { WaitingMessages } from './WaitingMessages';
 
 const Centered = ({ children }: { children: React.ReactNode }) => (
   <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm">
@@ -89,6 +90,7 @@ const ChatFoot = ({
         onHidePage={context.hide}
         onSend={view.send}
         onStop={view.stop}
+        addsWhileBusy={view.addsWhileBusy}
       />
     )}
   </div>
@@ -199,7 +201,12 @@ export const Conversation = ({
               <Transcript
                 messages={transcript.messages}
                 history={view.history}
-                footer={<TranscriptFooter view={view} />}
+                footer={
+                  <>
+                    <TranscriptFooter view={view} />
+                    <WaitingMessages threadId={tab.threadId} waiting={transcript.waiting} />
+                  </>
+                }
                 actions={view.actions}
               />
             </SharedChatContext>

@@ -1,5 +1,11 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
-import type { AgentChange, Harness, InputSubmissionDraft } from '@earendil-works/pi-durable';
+import {
+  type AgentChange,
+  type Harness,
+  type InputSubmissionDraft,
+  ROOT_CONVERSATION_ID,
+  type SubmissionId,
+} from '@earendil-works/pi-durable';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { fixedWindow } from '~/http/rateLimit';
@@ -55,6 +61,17 @@ export const startRun = (
   input: InputSubmissionDraft,
   change?: AgentChange,
 ) => inRoot(agent, scope, change, (root) => root.submit(input, BACKGROUND_CONTEXT));
+
+/** Takes back an input that waits for the root conversation's run; false once the run read it. */
+export const withdrawInput = (agent: Agent, scope: AgentScope, id: SubmissionId) =>
+  withHarness(agent, scope, async (harness) => {
+    const submission = await harness.submission(id, BACKGROUND_CONTEXT);
+    const record = await submission?.status(BACKGROUND_CONTEXT);
+
+    if (!submission || record?.conversationId !== ROOT_CONVERSATION_ID) return false;
+
+    return (await submission.abort(BACKGROUND_CONTEXT)) === 'aborted';
+  });
 
 /**
  * Sends `input` to the root conversation (`inRoot`) and waits for the answer, with the model

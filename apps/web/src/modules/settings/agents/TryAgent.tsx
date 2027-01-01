@@ -111,7 +111,11 @@ const useTryChat = (agent: SavedAgent) => {
     busy: ask.isPending,
     send,
     retry: () => failure && run(failure.ask),
-    stop: () => ask.reset(),
+    stop: () => {
+      ask.reset();
+
+      return '';
+    },
   };
 };
 

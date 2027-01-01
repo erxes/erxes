@@ -21,6 +21,9 @@ vi.mock('~/modules/auth/session', () => ({
 const QUESTION = 'Where do our customers come from?';
 
 const server = {
+  /** What the chat sent, and the messages it took back. */
+  sent: [] as unknown[],
+  takenBack: [] as string[],
   /** Sends the server refuses before it takes one. */
   failures: 0,
   watch: null as ReadableStreamDefaultController<Uint8Array> | null,
@@ -89,6 +92,14 @@ const ANSWERS: Record<string, () => Response> = {
 const answer = async (input: RequestInfo | URL) => {
   const { pathname } = new URL(input instanceof Request ? input.url : String(input));
 
+  if (input instanceof Request && pathname.endsWith('/send')) server.sent.push(await input.json());
+
+  if (input instanceof Request && input.method === 'DELETE') {
+    server.takenBack.push(pathname);
+
+    return Response.json({ withdrawn: true });
+  }
+
   return (
     ANSWERS[pathname]?.() ??
     Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 })
@@ -106,6 +117,8 @@ beforeAll(async () => {
 }, 30_000);
 
 beforeEach(() => {
+  server.sent = [];
+  server.takenBack = [];
   server.failures = 0;
   server.watch = null;
 });
@@ -114,6 +127,30 @@ afterEach(() => {
   act(() => root?.unmount());
   document.body.innerHTML = '';
 });
+
+const type = async (chat: HTMLElement, text: string) => {
+  const textarea = chat.querySelector('textarea');
+
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
+      textarea,
+      text,
+    );
+    textarea?.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  return textarea;
+};
+
+const press = async (chat: HTMLElement, name: string) => {
+  const button = [...chat.querySelectorAll('button')].find(
+    (each) => (each.getAttribute('aria-label') ?? each.textContent) === name,
+  );
+
+  if (!button) throw new Error(`No button named ${name}`);
+
+  await act(async () => button.click());
+};
 
 /** A blank chat in the side panel, where the question is sent. */
 const sendFirst = async () => {
@@ -164,15 +201,8 @@ const sendFirst = async () => {
   await act(async () => draw({ key: 'tab-1', threadId: null }));
   await vi.waitFor(() => expect(container.textContent).toContain('How can I help?'));
 
-  const textarea = container.querySelector('textarea');
+  const textarea = await type(container, QUESTION);
 
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
-      textarea,
-      QUESTION,
-    );
-    textarea?.dispatchEvent(new Event('input', { bubbles: true }));
-  });
   await act(async () => textarea?.form?.requestSubmit());
 
   return { chat: container, started };
@@ -218,5 +248,54 @@ describe('the first message of a chat', () => {
     await vi.waitFor(() => expect(started).toEqual(['t1']));
     expect(times(chat, QUESTION)).toBe(1);
     expect(chat.textContent).not.toContain('Try again');
+  });
+});
+
+const waitingDocs = (mode: string, text: string) => ({
+  ...RUNNING,
+  'pi.inbox': {
+    items: [{ id: 5, mode, entry: { kind: 'assistant.user', data: [{ type: 'text', text }] } }],
+  },
+});
+
+const replying = async () => {
+  const { chat } = await sendFirst();
+
+  await vi.waitFor(() => expect(server.watch).not.toBeNull());
+  await act(async () => deliver([ASKED], RUNNING));
+  await vi.waitFor(() => expect(chat.textContent).toContain('Working on it'));
+
+  return chat;
+};
+
+describe('a message sent while it replies', () => {
+  it('steers it now or waits its turn, as the member chooses', async () => {
+    const chat = await replying();
+
+    await type(chat, 'Only this year');
+    await press(chat, 'Steer now');
+    await vi.waitFor(() =>
+      expect(server.sent.at(-1)).toMatchObject({ threadId: 't1', whenBusy: 'steer' }),
+    );
+    await vi.waitFor(() => expect(chat.textContent).toContain('after its current step'));
+
+    await type(chat, 'Then make a chart');
+    await press(chat, 'Queue');
+    await vi.waitFor(() => expect(server.sent.at(-1)).toMatchObject({ whenBusy: 'followUp' }));
+  });
+
+  it('is taken back from the list, and comes back to the box when the reply is stopped', async () => {
+    const chat = await replying();
+
+    await act(async () => deliver([ASKED], waitingDocs('followUp', 'Then make a chart')));
+    await vi.waitFor(() => expect(chat.textContent).toContain('Queued, number 1'));
+
+    await press(chat, 'Take back');
+    await vi.waitFor(() =>
+      expect(server.takenBack).toEqual(['/core/v1/assistant/threads/t1/waiting/5']),
+    );
+
+    await press(chat, 'Stop');
+    expect(chat.querySelector('textarea')?.value).toBe('Then make a chart');
   });
 });

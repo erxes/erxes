@@ -1,6 +1,7 @@
 import type { AssistantMessagePart, AssistantProvider, coreContract } from '@erxes/core-contract';
 import type { InferContractRouterOutputs } from '@orpc/contract';
 import type { ChatAgentRef, PickedModel } from './assistantState';
+import type { WhenBusy } from './waitingMessages';
 
 type Catalog = InferContractRouterOutputs<typeof coreContract>['assistant']['models']['data'];
 
@@ -69,6 +70,7 @@ export const sendRequest = ({
   parts,
   run,
   locked = false,
+  whenBusy,
 }: {
   threadId: string | null;
   agent: ChatAgentRef | null;
@@ -76,6 +78,8 @@ export const sendRequest = ({
   parts: AssistantMessagePart[];
   run: Pick<ModelRun, 'provider' | 'model'> | null;
   locked?: boolean;
+  /** For a message added while it replies. */
+  whenBusy?: WhenBusy;
 }) => {
   const starts = actsAs ? { actsAs } : (agent ?? {});
   const chosen = actsAs ? null : run;
@@ -83,6 +87,7 @@ export const sendRequest = ({
   return {
     ...(threadId ? { threadId } : starts),
     message: { parts },
+    ...(whenBusy ? { whenBusy } : {}),
     ...(chosen && !locked ? { provider: chosen.provider } : {}),
     ...(chosen?.model && !locked ? { model: chosen.model } : {}),
   };

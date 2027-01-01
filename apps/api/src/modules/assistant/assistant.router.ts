@@ -16,7 +16,14 @@ import {
   saveMyMemory,
   saveMySkill,
 } from './assistantMemory.service';
-import { deleteThread, sendMessage, stopThread, threadEntries, watchThread } from './chat.service';
+import {
+  deleteThread,
+  sendMessage,
+  stopThread,
+  threadEntries,
+  watchThread,
+  withdrawMessage,
+} from './chat.service';
 import { listModels, listProviders } from './models.service';
 import {
   listPublishedArtifacts,
@@ -36,6 +43,9 @@ export const assistantRouter = {
   threads: scoped.assistant.threads.handler(({ input }) => listThreads(db(), input)),
   thread: scoped.assistant.thread.handler(({ input }) => readThread(db(), input.id)),
   send: unscoped.assistant.send.handler(({ input }) => sendMessage(input)),
+  withdraw: unscoped.assistant.withdraw.handler(({ input }) =>
+    withdrawMessage(input.id, input.messageId),
+  ),
   watch: unscoped.assistant.watch.handler(({ input, signal, context }) => {
     // An event stream: the web image's nginx would buffer it under /core/ (apps/web/deploy).
     context.res?.setHeader('X-Accel-Buffering', 'no');

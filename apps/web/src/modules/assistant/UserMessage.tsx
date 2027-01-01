@@ -16,7 +16,7 @@ import { MessageText } from './MessageText';
 import { RecordChip } from './RecordChip';
 import { senderOf, useSharedChat } from './sharedChat';
 import { TeamMessage } from './TeamMessage';
-import { userText } from './transcriptRows';
+import { userText } from './messageWords';
 import { pickedRecord } from './ui/components/values';
 import { WorkflowRunBanner } from './WorkflowRunBanner';
 

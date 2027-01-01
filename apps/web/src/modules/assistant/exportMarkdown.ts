@@ -4,7 +4,8 @@ import { csvRows } from './artifacts/csvRows';
 import { sizeLabel, typeLabel } from './attachments';
 import { attachmentsOf } from './MessageAttachments';
 import { senderOf } from './sharedChat';
-import { type TranscriptMessage, type TranscriptRow, userText } from './transcriptRows';
+import { userText } from './messageWords';
+import type { TranscriptMessage, TranscriptRow } from './transcriptRows';
 import { withoutUi } from './ui/blocks';
 
 const cell = (text: string) => text.replaceAll('|', '\\|').replaceAll('\n', ' ');

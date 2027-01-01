@@ -112,7 +112,7 @@ export const HomeAsk = ({
         to={faces}
         onHidePage={() => undefined}
         onSend={onSend}
-        onStop={() => undefined}
+        onStop={() => ''}
       />
       {noKey && <KeyNotice />}
       {/* Holds its line, so a pick moves nothing. */}

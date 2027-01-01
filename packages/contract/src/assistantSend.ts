@@ -1,3 +1,4 @@
+import { AGENT_WHEN_BUSY } from '@erxes/core-db/assistantEnums';
 import { z } from 'zod';
 import { AssistantProvider } from './assistantProvider';
 import { Id } from './common';
@@ -26,6 +27,8 @@ export const AssistantSendRequest = z
     instance: AgentConversationKey.optional(),
     /** The AI employee (its team member id) a new conversation is with. */
     actsAs: Id.optional(),
+    /** While a reply is being written: joins it after its current step, or waits for its end. */
+    whenBusy: z.enum(AGENT_WHEN_BUSY).optional(),
   })
   .refine(
     ({ actsAs, threadId, plugin, agentKey, instance }) =>
