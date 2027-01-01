@@ -2,6 +2,7 @@ import { withSystem } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { logger } from '~/logger';
+import { pruneChanges } from '~/modules/assistant/changes/changes.service';
 import { recoverReplies } from '~/modules/assistant/replyAlerts';
 import { recoverAgents } from '~/modules/agents/recovery';
 import { WORKSPACE_FILES } from '~/modules/agents/workspace/workspaceDoc';
@@ -72,6 +73,8 @@ const cleanup = async () => {
   );
 
   const chat = await withSystem('cleanup: chat messages', (tx) => pruneChatMessages(tx));
+
+  await withSystem('cleanup: assistant changes', (tx) => pruneChanges(tx));
 
   await withSystem('cleanup: recycle bin', (tx) => purgeExpiredTrash(tx));
   await purgeDeletedRecords();

@@ -162,6 +162,7 @@ export const updateRows = appAction<OAuthKeys, ChangeInput>({
 
 export const findRows = appAction<OAuthKeys, z.output<typeof FindInput>>({
   key: 'find_rows',
+  reads: true,
   label: 'Find rows',
   description: "Find the rows that match. The first one's columns arrive under Row, by their names",
   fields: [

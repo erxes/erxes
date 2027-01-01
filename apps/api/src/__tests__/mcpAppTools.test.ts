@@ -23,6 +23,8 @@ const Found = z.object({
   ),
 });
 
+const Waiting = z.object({ code: z.literal('WAITING_FOR_APPROVAL'), changeId: z.string() });
+
 const callThen =
   (procedure: string, input: Record<string, unknown>): Script =>
   (request) =>
@@ -96,6 +98,7 @@ describe('the assistant uses a connected app', { timeout: 180_000 }, () => {
     await connect(t.member(), 'gmail');
 
     const [connection] = vault().connections();
+    const before = vault().seen.calls.length;
 
     const answer = await run({
       method: 'POST',
@@ -119,16 +122,19 @@ describe('the assistant uses a connected app', { timeout: 180_000 }, () => {
       platform: 'slack',
     });
 
-    expect(JSON.parse(answer)).toMatchObject({
-      ok: true,
-      result: { status: 200, data: { id: 'msg_1' } },
-    });
+    const { changeId } = Waiting.parse(JSON.parse(answer));
+
+    expect(vault().seen.calls).toHaveLength(before);
+
+    expect(
+      await t.member().assistant.decideChange({ id: changeId, decision: 'approve' }),
+    ).toMatchObject({ status: 'done', error: null });
 
     const seen = vault().seen.calls.at(-1);
 
     expect(seen).toMatchObject({
       method: 'POST',
-      path: '/users/me/messages/send?draft=1&labels=a&labels=b&max=2',
+      path: '/users/me/messages/send?draft=1&max=2&labels=a&labels=b',
       body: '{"to":"a@b.mn"}',
       headers: {
         'x-one-secret': VAULT_KEY,

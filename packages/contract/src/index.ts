@@ -12,6 +12,8 @@ export * from './assistant';
 
 export * from './assistantArtifacts';
 
+export * from './assistantChanges';
+
 export * from './assistantParts';
 
 export * from './assistantThreads';

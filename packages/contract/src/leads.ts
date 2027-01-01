@@ -4,7 +4,7 @@ import { oc } from '@orpc/contract';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { Id, isoDate, listOf } from './common';
+import { asksFirst, Id, isoDate, listOf } from './common';
 
 /** `open`: still being worked; `qualified`: ready to become a customer; `disqualified`: lost. */
 export const LeadStageKind = z.enum(LEAD_STAGE_KINDS);
@@ -239,6 +239,7 @@ export const leadsContract = {
     .route({
       method: 'POST',
       path: '/lead-stages/{id}/remove',
+      spec: asksFirst('permanent'),
       summary: 'Delete a lead stage',
       description:
         'Delete a stage; its leads move to `moveTo` (required when it has any). The last open stage stays',

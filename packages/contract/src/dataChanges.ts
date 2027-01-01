@@ -3,7 +3,7 @@ import {
   DATA_EXTENSION_CONVERTIBLE_TYPES,
 } from '@erxes/core-db/dataExtensionEnums';
 import { z } from 'zod';
-import { CursorQuery, cursorPageOf, Id, isoDate } from './common';
+import { asksFirst, CursorQuery, cursorPageOf, Id, isoDate } from './common';
 import { DataExtensionFieldKey } from './dataExtensionConditions';
 import {
   DataExtensionField,
@@ -95,6 +95,7 @@ export const dataChangesContract = {
     .route({
       method: 'POST',
       path: '/data-values/{recordType}/remove',
+      spec: asksFirst('permanent'),
       summary: 'Clear links to a plugin’s removed records',
       description:
         'A plugin calls it when its records are gone: clears the links core keeps to them, on core’s and custom records and their pairs. `removed` counts them.',

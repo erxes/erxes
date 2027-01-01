@@ -121,6 +121,7 @@ const Workflow = z.object({
 
 export const getWorkflow = appAction<GithubKeys, WorkflowInput>({
   key: 'get_workflow',
+  reads: true,
   label: 'Get a workflow',
   description: 'Read a workflow’s name, file and whether it is turned on',
   fields: [...REPO_FIELDS, WORKFLOW_FIELD],
@@ -156,6 +157,7 @@ const ListInput = Repo.extend({ limit: Limit });
 
 export const listWorkflows = appAction<GithubKeys, z.output<typeof ListInput>>({
   key: 'list_workflows',
+  reads: true,
   label: 'List workflows',
   description: 'The GitHub Actions workflows of a repository and their state',
   fields: [...REPO_FIELDS, LIMIT_FIELD],

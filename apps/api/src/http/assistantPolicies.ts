@@ -39,6 +39,12 @@ export const ASSISTANT_ACCESS = {
   'assistant.publishArtifact': needs('assistant.chat'),
   'assistant.listPublishedArtifacts': needs('assistant.chat'),
   'assistant.unpublishArtifact': needs('assistant.chat'),
+  // The thread's own, checked on it; an allowance is its member's.
+  'assistant.changes': needs('assistant.chat'),
+  'assistant.decideChange': needs('assistant.chat'),
+  'assistant.undoChanges': needs('assistant.chat'),
+  'assistant.allowances': needs('assistant.chat'),
+  'assistant.removeAllowance': needs('assistant.chat'),
   'assistantWorks.get': MEMBER,
   'assistantWorks.give': MEMBER,
   'assistantWorks.given': MEMBER,

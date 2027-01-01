@@ -5,6 +5,8 @@ import { Button, useToast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ChatAgentContext, madeChatAgent, type TeamAgent } from '~/modules/assistant/chatAgent';
 import type { EmployeeRun } from '~/modules/assistant/employeeRuns';
+import { ApprovalRow } from '~/modules/assistant/changes/ApprovalRow';
+import { UndoRow } from '~/modules/assistant/changes/UndoRow';
 import { MemoryRow } from '~/modules/assistant/MemoryRow';
 import { PlanCard } from '~/modules/assistant/PlanCard';
 import { RunTrace } from '~/modules/assistant/RunTrace';
@@ -31,10 +33,13 @@ export const RunSteps = ({
         {plan && <PlanCard plan={plan} outcome={outcome} />}
         <RunTrace rows={activity} live={live} startedAt={startedAt} endedAt={endedAt} />
         {live && !activity.length && <TypingDots className="h-6" />}
-        {rows.map(
-          (row) =>
-            row.kind === 'memory' && <MemoryRow key={row.key} note={row.note} settled={!live} />,
-        )}
+        {rows.map((row) => {
+          if (row.kind === 'memory')
+            return <MemoryRow key={row.key} note={row.note} settled={!live} />;
+
+          return row.kind === 'approval' && <ApprovalRow key={row.key} changeId={row.changeId} />;
+        })}
+        {!live && <UndoRow rows={rows} startedAt={startedAt} endedAt={endedAt} />}
       </ChatAgentContext>
     </SharedChatContext>
   );

@@ -1,4 +1,5 @@
 import { AGENT_ESCALATION_STATUSES, ASSISTANT_WORK_STATUSES } from '@erxes/core-db/assistantEnums';
+import { ChangeEffect, ChangeFacts } from './assistantChanges';
 import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
@@ -11,6 +12,8 @@ export const AssistantWorkQuestion = z.object({
   text: z.string().trim().min(1).max(500),
   options: z.array(z.string().trim().min(1).max(80)).min(2).max(4),
   permission: PermissionAction.optional(),
+  /** It asks to approve a change: the first option approves it, the second always, the last declines. */
+  approval: z.object({ changeId: Id, effect: ChangeEffect, facts: ChangeFacts }).optional(),
 });
 
 /**
@@ -48,6 +51,8 @@ export const AssistantWork = z.object({
   denied: z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) }).nullable(),
   agentId: Id,
   askedBy: Id,
+  /** What the AI employee did is there: `assistant.changes` lists what its giver can undo. */
+  threadId: Id,
   answeredBy: Id.nullable(),
   /** The member who gave it may ask who holds the permission it was refused for them. */
   canEscalate: z.boolean(),

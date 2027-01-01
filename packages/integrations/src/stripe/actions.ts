@@ -136,6 +136,7 @@ export const updateCustomer = appAction<StripeClient, z.output<typeof UpdateInpu
 
 export const findCustomer = appAction<StripeClient, z.output<typeof FindInput>>({
   key: 'find_customer',
+  reads: true,
   label: 'Find a customer',
   description: 'Look up a Stripe customer by id or email',
   fields: [

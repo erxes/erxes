@@ -148,6 +148,12 @@ export const listTrash = async (client: Db, query: CursorQuery & { type?: Conten
   );
 };
 
+/** The bin's ids of records removed into it. */
+export const binnedIds = async (client: Db, recordIds: string[]) =>
+  (await client.select({ id: trash.id }).from(trash).where(inArray(trash.recordId, recordIds))).map(
+    (row) => row.id,
+  );
+
 /** Gone for good now (privacy requests). Owners only. */
 export const purgeFromTrash = async (client: Db, ids: string[]) => {
   const removed = await client

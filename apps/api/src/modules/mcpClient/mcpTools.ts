@@ -7,7 +7,7 @@ import { reachableServers } from './access';
 import { held, type Loaded, loadServer, markNeedsAuth, withServer } from './connection';
 import { vaultOf } from './credentials';
 import { McpAuthError, McpReachError } from './remote';
-import { runVaultTool, unmarked } from './vaultTools';
+import { readsApp, runVaultTool, unmarked } from './vaultTools';
 
 const FEW_TOOLS = 5;
 
@@ -54,7 +54,10 @@ export const mcpProcedures = async (tx: Db): Promise<McpProcedure[]> =>
       description: tool.description ?? '',
       input: tool.inputSchema,
       changes: !tool.readOnly,
+      asks: tool.readOnly ? null : 'outside',
+      creates: false,
       denied: false,
+      ...(isApp(server) && { readsWith: readsApp }),
     })),
   );
 

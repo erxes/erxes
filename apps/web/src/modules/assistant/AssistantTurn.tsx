@@ -1,6 +1,8 @@
 import { cn, Spinner } from 'erxes-ui';
 import { lazy, Suspense } from 'react';
 import { AgentByline, BESIDE_FACE } from './AgentByline';
+import { ApprovalRow } from './changes/ApprovalRow';
+import { UndoRow } from './changes/UndoRow';
 import { CopyButton } from './CopyButton';
 import { MemoryRow } from './MemoryRow';
 import { PageActionCard } from './PageActionCard';
@@ -61,6 +63,8 @@ const Row = ({
       return <PageActionCard action={row.action} rowKey={row.key} />;
     case 'memory':
       return <MemoryRow note={row.note} settled={!(last && actions.busy)} />;
+    case 'approval':
+      return <ApprovalRow changeId={row.changeId} />;
   }
 };
 
@@ -104,6 +108,7 @@ export const AssistantTurn = ({
           />
         </div>
       ))}
+      {!working && <UndoRow rows={rows} startedAt={startedAt} endedAt={endedAt} />}
       {!working && text && (
         <div
           className={cn(

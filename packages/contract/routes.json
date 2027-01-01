@@ -684,6 +684,56 @@
         }
       }
     },
+    "changes": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/threads/{id}/changes"
+        }
+      }
+    },
+    "decideChange": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/changes/{id}/decision"
+        }
+      }
+    },
+    "undoChanges": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/threads/{id}/changes/undo"
+        }
+      }
+    },
+    "allowances": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/allowances"
+        }
+      }
+    },
+    "removeAllowance": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/assistant/allowances/{id}"
+        }
+      }
+    },
     "probeMcpServer": {
       "~orpc": {
         "errorMap": {},

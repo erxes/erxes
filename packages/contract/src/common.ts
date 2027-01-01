@@ -1,3 +1,4 @@
+import type { ASSISTANT_CHANGE_EFFECTS } from '@erxes/core-db/assistantEnums';
 import {
   BOOLEAN_STRINGS,
   CONTENT_TYPES,
@@ -25,6 +26,18 @@ export const readsByPost = <Operation extends object>(operation: Operation) => (
   ...operation,
   [READS_EXTENSION]: true,
 });
+
+/** The OpenAPI extension that says why an agent asks a person before it calls the route (`asksFirst`). */
+export const ASKS_EXTENSION = 'x-erxes-asks';
+
+/**
+ * A route's `spec` for a change no one can take back: it leaves erxes, such as an email
+ * (`outside`), or removes something for good (`permanent`, which every DELETE without a restore
+ * route beside it already is). In a chat an agent shows the member what it would do and waits.
+ */
+export const asksFirst =
+  (effect: (typeof ASSISTANT_CHANGE_EFFECTS)[number]) =>
+  <Operation extends object>(operation: Operation) => ({ ...operation, [ASKS_EXTENSION]: effect });
 
 /** The OpenAPI extension that marks a route that hands out sign-in or a credential (`forPeople`). */
 export const PEOPLE_ONLY_EXTENSION = 'x-erxes-people-only';

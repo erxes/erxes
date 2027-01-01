@@ -193,6 +193,7 @@ const ReadInput = Repo.extend({ path: words(1000), ref: words(255).optional() })
 
 export const getFile = appAction<GithubKeys, z.output<typeof ReadInput>>({
   key: 'get_file',
+  reads: true,
   label: 'Get a file',
   description: 'Read a text file of up to 1 MB',
   fields: [...REPO_FIELDS, PATH_FIELD, REF_FIELD],
@@ -224,6 +225,7 @@ const ListInput = Repo.extend({ path: words(1000).optional(), ref: words(255).op
 
 export const listFiles = appAction<GithubKeys, z.output<typeof ListInput>>({
   key: 'list_files',
+  reads: true,
   label: 'List files',
   description: 'The files and folders in a folder of a repository',
   fields: [

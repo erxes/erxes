@@ -74,3 +74,32 @@ export const addCustomer = (name: string, { calls }: Turn): Reply =>
         input: { procedure: 'customers.create', input: { firstName: name } },
       }
     : { text: `Added ${name} as a customer.` };
+
+const DELETES = /^Delete the customer tag (.+)$/;
+
+const Tags = z.object({
+  result: z.object({ data: z.array(z.object({ id: z.string(), name: z.string() })) }),
+});
+
+/** Deletes a tag, which the member approves first, and hears what they decided. */
+export const deleteTag = ({ asked, calls, results }: Turn): Reply | null => {
+  const name = DELETES.exec(asked)?.[1];
+
+  if (!name) return /^(Approved|Declined): /.test(asked) ? { text: 'Thanks, noted.' } : null;
+
+  const listed = Tags.safeParse(JSON.parse(results[0] ?? 'null')).data?.result.data;
+  const id = listed?.find((tag) => tag.name === name)?.id;
+
+  if (calls.length === 0)
+    return {
+      tool: 'callApi',
+      input: { procedure: 'tags.list', input: { type: 'customer', search: name } },
+    };
+
+  return calls.length === 1
+    ? {
+        tool: 'callApi',
+        input: { procedure: 'tags.remove', input: { id }, title: `Delete the tag ${name}` },
+      }
+    : { text: 'It waits for you.' };
+};

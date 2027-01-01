@@ -2,7 +2,7 @@ import { ebarimtPrintTemplates } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { Id, isoDate, listOf, readsByPost } from './common';
+import { asksFirst, Id, isoDate, listOf, readsByPost } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { EbarimtPaperSize, EbarimtPrintBlockType } from './values';
 
@@ -111,6 +111,7 @@ export const ebarimtPrintContract = {
     .route({
       method: 'POST',
       path: '/ebarimt/receipts/{id}/email',
+      spec: asksFirst('outside'),
       summary: 'Email a receipt',
       description:
         'Email an issued receipt as its plugin’s template prints it, with its QR code; a plugin emails its own invoices’ only. 409 RECEIPT_NOT_PRINTABLE for a failed, pending, returned or replaced one, EMAIL_NOT_CONFIGURED when email can’t be delivered',

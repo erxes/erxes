@@ -166,6 +166,7 @@ const viewWith = (
     denied: work.denied,
     agentId: work.agentId,
     askedBy: work.askedBy,
+    threadId: work.threadId,
     answeredBy: work.answeredBy,
     canEscalate: mayEscalate(work, latest),
     escalation: latest ? escalationView(latest) : null,

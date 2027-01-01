@@ -1,6 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { PhoneNumber } from './common';
+import { asksFirst, PhoneNumber } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 
 /** A text erxes sends for a plugin through the organisation's SMS connection. */
@@ -17,6 +17,7 @@ export const smsContract = {
     .route({
       method: 'POST',
       path: '/sms',
+      spec: asksFirst('outside'),
       successStatus: 202,
       summary: 'Send a text',
       description:

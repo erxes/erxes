@@ -62,6 +62,8 @@ export * from './rateLimits';
 
 export * from './assistant';
 
+export * from './assistantChanges';
+
 export * from './assistantDevices';
 
 export * from './agentFiles';

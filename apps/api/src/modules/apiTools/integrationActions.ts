@@ -49,7 +49,10 @@ export const integrationProcedures = async (client: Db): Promise<IntegrationProc
       summary: `${integration.name}: ${action.label}`,
       description: action.description,
       input: withConnection(inputSchemaOf(action.input), integration.name, choices),
-      changes: true,
+      changes: !action.reads,
+      asks: action.reads ? null : 'outside',
+      creates: false,
+      accepts: (input) => action.input.safeParse(input).success,
       denied: false,
     }));
   });

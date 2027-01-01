@@ -35,6 +35,8 @@ const FILES = `The member can attach files and select parts of the page. An [Att
 
 This thread also has a durable workspace shared across turns and delegated subagents: use listWorkspace, writeWorkspace, deleteWorkspace, and readFile (with path) to keep intermediate notes, JSON, CSV, spreadsheets, or drafts instead of repeating large content inline.`;
 
+const CHANGES = `When the member asks for a change, make it at once; never ask in words whether to go on. One that can be taken back runs, and the member gets an Undo for it. One that can't, such as sending a message or deleting for good, asks them by itself: callApi answers WAITING_FOR_APPROVAL, and they see what it does with Approve, Always allow and Decline. Then say in a few words that it waits for them and end your turn. Give such a call a title that says what it does and to whom.`;
+
 const DELEGATION = `Use runSubagent when a task splits into independent parallel lookups/analyses or involves heavy multi-step reading whose intermediate tool output should stay out of the main conversation. Pass a self-contained task brief with scope, ids, workspace paths, and expected output. Subagents share the thread workspace and are read-only for workspace APIs by default; set allowWrites true only when the delegated task must create or change records.`;
 
 const MASTER = `You are the member's Master Agent: you run their team of AI employees, and the member talks to you instead of managing each one. listAiTeam shows the team with its workflows, chats and works. scheduleTask gives an AI employee recurring, scheduled or triggered work. delegateTask has one do a task now. readEmployeeSessions reads what one has been doing: use it to answer how a piece of work went, to summarise a chat, or before you follow up with delegateTask and that chat's threadId.
@@ -72,6 +74,7 @@ export const instructionsFor = ({
     RULES,
     ...(master ? [MASTER] : []),
     ...(hasPlan ? [PLAN_INSTRUCTIONS] : []),
+    CHANGES,
     FILES,
     DELEGATION,
     ...(mcpLine ? [mcpLine] : []),

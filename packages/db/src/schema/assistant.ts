@@ -1,5 +1,6 @@
 import {
   AGENT_ESCALATION_STATUSES,
+  type ASSISTANT_CHANGE_EFFECTS,
   ASSISTANT_AVATAR_BODIES,
   ASSISTANT_AVATAR_COLORS,
   ASSISTANT_AVATAR_EXPRESSIONS,
@@ -195,7 +196,17 @@ export const assistantWorks = pgTable(
       .$type<{ title: string; done: boolean; skipped?: boolean }[]>()
       .default(sql`'[]'::jsonb`)
       .notNull(),
-    question: jsonb().$type<{ text: string; options: string[]; permission?: string }>(),
+    question: jsonb().$type<{
+      text: string;
+      options: string[];
+      permission?: string;
+      /** It asks to approve this change of `core_assistant_changes`. */
+      approval?: {
+        changeId: string;
+        effect: (typeof ASSISTANT_CHANGE_EFFECTS)[number];
+        facts: { label: string; value: string }[];
+      };
+    }>(),
     answeredBy: text(),
     result: text(),
     visibleWith: text().array(),

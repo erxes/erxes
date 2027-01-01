@@ -2,7 +2,7 @@ import { integrationConnections } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { Id, listOf } from './common';
+import { asksFirst, Id, listOf } from './common';
 import { emailAddressesContract } from './emailAddresses';
 import { emailDeliveriesContract } from './emailDeliveries';
 import { emailLimitsContract } from './emailLimits';
@@ -63,6 +63,7 @@ export const emailsContract = {
     .route({
       method: 'POST',
       path: '/emails',
+      spec: asksFirst('outside'),
       successStatus: 202,
       summary: 'Send an email',
       description:

@@ -114,6 +114,7 @@ const person = (key: string, label: string): ActionField => ({
 
 export const listIssues = appAction<GithubKeys, z.output<typeof IssuesInput>>({
   key: 'list_issues',
+  reads: true,
   label: 'List the issues of a repository',
   description: 'Issues that match, pull requests left out',
   fields: [
@@ -154,6 +155,7 @@ const PullsInput = Repo.extend({
 
 export const listPullRequests = appAction<GithubKeys, z.output<typeof PullsInput>>({
   key: 'list_pull_requests',
+  reads: true,
   label: 'List the pull requests of a repository',
   description: 'Pull requests that match',
   fields: [
@@ -191,6 +193,7 @@ const MineInput = Filters.extend({
 
 export const listMyIssues = appAction<GithubKeys, z.output<typeof MineInput>>({
   key: 'list_my_issues',
+  reads: true,
   label: 'List your issues',
   description: 'Issues and pull requests of the connected account, across its repositories',
   fields: [

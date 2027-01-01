@@ -214,6 +214,7 @@ const fundsIn = (funds: z.infer<typeof Funds>, currency: string) =>
 
 export const getBalance = appAction<StripeClient, z.output<typeof BalanceInput>>({
   key: 'get_balance',
+  reads: true,
   label: 'Get the balance',
   description: 'Read what the Stripe account holds, ready to pay out and still on its way',
   fields: [

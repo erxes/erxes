@@ -34,6 +34,7 @@ export const refused = (error: unknown): error is GatewayError =>
 
 const keyedAction = (action: AppAction<unknown>): KeyedAction<unknown> => ({
   key: action.key,
+  reads: action.reads,
   label: action.label,
   description: action.description,
   outputs: action.outputs,

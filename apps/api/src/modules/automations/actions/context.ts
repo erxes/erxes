@@ -49,6 +49,8 @@ export type ActionChoices = NonNullable<ActionInfo['fields'][number]['options']>
 /** What an action is, apart from its type and how it runs. */
 export type ActionSpec = Pick<ActionInfo, 'label' | 'description' | 'subject' | 'fields'> &
   Partial<Pick<ActionInfo, 'outputs'>> & {
+    /** It changes nothing at the service, so an agent runs it without asking a person first. */
+    reads?: true;
     /** Problems with the step's input found when the automation is saved, beyond required fields. */
     check?: (input: Record<string, unknown>) => string[];
     /** Options of its `select` inputs, by key, read from the organisation (its programmes). */

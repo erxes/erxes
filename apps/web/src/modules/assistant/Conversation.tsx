@@ -18,6 +18,7 @@ import { Composer, type ComposerBlock } from './Composer';
 import { useFileDrop } from './useFileDrop';
 import { DropOverlay } from './ComposerAttachments';
 import { usePageContext } from './PageContextChip';
+import { ChangesContext } from './changes/useChanges';
 import { SharedChatContext, useChatEmployee, useChatSharing } from './sharedChat';
 import { SubagentSessions } from './SubagentLink';
 import { Transcript } from './Transcript';
@@ -139,6 +140,25 @@ const useTalker = (agent: ChatAgent | null, teamAgent: TeamAgent | null) => {
   return agent ?? (teamAgent && madeChatAgent(teamAgent, t('employee.role', 'AI employee')));
 };
 
+/** What the rows of a transcript know of their chat. */
+const ChatScope = ({
+  threadId,
+  shared,
+  tell,
+  children,
+}: {
+  threadId: string | null;
+  shared: React.ComponentProps<typeof SharedChatContext>['value'];
+  tell: (text: string) => void;
+  children: React.ReactNode;
+}) => (
+  <SubagentSessions threadId={threadId}>
+    <SharedChatContext value={shared}>
+      <ChangesContext value={threadId ? { threadId, tell } : null}>{children}</ChangesContext>
+    </SharedChatContext>
+  </SubagentSessions>
+);
+
 interface ConversationProps {
   tab: AssistantTab;
   open: boolean;
@@ -196,21 +216,19 @@ export const Conversation = ({
         <DropOverlay shown={over} />
         {!empty && agent && <AgentBar agent={agent} threadId={tab.threadId} />}
         {!empty && (
-          <SubagentSessions threadId={tab.threadId}>
-            <SharedChatContext value={shared}>
-              <Transcript
-                messages={transcript.messages}
-                history={view.history}
-                footer={
-                  <>
-                    <TranscriptFooter view={view} />
-                    <WaitingMessages threadId={tab.threadId} waiting={transcript.waiting} />
-                  </>
-                }
-                actions={view.actions}
-              />
-            </SharedChatContext>
-          </SubagentSessions>
+          <ChatScope threadId={tab.threadId} shared={shared} tell={view.actions.onAsk}>
+            <Transcript
+              messages={transcript.messages}
+              history={view.history}
+              footer={
+                <>
+                  <TranscriptFooter view={view} />
+                  <WaitingMessages threadId={tab.threadId} waiting={transcript.waiting} />
+                </>
+              }
+              actions={view.actions}
+            />
+          </ChatScope>
         )}
         {empty && compact && <CompactWelcome {...starters} winking={winking} />}
         {empty && !compact && <BlankHero {...blank} winking={winking} />}

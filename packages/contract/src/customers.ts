@@ -13,6 +13,7 @@ import {
 } from './dataExtensionValues';
 import { ContactState, CustomerSex } from './values';
 import {
+  asksFirst,
   CursorQuery,
   DESCRIPTION_MAX,
   EmailAddress,
@@ -282,6 +283,7 @@ export const customersContract = {
     .route({
       method: 'POST',
       path: '/customers/merge',
+      spec: asksFirst('permanent'),
       summary: 'Merge customers',
       description:
         'Merge customers into `keepId`: each field in `fields` takes that customer’s value, other empty fields are filled from the others, emails, phones, tags and companies are combined, the others are deleted (owners and admins)',

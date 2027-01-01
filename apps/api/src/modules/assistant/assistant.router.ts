@@ -16,6 +16,8 @@ import {
   saveMyMemory,
   saveMySkill,
 } from './assistantMemory.service';
+import { listAllowances, removeAllowance } from './changes/allowances.service';
+import { decideChange, listChanges, undoChanges } from './changes/changes.service';
 import {
   deleteThread,
   sendMessage,
@@ -54,6 +56,20 @@ export const assistantRouter = {
   }),
   entries: unscoped.assistant.entries.handler(({ input }) => threadEntries(input)),
   subagents: scoped.assistant.subagents.handler(({ input }) => listSubagents(db(), input)),
+  changes: scoped.assistant.changes.handler(({ input }) => listChanges(db(), input.id)),
+  // The change runs outside a transaction: its procedure opens its own.
+  decideChange: unscoped.assistant.decideChange.handler(({ input }) =>
+    decideChange(input.id, input.decision),
+  ),
+  undoChanges: unscoped.assistant.undoChanges.handler(({ input }) =>
+    undoChanges(input.id, input.changeIds),
+  ),
+  allowances: scoped.assistant.allowances.handler(({ input }) =>
+    listAllowances(db(), input.agentId ?? null),
+  ),
+  removeAllowance: scoped.assistant.removeAllowance.handler(({ input }) =>
+    removeAllowance(db(), input.id),
+  ),
   files: scoped.assistant.files.handler(({ input }) => listAgentFiles(db(), input)),
   // The file's bytes are read outside a transaction: the service opens its own short scopes.
   fileContent: unscoped.assistant.fileContent.handler(({ input }) => readAgentFile(input.id)),

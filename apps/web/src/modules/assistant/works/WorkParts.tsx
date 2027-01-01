@@ -15,7 +15,10 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import type { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
+import { useSession } from '~/modules/auth/session';
 import { useTeamAgent } from '~/modules/settings/agents/useTeamAgent';
+import { ApprovalButtons, ApprovalFacts } from '../changes/ApprovalCard';
+import { UndoWork } from '../changes/UndoRow';
 import { LiveDot } from './AgentSteps';
 import { PermissionLabel } from './Escalation';
 import { WordsForm } from './WordsForm';
@@ -97,6 +100,9 @@ export const WorkActions = ({ work, t }: { work: AssistantWork; t: WorkT }) => {
   );
 };
 
+/** Where each decision is among the options of a question that asks to approve a change. */
+const OPTION_AT = { approve: 0, always: 1, decline: 2 };
+
 export const WorkQuestion = ({ work, t }: { work: AssistantWork; t: WorkT }) => {
   const client = useQueryClient();
 
@@ -108,22 +114,40 @@ export const WorkQuestion = ({ work, t }: { work: AssistantWork; t: WorkT }) => 
 
   if (!work.question) return null;
 
+  const { approval, options } = work.question;
+
   return (
     <div className="flex flex-col gap-3">
       <p className="text-base font-medium">{work.question.text}</p>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {work.question.options.map((option) => (
-          <Button
-            key={option}
-            variant="outline"
+      {approval ? (
+        <>
+          <ApprovalFacts {...approval} />
+          <ApprovalButtons
             disabled={!work.canAnswer || answer.isPending}
-            onClick={() => answer.mutate({ id: work.id, option })}
+            onDecide={(decision) => {
+              const option = options[OPTION_AT[decision]];
+
+              if (option) answer.mutate({ id: work.id, option });
+            }}
           >
-            {option}
-          </Button>
-        ))}
-        <WorkActions work={work} t={t} />
-      </div>
+            <WorkActions work={work} t={t} />
+          </ApprovalButtons>
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {options.map((option) => (
+            <Button
+              key={option}
+              variant="outline"
+              disabled={!work.canAnswer || answer.isPending}
+              onClick={() => answer.mutate({ id: work.id, option })}
+            >
+              {option}
+            </Button>
+          ))}
+          <WorkActions work={work} t={t} />
+        </div>
+      )}
       {work.canAnswer && (
         <WordsForm
           label={t('own-words', 'Or answer in your own words')}
@@ -196,6 +220,7 @@ const Result = ({ text, t }: { text: string; t: WorkT }) => {
 
 export const WorkOutcome = ({ work, t }: { work: AssistantWork; t: WorkT }) => {
   const agent = useTeamAgent(work.agentId);
+  const { user } = useSession();
 
   if (work.hidden)
     return (
@@ -208,6 +233,7 @@ export const WorkOutcome = ({ work, t }: { work: AssistantWork; t: WorkT }) => {
   return (
     <>
       {work.result && <Result key={work.result} text={work.result} t={t} />}
+      {work.askedBy === user.id && <UndoWork threadId={work.threadId} />}
       {work.denied && (
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <IconLock aria-hidden className="size-3.5 flex-none" />

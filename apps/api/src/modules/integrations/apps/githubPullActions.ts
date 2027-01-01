@@ -168,6 +168,7 @@ export const reopenPullRequest = appAction<GithubKeys, z.output<typeof NumberInp
 
 export const getPullRequest = appAction<GithubKeys, z.output<typeof NumberInput>>({
   key: 'get_pull_request',
+  reads: true,
   label: 'Get a pull request',
   description: 'Read a pull request’s title, text, branches and size',
   fields: [...REPO_FIELDS, PULL_NUMBER],

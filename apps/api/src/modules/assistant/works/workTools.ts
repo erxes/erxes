@@ -25,7 +25,7 @@ const Steps = z.object({
     .describe('The whole plan each time, in order, with the finished steps done'),
 });
 
-const Question = AssistantWorkQuestion.extend({
+const Question = AssistantWorkQuestion.omit({ approval: true }).extend({
   text: AssistantWorkQuestion.shape.text.describe('One short question, such as "Merge the fix?"'),
   options: AssistantWorkQuestion.shape.options.describe('2 to 4 short answers to press'),
   permission: z

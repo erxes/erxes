@@ -7,7 +7,7 @@ import { keysetPage } from '~/lib/keyset';
 import { matchEveryWord } from '~/lib/search';
 import { withParticipants } from './threadMembers.service';
 
-const callersThread = () => eq(assistantThreads.userId, caller('user').userId);
+export const callersThread = () => eq(assistantThreads.userId, caller('user').userId);
 
 /** Only the thread owner can acknowledge their reply notification. */
 export const ownThread = () => and(callersThread(), eq(assistantThreads.background, false));

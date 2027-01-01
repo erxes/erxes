@@ -1611,6 +1611,13 @@
       "when": 1798821501583,
       "tag": "0229_tearful_silhouette",
       "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1798824038003,
+      "tag": "0230_heavy_hellcat",
+      "breakpoints": true
     }
   ]
 }

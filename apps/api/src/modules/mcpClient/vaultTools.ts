@@ -73,6 +73,10 @@ export const VAULT_TOOLS: McpTool[] = [
   },
 ];
 
+/** An app's API answers a GET and changes nothing; input that isn't an action's is refused. */
+export const readsApp = (input: Record<string, unknown>) =>
+  (Execute.safeParse(input).data?.method ?? 'GET') === 'GET';
+
 /** Outside text that can't open or close the markers that hold it. */
 export const unmarked = (text: string) => text.replace(/<{3,}|>{3,}/g, ' ');
 

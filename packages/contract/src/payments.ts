@@ -5,7 +5,7 @@ import { COMMON_ERRORS, ERRORS } from './errors';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { InvoiceStatus } from './values';
-import { CursorQuery, cursorPageOf, Id, isoDate, listOf } from './common';
+import { asksFirst, CursorQuery, cursorPageOf, Id, isoDate, listOf } from './common';
 import { InvoiceLine } from './invoiceLines';
 import { IntegrationConnection } from './integrations';
 import { InvoiceRequest, RecordedPayment } from './paymentInputs';
@@ -210,6 +210,7 @@ export const paymentsContract = {
     .route({
       method: 'POST',
       path: '/payments/invoices/{id}/refunds',
+      spec: asksFirst('outside'),
       successStatus: 201,
       summary: 'Refund an invoice',
       description:

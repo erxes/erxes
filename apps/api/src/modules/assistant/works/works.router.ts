@@ -4,6 +4,7 @@ import { notFound } from '~/http/errors';
 import { onTimeline, readersOf } from '~/modules/activities/timelineAccess';
 import { scoped, unscoped } from '~/orpc';
 import { decideEscalation, escalateWork, recordReaders } from './escalations.service';
+import { approveAsked, changeAsked } from './workApproval';
 import { redoWork, reviewWork, snoozeWork } from './workInbox.service';
 import {
   answerWork,
@@ -38,12 +39,13 @@ export const assistantWorksRouter = {
   get: unscoped.assistantWorks.get.handler(({ input }) =>
     onTimeline(recordOf(input), (tx) => getWork(tx, input)),
   ),
-  answer: unscoped.assistantWorks.answer.handler(({ input }) =>
-    onTimeline(
-      (tx) => workTarget(tx, input.id),
-      (tx) => answerWork(tx, requestOrgId(), input.id, input.option),
-    ),
-  ),
+  answer: unscoped.assistantWorks.answer.handler(async ({ input }) => {
+    const target = (tx: Db) => workTarget(tx, input.id);
+
+    await approveAsked(await onTimeline(target, (tx) => changeAsked(tx, input.id)), input.option);
+
+    return onTimeline(target, (tx) => answerWork(tx, requestOrgId(), input.id, input.option));
+  }),
   review: scoped.assistantWorks.review.handler(({ input }) => reviewWork(db(), input.id)),
   snooze: scoped.assistantWorks.snooze.handler(({ input }) =>
     snoozeWork(db(), requestOrgId(), input.id, input.until),

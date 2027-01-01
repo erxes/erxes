@@ -14,6 +14,8 @@ import { downloadRouter, publicFilesRouter, signedFilesRouter } from '~/modules/
 import { streamRouter } from '~/modules/live/stream.http';
 import { registerAgent, registerMadeAgents, registerPluginAgents } from '~/modules/agents/names';
 import { pluginAgent } from '~/modules/agents/pluginAgent';
+import { coreRouter } from '~/router';
+import { serveRouter } from '~/modules/apiTools/servedRouter';
 import { assistantAgent } from '~/modules/assistant/agent';
 import { publicArtifactsRouter } from '~/modules/assistant/artifacts.http';
 import { madeAgent } from '~/modules/agents/madeAgent';
@@ -126,6 +128,7 @@ const requestLogger = (log: Logger) =>
 
 /** The agents this server runs: the assistant, those admins make and plugins' own. */
 const registerAgents = () => {
+  serveRouter(coreRouter);
   registerAgent(assistantAgent);
   registerMadeAgents(madeAgent);
   registerPluginAgents(pluginAgent);
