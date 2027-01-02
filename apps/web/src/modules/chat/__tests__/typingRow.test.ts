@@ -103,6 +103,24 @@ describe('who is typing, after the last message', () => {
     expect(shown('offer')).toBe('');
   });
 
+  it('refreshes one writer without duplicating them or extending their other thread', async () => {
+    await open();
+    type({ threadId: 'offer' });
+    type({});
+    pass(3000);
+    type({ at: second(4) });
+
+    expect(shown('deals')).toContain('Someone is typing…');
+    expect(shown('offer')).toContain('Someone is typing…');
+
+    pass(3000);
+    expect(shown('offer')).toBe('');
+    expect(shown('deals')).toContain('Someone is typing…');
+
+    pass(3000);
+    expect(shown('deals')).toBe('');
+  });
+
   it('gives way to the writer’s message, and shows them again when they go on', async () => {
     await open();
 
