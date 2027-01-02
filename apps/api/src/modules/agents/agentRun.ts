@@ -1,5 +1,11 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
-import type { AgentChange, Harness, InputSubmissionDraft } from '@earendil-works/pi-durable';
+import {
+  type AgentChange,
+  AgentDoc,
+  configure,
+  type Harness,
+  type InputSubmissionDraft,
+} from '@earendil-works/pi-durable';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { fixedWindow } from '~/http/rateLimit';
@@ -43,12 +49,11 @@ const inRoot = async <T>(
   return withHarness(agent, scope, async (harness, models) => {
     const root = await harness.root(BACKGROUND_CONTEXT);
 
-    const model = change?.model ?? (await root.agent(BACKGROUND_CONTEXT)).model;
+    await harness.commit(async (tx) => {
+      const model = change?.model ?? (await tx.doc(AgentDoc, root.id)).model;
 
-    await root.configure(
-      { ...change, compaction: compactionFor(models, model) },
-      BACKGROUND_CONTEXT,
-    );
+      await configure(tx, root.id, { ...change, compaction: compactionFor(models, model) });
+    }, BACKGROUND_CONTEXT);
 
     return use(root);
   });
