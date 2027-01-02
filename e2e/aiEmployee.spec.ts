@@ -238,7 +238,7 @@ test('the employee page and Chat share one private DM per member', async ({
   await expect(main.getByText(question)).toBeVisible();
 });
 
-test('a manager picks an employee model on About and Job, while a member sees it read-only', async ({
+test('a manager picks an employee model in its chat and Settings, while a member sees it read-only', async ({
   page,
   browser,
   api,
@@ -248,10 +248,20 @@ test('a manager picks an employee model on About and Job, while a member sees it
   const { id } = await hire(api, name);
   const main = page.getByRole('main');
 
-  await page.goto(`/ai-team/${id}?tab=about`);
-  await expect(main.getByRole('heading', { name })).toBeVisible();
+  await page.goto(`/ai-team/${id}`);
+  await expect(main.getByRole('textbox', { name: `Message ${name}` })).toBeVisible();
+  await main.getByRole('button', { name: /^Model:/ }).click();
+  await expectAccessible(page);
+  await page.getByRole('option', { name: /^Kimi K3$/i }).click();
+  await expect.poll(async () => (await api.agents.get({ id })).model).toBe('kimi-k3');
+
+  await main.getByRole('tab', { name: 'Settings', exact: true }).click();
+  await expect(main.getByText('It always uses this model.')).toBeVisible();
   await expectAccessible(page);
 
+  await main.getByRole('button', { name: /^Model:/ }).click();
+  await page.getByRole('option', { name: "The organization's default" }).click();
+  await expect.poll(async () => (await api.agents.get({ id })).model).toBeNull();
   await main.getByRole('button', { name: /^Model:/ }).click();
   await page.getByRole('option', { name: /^Kimi K3$/i }).click();
   await expect.poll(async () => (await api.agents.get({ id })).model).toBe('kimi-k3');
@@ -271,6 +281,9 @@ test('a manager picks an employee model on About and Job, while a member sees it
   await expect(memberPage.getByRole('heading', { name: 'Choose your language' })).toBeVisible();
   await member.auth.onboarded();
   await expect(member.agents.update({ id, provider: null, model: null })).rejects.toThrow();
+  await memberPage.goto(`/ai-team/${id}`);
+  await expect(memberMain.getByRole('textbox', { name: `Message ${name}` })).toBeVisible();
+  await expect(memberMain.getByRole('button', { name: /^Model:/ })).toHaveCount(0);
   await memberPage.goto(`/ai-team/${id}?tab=about`);
   await expect(memberMain.getByRole('heading', { name })).toBeVisible();
   await expect(memberMain.getByRole('button', { name: /^Model:/ })).toHaveCount(0);

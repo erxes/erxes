@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { useErxesAiOnly } from '~/modules/assistant/providers';
 import { DetourLink } from '~/modules/navigation/returnTrip';
-import { usePlan } from '~/modules/saas/usePlan';
 import { AgentModelPicker, ModelName, useAgentModels } from './AgentModelPicker';
 import type { SavedAgent } from './savedAgent';
 import { SettingRow, SettingValue } from './SettingRow';
@@ -13,7 +12,7 @@ type AgentModels = ReturnType<typeof useAgentModels>;
 
 /** Why a connected provider offers no model here, and where to fix it. */
 const ProviderNotes = ({
-  models: { catalog, failed, providersError },
+  models: { error, failed },
   manages,
 }: {
   models: AgentModels;
@@ -21,7 +20,6 @@ const ProviderNotes = ({
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const erxesAiOnly = useErxesAiOnly();
-  const error = catalog.error ?? providersError;
 
   if (!error && !failed.length) return null;
 
@@ -62,8 +60,7 @@ export const AgentModelRow = ({
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const models = useAgentModels();
-  // Offered while the plan loads: the server refuses a pick on a plan that manages the model.
-  const managed = usePlan().data?.aiLocked === true || models.locked;
+  const managed = models.locked;
   const picked = models.pickedOf(save.shown);
   const { runsOn } = saved;
 

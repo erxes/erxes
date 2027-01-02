@@ -8,7 +8,7 @@ import {
 import { IconArrowUp, IconAt } from '@tabler/icons-react';
 import { Button, IconTip } from 'erxes-ui';
 import { atom, useAtom } from 'jotai';
-import { type KeyboardEvent, use, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, use, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
 import { AttachButton, AttachedFiles, useAttachments } from '~/modules/activity/NoteAttachments';
@@ -208,7 +208,7 @@ const useDraft = (channelId: string, threadId: string | undefined) => {
 
 type Draft = ReturnType<typeof useDraft>;
 
-const Toolbar = ({ draft }: { draft: Draft }) => {
+const Toolbar = ({ draft, model }: { draft: Draft; model: ReactNode }) => {
   const { t } = useTranslation('chat');
 
   return (
@@ -234,6 +234,7 @@ const Toolbar = ({ draft }: { draft: Draft }) => {
       <span className="ml-auto hidden pr-2 text-2xs text-muted-foreground @2xl:inline">
         {t('composer-hint', 'Enter to send · Shift + Enter for a new line · Markdown works')}
       </span>
+      {model}
       <RecordButton recorder={draft.recorder} />
       <IconTip label={t('send', 'Send')}>
         <Button
@@ -258,11 +259,14 @@ export const Composer = ({
   channelId,
   threadId,
   placeholder,
+  model,
   focusOnOpen = false,
 }: {
   channelId: string;
   threadId?: string;
   placeholder: string;
+  /** Picks the model of the AI employee the conversation is with. */
+  model?: ReactNode;
   focusOnOpen?: boolean;
 }) => {
   const { t } = useTranslation('chat');
@@ -330,7 +334,7 @@ export const Composer = ({
             onRemove={attachments.remove}
           />
         )}
-        <Toolbar draft={draft} />
+        <Toolbar draft={draft} model={model} />
       </div>
     </div>
   );

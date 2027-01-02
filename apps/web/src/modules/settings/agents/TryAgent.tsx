@@ -14,6 +14,7 @@ import { Transcript, WorkingRow } from '~/modules/assistant/Transcript';
 import type { TranscriptMessage } from '~/modules/assistant/transcriptRows';
 import { useAttachments } from '~/modules/assistant/useAttachments';
 import { AgentBlocks } from './AgentBlocks';
+import { EmployeeModelPicker } from './EmployeeModelPicker';
 import type { SavedAgent } from './savedAgent';
 
 /** What an answer carries beside its text: cards, and why it handed over to a person. */
@@ -231,7 +232,7 @@ export const TryAgent = ({ agent }: { agent: SavedAgent }) => {
             open
             minimal
             roomy={empty}
-            model={null}
+            model={<EmployeeModelPicker agentId={agent.id} disabled={chat.busy} />}
             agentName={agent.name}
             busy={chat.busy}
             block={chat.connected ? null : 'no-key'}

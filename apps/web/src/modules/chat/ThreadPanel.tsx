@@ -2,6 +2,7 @@ import type { ChatChannel, ChatMessage, User } from '@erxes/core-contract';
 import { messageOf } from '@erxes/core-contract/client';
 import { Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { ChannelModel } from './ChannelModel';
 import { ChatDropZone } from './ChatDropZone';
 import { Composer } from './Composer';
 import { MessageItem } from './MessageItem';
@@ -106,6 +107,7 @@ export const ThreadPanel = ({
               channelId={channel.id}
               threadId={thread.data.root.id}
               placeholder={t('reply-placeholder', 'Reply…')}
+              model={<ChannelModel channel={channel} />}
               focusOnOpen
             />
           )}

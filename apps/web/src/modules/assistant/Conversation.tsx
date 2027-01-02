@@ -3,6 +3,7 @@ import { useAtomValue } from 'jotai';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@erxes/core-contract/client';
+import { EmployeeModel } from '~/modules/settings/agents/EmployeeModel';
 import { AgentBar, AgentOff } from './AgentParts';
 import { type AssistantTab, assistantWelcomeTabState } from './assistantState';
 import { BlankBelow, BlankHero } from './BlankChat';
@@ -15,6 +16,7 @@ import {
 } from './chatAgent';
 import { CompactWelcome } from './CompactWelcome';
 import { Composer, type ComposerBlock } from './Composer';
+import { ModelPicker } from './ModelPicker';
 import { useFileDrop } from './useFileDrop';
 import { DropOverlay } from './ComposerAttachments';
 import { usePageContext } from './PageContextChip';
@@ -35,6 +37,17 @@ const Centered = ({ children }: { children: React.ReactNode }) => (
 type View = ReturnType<typeof useConversation>;
 
 type PageContext = ReturnType<typeof usePageContext>;
+
+/** The member's own pick for the assistant; an AI employee's is its setting, a plugin's agent's its plugin's. */
+const ChatModel = ({ view, agent }: { view: View; agent: ChatAgent | null }) => {
+  if (agent) return null;
+
+  return view.actsAs ? (
+    <EmployeeModel userId={view.actsAs} disabled={view.busy} />
+  ) : (
+    <ModelPicker state={view.model} disabled={view.busy} />
+  );
+};
 
 const ChatFoot = ({
   view,
@@ -79,7 +92,7 @@ const ChatFoot = ({
         place={compact ? 'tile' : 'chat'}
         roomy={roomy}
         canPick={canPick}
-        model={view.actsAs ? null : view.model}
+        model={<ChatModel view={view} agent={agent} />}
         agentName={name}
         busy={view.busy}
         block={block}

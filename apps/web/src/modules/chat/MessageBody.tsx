@@ -10,7 +10,6 @@ import { fileDownloadUrl } from '~/lib/files';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { hasUi, withoutUi } from '~/modules/assistant/ui/blocks';
 import { filesOf } from './messageArtifacts';
-import { MessageSections } from './MessageSections';
 
 // The Markdown renderer loads after the conversation shows; until then the text shows plain.
 const Markdown = lazyNamed<'Markdown', { text: string; streaming: boolean }>(
@@ -37,6 +36,8 @@ const MessageUi = lazyNamed<
 
   return reply;
 }, 'MessageUi');
+
+const MessageSections = lazyNamed(() => import('./MessageSections'), 'MessageSections');
 
 const VoicePlayer = lazyNamed(() => import('./VoicePlayer'), 'VoicePlayer');
 
@@ -216,7 +217,11 @@ export const MessageBody = ({
         inThread={inThread}
       />
       <MessageArtifacts message={message} />
-      <MessageSections sections={message.sections} />
+      {message.sections.length > 0 && (
+        <Suspense fallback={<Skeleton className="h-28 w-64" />}>
+          <MessageSections sections={message.sections} />
+        </Suspense>
+      )}
       <MessageFiles fileIds={message.fileIds} />
     </div>
   );

@@ -101,7 +101,6 @@ export const HomeAsk = ({
         open
         place="tile"
         roomy
-        model={null}
         agentName={picked?.name ?? null}
         placeholder={picked ? undefined : t('ask.placeholder')}
         busy={false}
