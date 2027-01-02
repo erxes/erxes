@@ -4,7 +4,15 @@ import { act, createElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { AT, EMPLOYEE, LAST_PAGE } from '~/modules/settings/__tests__/employee';
-import { messageOf, MESSAGES, SECTION, THREAD } from './employeeMessages';
+import {
+  ANSWERED,
+  messageOf,
+  MESSAGES,
+  SECTION,
+  STOPPED,
+  THREAD,
+  WORKED,
+} from './employeeMessages';
 import { mount, setUpSettings, unmount } from '~/modules/settings/__tests__/settingsHarness';
 
 const live = vi.hoisted(() => ({ hear: (_typing: StreamTyping): void => undefined }));
@@ -43,64 +51,12 @@ const CHANNEL = {
   assistantThreadId: THREAD,
 };
 
-const asked = (id: number, messageId: string) => ({
-  id,
-  kind: 'assistant.user',
-  data: [
-    { type: 'text', text: messageId },
-    { type: 'data-chat', data: { messageId } },
-  ],
-});
-
-const said = (id: number, ...content: Record<string, unknown>[]) => ({
-  id,
-  kind: 'pi.assistant',
-  model: [{ role: 'assistant', content, stopReason: 'stop' }],
-});
-
-const call = (id: string, name: string, args: Record<string, unknown>) => ({
-  type: 'toolCall',
-  id,
-  name,
-  arguments: args,
-});
-
-const result = (id: number, toolCallId: string, value: unknown) => ({
-  id,
-  kind: 'pi.toolResult',
-  model: [
-    {
-      role: 'toolResult',
-      toolCallId,
-      toolName: 'tool',
-      content: [{ type: 'text', text: JSON.stringify(value) }],
-      isError: false,
-    },
-  ],
-});
-
-const LEARNED = {
-  ok: true,
-  id: 'memory-1',
-  key: 'currency',
-  content: 'Prices in MNT',
-  before: null,
-};
-
-const ANSWERED = [
-  asked(1, 'ask-1'),
-  said(2, call('c1', 'remember', { key: 'currency', content: 'Prices in MNT' })),
-  result(3, 'c1', LEARNED),
-  said(4, { type: 'text', text: 'Noted.' }),
-];
-
-const STOPPED = [asked(5, 'ask-2'), said(6, call('c2', 'searchApi', { query: 'deals' }))];
-
 const ENTRIES = `/core/v1/assistant/threads/${THREAD}/entries`;
 
 const server = {
   entries: [] as { id: number }[],
   posted: [] as string[],
+  said: [] as unknown[],
   messages: [] as object[],
   workflows: [] as object[],
   made: {} as Record<string, unknown>,
@@ -182,6 +138,9 @@ beforeAll(async () => {
 
     if (request.method === 'POST') server.posted.push(pathname.replace('/core/v1/', ''));
 
+    if (request.method === 'POST' && pathname === '/core/v1/chat/channels/dm/messages')
+      server.said.push(await request.json());
+
     if (request.method === 'POST' && pathname === '/core/v1/automations') {
       server.made = z.record(z.string(), z.unknown()).parse(await request.json());
 
@@ -205,6 +164,7 @@ beforeAll(async () => {
 beforeEach(() => {
   Object.assign(server, {
     posted: [],
+    said: [],
     messages: MESSAGES,
     workflows: [],
     made: {},
@@ -215,10 +175,10 @@ beforeEach(() => {
 
 afterEach(unmount);
 
-const open = async () => {
+const open = async (until = 'We quote in MNT') => {
   const { ChannelPage } = await import('../ChannelPage');
 
-  return mount('/', 'We quote in MNT', createElement(ChannelPage, { directId: 'dm' }));
+  return mount('/', until, createElement(ChannelPage, { directId: 'dm' }));
 };
 
 const shown = (id: string) => document.querySelector(`#message-${id}`)?.textContent ?? '';
@@ -226,6 +186,10 @@ const shown = (id: string) => document.querySelector(`#message-${id}`)?.textCont
 const STOP = 'Stop';
 
 const START = 'Yes, every weekday';
+
+const GREETING = `Hi Bat, I’m ${EMPLOYEE.name}. What should I do first?`;
+
+const JOB = 'Find customers without an owner';
 
 const button = (name: string) =>
   [...document.querySelectorAll('button')].find((each) => each.textContent === name);
@@ -263,8 +227,24 @@ describe('a direct chat with an AI employee', () => {
     await vi.waitFor(() => expect(button(STOP)).toBeUndefined());
   });
 
-  it('offers to do the first job every weekday, and one click turns that on', async () => {
+  it('opens by asking what to do first, and a click gives it that job', async () => {
+    Object.assign(server, { entries: [], messages: [] });
+    await open(GREETING);
+    await act(async () => button(JOB)?.click());
+
+    await vi.waitFor(() => expect(server.said).toEqual([expect.objectContaining({ body: JOB })]));
+  });
+
+  it('keeps its question above the chat, and no longer the jobs to pick', async () => {
     server.entries = ANSWERED;
+    await open(GREETING);
+
+    await vi.waitFor(() => expect(shown('answer-1')).toContain('Noted.'));
+    expect(button(JOB)).toBeUndefined();
+  });
+
+  it('offers to do the first job every weekday, and one click turns that on', async () => {
+    server.entries = WORKED;
     server.messages = MESSAGES.slice(1);
     await open();
 
@@ -286,7 +266,7 @@ describe('a direct chat with an AI employee', () => {
   });
 
   it('keeps the offer when the job could not be turned on, and tries the same one again', async () => {
-    server.entries = ANSWERED;
+    server.entries = WORKED;
     server.messages = MESSAGES.slice(1);
     server.down = '/core/v1/automations/workflow-1/activate';
     await open();
@@ -326,7 +306,8 @@ describe('a direct chat with an AI employee', () => {
   });
 
   it.each([
-    ['the member asked for more', { entries: [...ANSWERED, ...STOPPED], messages: MESSAGES }],
+    ['it did nothing for its answer', { entries: ANSWERED }],
+    ['the member asked for more', { entries: [...WORKED, ...STOPPED], messages: MESSAGES }],
     [
       'the job is longer than a workflow takes',
       { messages: [MESSAGES[1], messageOf('ask-1', 'u1', 'We quote in MNT '.repeat(300))] },
@@ -338,7 +319,7 @@ describe('a direct chat with an AI employee', () => {
       { messages: [MESSAGES[1], { ...MESSAGES[2], sections: [SECTION] }] },
     ],
   ])('offers no schedule once %s', async (_, chat) => {
-    Object.assign(server, { entries: ANSWERED, messages: MESSAGES.slice(1) }, chat);
+    Object.assign(server, { entries: WORKED, messages: MESSAGES.slice(1) }, chat);
     await open();
     await vi.waitFor(() => expect(shown('answer-1')).toContain('Learned: Prices in MNT'));
 

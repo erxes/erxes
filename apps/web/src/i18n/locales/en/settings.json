@@ -1987,7 +1987,7 @@
     "remove-confirm": "Delete {{name}}?",
     "create-failed": "Could not make it",
     "hire-title": "Hire an AI employee",
-    "hire-text": "Give it a name and a role. Tell it what to do in chat and it will remember.",
+    "hire-text": "Give it a name and a role. It then asks you in chat what to do first.",
     "name-label": "Name",
     "hire-name-placeholder": "e.g. Maya, Sales assistant",
     "brief-title": "Brief it",

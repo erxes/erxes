@@ -8,6 +8,7 @@ import { QueryFailed } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { zoneLabel } from '~/lib/timeZones';
 import type { TeamAgent } from '~/modules/assistant/chatAgent';
+import type { EmployeeRun } from '~/modules/assistant/employeeRuns';
 import { useCan, useSession } from '~/modules/auth/session';
 import { aiStepOf, useAiWorkflows } from '~/modules/automations/aiWorkflows';
 import {
@@ -25,17 +26,27 @@ const WEEKDAYS_AT_NINE: AutomationTrigger = {
 
 const NAME_MAX = 120;
 
+/** Whether it did something for its answer. To ask back what is meant takes at most a skill. */
+const worked = (run: EmployeeRun | undefined) =>
+  run?.rows.some(
+    (row) => row.kind === 'steps' && row.steps.some(({ tool }) => tool !== 'loadSkill'),
+  );
+
 /**
- * What the member asked first, once the employee answered and nothing else was asked. Empty for one
+ * What the member asked first, once the employee did it and nothing else was asked. Empty for one
  * longer than a workflow's task may be, or with files or parts of pages, which a workflow can't take.
  */
-export const firstJobOf = ([first, ...rest]: ChatMessage[], employeeId: string) =>
+export const firstJobOf = (
+  [first, ...rest]: ChatMessage[],
+  employeeId: string,
+  runs: Map<string, EmployeeRun>,
+) =>
   first &&
   first.userId !== employeeId &&
   first.body.trim().length <= AI_GOAL_MAX &&
   !first.fileIds.length &&
   !first.sections.length &&
-  rest.some(({ answerId }) => answerId) &&
+  rest.some(({ id }) => worked(runs.get(id))) &&
   rest.every(({ userId }) => userId === employeeId)
     ? first.body.trim()
     : '';

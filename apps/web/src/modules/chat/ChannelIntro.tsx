@@ -1,24 +1,19 @@
 import type { ChatChannel } from '@erxes/core-contract';
 import { IconLock } from '@tabler/icons-react';
-import { useFormat } from 'erxes-ui';
+import { cn, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useChatEmployee } from '~/modules/assistant/sharedChat';
 import { ChannelIcon } from './ChannelIcon';
 import { PersonAvatar } from './PersonAvatar';
 import { channelTitle } from './useChat';
 
-/** The same brief introduces the DM from either entry point. */
-const EmployeeIntro = ({ userId, name }: { userId: string; name: string }) => {
-  const { t } = useTranslation('chat');
-  const employee = useChatEmployee(userId);
+const ABOUT = 'max-w-xl text-sm whitespace-pre-wrap break-words text-muted-foreground';
 
-  if (employee?.instructions) return <span className="line-clamp-4">{employee.instructions}</span>;
+/** What an AI employee was told it is for. Its own greeting follows. */
+const EmployeeBrief = ({ userId }: { userId: string }) => {
+  const brief = useChatEmployee(userId)?.instructions;
 
-  return t(
-    'intro-agent',
-    'This is your private line to {{name}}, an AI employee. Ask it anything about your work in erxes: it answers right here, using what you are allowed to see.',
-    { name },
-  );
+  return brief && <p className={cn(ABOUT, 'line-clamp-4')}>{brief}</p>;
 };
 
 /** What the top of a conversation says before its first message. */
@@ -46,15 +41,15 @@ export const ChannelIntro = ({ channel }: { channel: ChatChannel }) => {
             </span>
           )}
         </div>
-        <p className="max-w-xl text-sm whitespace-pre-wrap break-words text-muted-foreground">
-          {agent?.kind === 'agent' ? (
-            <EmployeeIntro userId={agent.id} name={channelTitle(channel)} />
-          ) : (
-            t('intro-direct', 'This is the start of your conversation with {{name}}.', {
+        {agent?.kind === 'agent' ? (
+          <EmployeeBrief userId={agent.id} />
+        ) : (
+          <p className={ABOUT}>
+            {t('intro-direct', 'This is the start of your conversation with {{name}}.', {
               name: channelTitle(channel),
-            })
-          )}
-        </p>
+            })}
+          </p>
+        )}
       </div>
     );
 

@@ -71,6 +71,20 @@ describe('the thread behind a direct chat with an AI employee', { timeout: 120_0
     expect(userTextOf(last)).not.toContain('Our fiscal year starts in April');
   });
 
+  it('knows its first message may answer the question it opened with', async () => {
+    const { say } = await directWith('Opener');
+
+    model.script(() => ({ text: 'Which part of sales?' }));
+
+    await say('Sales');
+    await settle();
+    expect(userTextOf(model.chats().at(-1))).toContain('asking what to do first');
+
+    await say('Open deals');
+    await settle();
+    expect(userTextOf(model.chats().at(-1))).not.toContain('asking what to do first');
+  });
+
   it('shows its steps to the member it answers, and to nobody else', async () => {
     const { say, threadId } = await directWith('Private one');
 

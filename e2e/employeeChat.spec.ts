@@ -45,15 +45,25 @@ test('an AI employee answers as a teammate does, beside its files and memory', a
   await expect(main.getByText('New', { exact: true })).toBeHidden();
 });
 
-test('a hire starts with a first job, then does it every weekday', async ({ page, api }) => {
+test('a hire asks what to do first, then does it every weekday', async ({ page, api }) => {
   const name = `Sara${unique()}`;
   const main = page.getByRole('main');
 
   await page.goto('/ai-team/new');
   await main.getByRole('textbox', { name: 'Name' }).fill(name);
-  await main.getByRole('textbox', { name: 'First job' }).fill('Who are our top customers?');
   await expectAccessible(page);
   await main.getByRole('button', { name: 'Hire', exact: true }).click();
+
+  const pick = main.getByRole('button', { name: 'Find customers without an owner' });
+  const composer = main.getByRole('textbox', { name: `Message ${name}` });
+
+  await expect(main.getByText('What should I do first?')).toBeVisible();
+  await expect(pick).toBeVisible();
+  await expect(composer).toBeFocused();
+  await expectAccessible(page);
+  await composer.fill('Who are our top customers?');
+  await composer.press('Enter');
+  await expect(pick).toBeHidden();
 
   await expect(main.getByText('by won deal value')).toBeVisible();
   await expect(main.getByText('Do this every weekday at 9:00?')).toBeVisible();

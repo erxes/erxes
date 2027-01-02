@@ -122,7 +122,13 @@
   "find-none": "Nothing matches these words",
   "find-people": "Find teammates and AI employees",
   "find-placeholder": "Search chats, people and messages…",
+  "first-jobs": {
+    "customers": "List the customers added this week and who owns them",
+    "team": "Sum up what the team did yesterday",
+    "unowned": "Find customers without an owner"
+  },
   "fullscreen": "Full screen",
+  "greeting": "Hi {{member}}, I’m {{name}}. What should I do first?",
   "group-name": "Group name",
   "group-name-placeholder": "Friday lunch, Site B team…",
   "hang-up": "Leave the call",
@@ -139,7 +145,6 @@
   "inbound-webhook": "Address for the app’s outgoing webhook",
   "incoming-call": "{{name}} is calling",
   "integrations": "Integrations",
-  "intro-agent": "This is your private line to {{name}}, an AI employee. Ask it anything about your work in erxes: it answers right here, using what you are allowed to see.",
   "intro-announcement": "An announcement channel: its admins post, everyone replies in threads.",
   "intro-channel": "This is the very beginning of #{{name}}, made on {{date}}.",
   "intro-direct": "This is the start of your conversation with {{name}}.",

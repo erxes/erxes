@@ -1,6 +1,6 @@
 import type { ChatChannel, ChatMessage } from '@erxes/core-contract';
 import { messageOf } from '@erxes/core-contract/client';
-import { Button, Spinner, useFormat } from 'erxes-ui';
+import { Button, cn, Spinner, useFormat } from 'erxes-ui';
 import { isSameDay, isToday, isYesterday } from 'date-fns';
 import { Fragment, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -152,12 +152,15 @@ export const MessageList = ({
   channel,
   highlightId,
   onOpenThread,
+  intro = <ChannelIntro channel={channel} />,
   doing,
   offer,
 }: {
   channel: ChatChannel;
   highlightId: string | null;
   onOpenThread: (id: string) => void;
+  /** What stands above the first message. */
+  intro?: ReactNode;
   /** What the AI employee of a direct chat does while it writes. */
   doing?: ReactNode;
   /** What it offers under its last answer. */
@@ -196,17 +199,12 @@ export const MessageList = ({
       aria-label={t('messages', 'Messages')}
     >
       <div className="flex flex-col pb-4 in-data-employee:mx-auto in-data-employee:w-full in-data-employee:max-w-3xl">
-        {query.isPending && (
-          <div className="flex justify-center p-10">
+        {(query.isPending || query.isFetchingNextPage) && (
+          <div className={cn('flex justify-center', query.isPending ? 'p-10' : 'p-3')}>
             <Spinner />
           </div>
         )}
-        {query.isFetchingNextPage && (
-          <div className="flex justify-center p-3">
-            <Spinner />
-          </div>
-        )}
-        {!query.isPending && !query.hasNextPage && <ChannelIntro channel={channel} />}
+        {!query.isPending && !query.hasNextPage && intro}
         {messages.map((message, index) => {
           const previous = messages[index - 1];
           const newDay = isNewDay(previous, message);

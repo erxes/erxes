@@ -38,7 +38,13 @@ const found = (payload: AskedPayload) => async (tx: Db) => {
     thread?.started === false ? payload.agentId : undefined,
   );
 
-  return { asked, files: await filesOf(tx, asked), threadId: thread?.id, lines };
+  return {
+    asked,
+    files: await filesOf(tx, asked),
+    threadId: thread?.id,
+    lines,
+    opens: Boolean(thread?.started) && !lines.length,
+  };
 };
 
 type Found = NonNullable<Awaited<ReturnType<ReturnType<typeof found>>>>;
@@ -47,10 +53,10 @@ type Found = NonNullable<Awaited<ReturnType<ReturnType<typeof found>>>>;
 const answerOf = async (
   orgId: string,
   payload: AskedPayload,
-  { asked, files, threadId, lines }: Found,
+  { asked, files, threadId, lines, opens }: Found,
 ): Promise<Answer | null> => {
   const parts = [
-    { type: 'text', text: task(asked, lines) },
+    { type: 'text', text: task(asked, lines, opens) },
     ...(files.length ? [{ type: 'data-files', data: { files } }] : []),
   ];
 

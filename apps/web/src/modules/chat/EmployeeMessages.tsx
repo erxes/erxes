@@ -4,6 +4,8 @@ import { ChangesContext } from '~/modules/assistant/changes/useChanges';
 import { useEmployeeRuns } from '~/modules/assistant/employeeRuns';
 import { useChatEmployee } from '~/modules/assistant/sharedChat';
 import { useAgents } from '~/modules/settings/agents/useTeamAgent';
+import { ChannelIntro } from './ChannelIntro';
+import { EmployeeGreeting } from './EmployeeGreeting';
 import { LiveRun } from './EmployeeRun';
 import { MessageList } from './MessageList';
 import { firstJobOf, RoutineOffer } from './RoutineOffer';
@@ -27,12 +29,14 @@ export const EmployeeMessages = ({
   const threadId = channel.assistantThreadId;
   const send = useSendMessage();
 
-  const changes = threadId
-    ? { threadId, tell: (body: string) => send.mutate({ channelId: channel.id, body }) }
-    : null;
+  const tell = (body: string) => send.mutate({ channelId: channel.id, body });
+
+  const changes = threadId ? { threadId, tell } : null;
 
   const { error, refetch } = failed ?? agents;
-  const firstJob = working || query.hasNextPage ? '' : firstJobOf(messages, employeeId);
+  const firstJob = working || query.hasNextPage ? '' : firstJobOf(messages, employeeId, runs);
+  const employee = channel.people.find(({ id }) => id === employeeId);
+  const begun = messages.length > 0 || send.isPending;
 
   return (
     <ChangesContext value={changes}>
@@ -40,6 +44,18 @@ export const EmployeeMessages = ({
         <MessageList
           channel={channel}
           {...list}
+          intro={
+            <>
+              <ChannelIntro channel={channel} />
+              {employee && (
+                <EmployeeGreeting
+                  channel={channel}
+                  employee={employee}
+                  onPick={begun || !channel.canPost ? undefined : tell}
+                />
+              )}
+            </>
+          }
           doing={
             agent &&
             threadId && (
