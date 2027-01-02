@@ -1,4 +1,6 @@
 import type { ConversationView } from '@earendil-works/pi-durable';
+import { aiUsage, withOrg } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { chat, follow, textOf, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
@@ -46,7 +48,7 @@ describe('a long assistant chat', () => {
 
     gateway.script((request) =>
       isSummary(request)
-        ? { text: 'They asked about the blue warehouse.' }
+        ? { text: 'They asked about the blue warehouse.', tokens: { prompt: 777, completion: 7 } }
         : { text: 'Noted', tokens: { prompt, completion: 10 } },
     );
 
@@ -61,6 +63,7 @@ describe('a long assistant chat', () => {
     expect(textOf(view)).toBe('Noted');
 
     return {
+      threadId,
       summaries: gateway.chats().slice(before).filter(isSummary).length,
       last: sentText(
         gateway
@@ -72,11 +75,20 @@ describe('a long assistant chat', () => {
   };
 
   it('sends a summary instead of its older messages past 128k tokens', async () => {
-    const { last } = await talk(130_000);
+    const { last, threadId } = await talk(130_000);
 
     expect(last).toContain('They asked about the blue warehouse.');
     expect(last).not.toContain('Look at the blue warehouse');
     expect(last).toContain('Go on');
+
+    const used = await withOrg(t.ids.org, (tx) =>
+      tx
+        .select({ inputTokens: aiUsage.inputTokens, outputTokens: aiUsage.outputTokens })
+        .from(aiUsage)
+        .where(eq(aiUsage.conversation, threadId)),
+    );
+
+    expect(used).toContainEqual({ inputTokens: 777, outputTokens: 7 });
   });
 
   it('sends every message below that', async () => {

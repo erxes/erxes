@@ -14,7 +14,7 @@ import { logger } from '~/logger';
 import { liveHub, type LiveSignal } from '~/modules/live/hub';
 import { type Agent, type AgentScope, READ_ONLY_SETUP } from './agent';
 import { openAgentStorage } from './storage';
-import { usageHook } from './usage';
+import { usageHook, withSummaryUsage } from './usage';
 import { discardWorkspaceFiles } from './workspace/workspaceDoc';
 
 /** How long a conversation nothing uses or runs stays open on this server. */
@@ -48,6 +48,7 @@ export const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) =
     const { maxTurns } = config.agents;
 
     const usage = served && usageHook(scope, served.usedBy);
+    const models = served ? withSummaryUsage(served.models, scope, served.usedBy) : setup.models;
 
     setup.extensions.forEach((extension, index) => {
       registry.install(
@@ -60,7 +61,7 @@ export const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) =
     const harness = await Harness.open(
       storage,
       {
-        models: setup.models,
+        models,
         registry,
         readOnly,
         ...(setup.settings ? { settings: setup.settings } : {}),
@@ -92,7 +93,7 @@ export const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) =
         await root.configure({ maxTurns: null }, BACKGROUND_CONTEXT);
     }
 
-    return { harness, models: setup.models, shouldReopen: setup.shouldReopen };
+    return { harness, models, shouldReopen: setup.shouldReopen };
   } catch (error) {
     await storage.close(BACKGROUND_CONTEXT).catch(() => undefined);
     throw error;
