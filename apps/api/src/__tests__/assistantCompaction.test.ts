@@ -1,11 +1,16 @@
+import type { ConversationView } from '@earendil-works/pi-durable';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
-import { chat, textOf, userMessage } from './assistantChat';
+import { chat, follow, textOf, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
 import { useErxesGateway } from './erxesGateway';
 import { type ChatRequest, systemOf, textOf as contentOf } from './fakeModel';
 import { useTwoOrgs } from './support';
 
 const isSummary = (request: ChatRequest) => systemOf(request).includes('context summarization');
+
+/** The summary is in the conversation, so the next request sends it. */
+const isSummarised = (view: ConversationView) =>
+  view.entries.some((entry) => entry.head !== undefined);
 
 const sentText = (request: ChatRequest | undefined) =>
   request?.messages.map((message) => contentOf(message.content)).join('\n') ?? '';
@@ -49,16 +54,14 @@ describe('a long assistant chat', () => {
 
     for (const report of REPORTS) await say(report, threadId);
 
-    const summaries = () => gateway.chats().slice(before).filter(isSummary).length;
-
-    if (prompt > 128_000) await expect.poll(summaries).toBeGreaterThan(0);
+    if (prompt > 128_000) await follow(t.member(), threadId, isSummarised);
 
     const { view } = await say('Go on', threadId);
 
     expect(textOf(view)).toBe('Noted');
 
     return {
-      summaries: summaries(),
+      summaries: gateway.chats().slice(before).filter(isSummary).length,
       last: sentText(
         gateway
           .chats()
