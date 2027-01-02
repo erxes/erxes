@@ -3,7 +3,7 @@ import { oc } from '@orpc/contract';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { COMMON_ERRORS } from './errors';
-import { CursorQuery, cursorPageOf, Id, isoDate } from './common';
+import { asksFirst, CursorQuery, cursorPageOf, Id, isoDate } from './common';
 import { Currency } from './money';
 
 /** A day, `YYYY-MM-DD`. */
@@ -115,6 +115,7 @@ export const exchangeRatesContract = {
     .route({
       method: 'POST',
       path: '/exchange-rates/remove',
+      spec: asksFirst('permanent'),
       summary: 'Delete rates',
       description: 'Delete up to 100 rates by id and answer how many went; unknown ids are skipped',
     })

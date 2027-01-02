@@ -1,4 +1,10 @@
-import { type Icon as TabIcon, IconFolder, IconGitBranch, IconX } from '@tabler/icons-react';
+import {
+  type Icon as TabIcon,
+  IconBrain,
+  IconFolder,
+  IconGitBranch,
+  IconX,
+} from '@tabler/icons-react';
 import { cn, TabButton } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -93,6 +99,8 @@ const OneTab = ({ tab }: { tab: SidepanelTab }) => {
       return (
         <IconTab tab={tab} icon={IconGitBranch} title={t('sidepanel.subagents', 'Sub-agents')} />
       );
+    case 'memory':
+      return <IconTab tab={tab} icon={IconBrain} title={t('sidepanel.memory', 'Memory')} />;
     case 'file':
       return (
         <TabFrame

@@ -3,8 +3,17 @@ import { createElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { automationOf, button, directReplies, EMPLOYEE, fill, LAST_PAGE, press } from './employee';
-import { mount, setUpSettings, unmount } from './settingsHarness';
+import {
+  automationOf,
+  button,
+  directReplies,
+  EMPLOYEE,
+  fill,
+  LAST_PAGE,
+  press,
+  setUpEmployeePage,
+} from './employee';
+import { mount, unmount } from './settingsHarness';
 
 /** The actions the signed-in member may not do. */
 const member = { denied: [] as string[] };
@@ -121,11 +130,7 @@ const answer = async (request: Request) => {
     : Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 });
 };
 
-beforeAll(async () => {
-  await setUpSettings();
-  vi.stubGlobal('fetch', answer);
-  await import('../agents/AgentPage');
-}, 30_000);
+beforeAll(() => setUpEmployeePage(answer), 30_000);
 
 beforeEach(() => {
   member.denied = [];

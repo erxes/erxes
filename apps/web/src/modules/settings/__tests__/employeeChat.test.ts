@@ -3,8 +3,16 @@ import { act, createElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { button, directReplies, EMPLOYEE, press, threadOf, WATCHED } from './employee';
-import { mount, setUpSettings, unmount } from './settingsHarness';
+import {
+  button,
+  directReplies,
+  EMPLOYEE,
+  press,
+  setUpEmployeePage,
+  threadOf,
+  WATCHED,
+} from './employee';
+import { mount, unmount } from './settingsHarness';
 
 /** Whether the signed-in member manages AI employees; everyone here may chat. */
 const member = { manages: false };
@@ -110,11 +118,7 @@ const answer = async (request: Request) => {
     : Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 });
 };
 
-beforeAll(async () => {
-  await setUpSettings();
-  vi.stubGlobal('fetch', answer);
-  await import('../agents/AgentPage');
-}, 30_000);
+beforeAll(() => setUpEmployeePage(answer), 30_000);
 
 beforeEach(() => {
   member.manages = false;

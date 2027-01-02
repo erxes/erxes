@@ -1,7 +1,7 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { ChatBridge, ChatBridgeChanges, ChatBridgeConnection, ChatBridgeInput } from './chatShapes';
-import { Id, listOf } from './common';
+import { asksFirst, Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 
 const { BRIDGE_REFUSED, CHANNEL_ARCHIVED } = ERRORS;
@@ -50,6 +50,7 @@ export const chatBridgesContract = {
       summary: 'Bridge a channel to another app',
       description:
         "Through one of the organisation's connections. Telegram and Discord start bringing messages in at once; Slack and Webhook once the app posts to `inboundUrl`. 400 BRIDGE_REFUSED when the app can't be reached that way",
+      spec: asksFirst('outside'),
     })
     .input(ChatBridgeInput.extend({ channelId: Id }))
     .output(ChatBridge),
@@ -59,6 +60,7 @@ export const chatBridgesContract = {
       path: '/chat/bridges/{id}',
       summary: 'Change a bridge',
       description: "Rename it, pause or resume it, or change its direction or the app's channel",
+      spec: asksFirst('outside'),
     })
     .input(ChatBridgeChanges.extend({ id: Id }))
     .output(ChatBridge),
@@ -78,6 +80,7 @@ export const chatBridgesContract = {
       summary: 'Send a test message over a bridge',
       description:
         "Posts a short line to the other app's channel. 400 BRIDGE_REFUSED with the app's answer",
+      spec: asksFirst('outside'),
     })
     .input(BridgeId)
     .output(z.object({ ok: z.literal(true) })),

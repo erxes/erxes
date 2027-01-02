@@ -3,7 +3,7 @@ import {
   DATA_EXTENSION_CONVERTIBLE_TYPES,
 } from '@erxes/core-db/dataExtensionEnums';
 import { z } from 'zod';
-import { CursorQuery, cursorPageOf, Id, isoDate } from './common';
+import { asksFirst, CursorQuery, cursorPageOf, Id, isoDate } from './common';
 import { DataExtensionFieldKey } from './dataExtensionConditions';
 import {
   DataExtensionField,
@@ -88,6 +88,7 @@ export const dataChangesContract = {
       summary: 'Convert a field to another type',
       description:
         'Converts a field to another type and carries its values over where they fit. `apply` false is a dry run; 409 UNCONVERTIBLE when values would be cleared and `clearUnconvertible` is not set; 400 INVALID_TYPE for a plugin’s record type, whose plugin keeps the values.',
+      spec: asksFirst('permanent', 'clearUnconvertible'),
     })
     .input(DataExtensionFieldConvert)
     .output(DataExtensionConversion),
@@ -95,6 +96,7 @@ export const dataChangesContract = {
     .route({
       method: 'POST',
       path: '/data-values/{recordType}/remove',
+      spec: asksFirst('permanent'),
       summary: 'Clear links to a plugin’s removed records',
       description:
         'A plugin calls it when its records are gone: clears the links core keeps to them, on core’s and custom records and their pairs. `removed` counts them.',

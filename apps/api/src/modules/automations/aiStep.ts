@@ -6,7 +6,7 @@ import { MEMBER_ENTRY } from '~/modules/assistant/names';
 import { teamAgentOf } from '~/modules/assistant/teamAgent';
 import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
 import { safeUiBody } from '~/modules/assistant/ui';
-import { lastDirectFromAgent, postDirectFromAgent } from '~/modules/chat/agentReply';
+import { lastDirectFromAgent, postDirectFromAgent } from '~/modules/chat/agentMessages';
 import { chatLink } from '~/modules/chat/names';
 import { text } from './actions/context';
 import { tellFinished } from './aiNotice';

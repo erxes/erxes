@@ -124,6 +124,7 @@ const ReleaseInput = Repo.extend({ release: words(255) });
 
 export const getRelease = appAction<GithubKeys, z.output<typeof ReleaseInput>>({
   key: 'get_release',
+  reads: true,
   label: 'Get a release',
   description: 'Read a release’s title, notes and state',
   fields: [...REPO_FIELDS, RELEASE_FIELD],
@@ -156,6 +157,7 @@ const ListInput = Repo.extend({ limit: Limit });
 
 export const listReleases = appAction<GithubKeys, z.output<typeof ListInput>>({
   key: 'list_releases',
+  reads: true,
   label: 'List releases',
   description: 'The newest releases of a repository, drafts included',
   fields: [...REPO_FIELDS, LIMIT_FIELD],

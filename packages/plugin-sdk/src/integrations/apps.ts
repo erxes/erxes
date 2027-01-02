@@ -95,6 +95,8 @@ interface ActionCall<C, I> {
 
 export interface AppAction<C> {
   key: string;
+  /** It changes nothing at the service, so an agent runs it without asking a person first. */
+  reads?: true;
   label: string;
   description: string;
   fields: ActionField[];
@@ -107,6 +109,7 @@ export interface AppAction<C> {
 
 export const appAction = <C, T>(definition: {
   key: string;
+  reads?: true;
   label: string;
   description: string;
   fields: ActionField[];

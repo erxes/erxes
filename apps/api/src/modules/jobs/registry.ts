@@ -8,6 +8,7 @@ import { chatChangeJob } from '~/modules/chat/bridges/changes';
 import { chatInboundJob } from '~/modules/chat/bridges/inbound';
 import { chatCallJob, closeMeetingJob } from '~/modules/chat/calls/callJobs';
 import { escalationExpiryJob } from '~/modules/assistant/works/escalationJob';
+import { wakeJob } from '~/modules/assistant/works/workInbox.service';
 import { workTurnJob } from '~/modules/assistant/works/workJob';
 import { auditStreamJob, auditStreamsSchedule } from '~/modules/audit/streamDelivery';
 import { pollSchedule } from '~/modules/integrations/polls';
@@ -56,6 +57,7 @@ export const JOBS = [
   chatCallJob,
   closeMeetingJob,
   workTurnJob,
+  wakeJob,
   escalationExpiryJob,
   fireJob,
   emailJob,

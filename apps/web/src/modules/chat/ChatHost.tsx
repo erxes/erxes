@@ -1,9 +1,10 @@
-import { Spinner } from 'erxes-ui';
+import { useAtomValue } from 'jotai';
 import { Suspense, useState } from 'react';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
-import { useChatShown } from './chatState';
+import { DockLoading } from '~/modules/side-panel/DockLoading';
+import { chatWidthState, useChatShown } from './chatState';
 import { SectionJump } from './sectionJump';
 
 // Chat's words load beside its code: its system lines and setup steps are keys, not English. The
@@ -42,6 +43,7 @@ export const ChatHost = () => (
 
 const ChatPanel = () => {
   const open = useChatShown();
+  const width = useAtomValue(chatWidthState);
   const [loaded, setLoaded] = useState(open);
 
   if (open && !loaded) setLoaded(true);
@@ -50,15 +52,7 @@ const ChatPanel = () => {
 
   return (
     <CrashBoundary scope="page">
-      <Suspense
-        fallback={
-          open && (
-            <div className="absolute top-12 right-2 bottom-2 z-30 flex w-md items-center justify-center rounded-xl border bg-background shadow-xl max-md:hidden">
-              <Spinner />
-            </div>
-          )
-        }
-      >
+      <Suspense fallback={open && <DockLoading width={width} />}>
         <ChatDock open={open} />
       </Suspense>
     </CrashBoundary>

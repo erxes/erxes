@@ -23,8 +23,8 @@ import {
   type ToolCall,
   ToolResult,
 } from './toolSteps';
-import { withoutUi } from './ui/blocks';
 import { asksForFix, asksForShorten, withFix } from './uiFix';
+import { isSteer, waitingIn } from './waitingMessages';
 
 export type { Step } from './toolSteps';
 
@@ -89,6 +89,8 @@ export type TranscriptMessage =
       outcome: TurnOutcome;
       startedAt: number | null;
       endedAt: number | null;
+      /** The entry of its latest model message, which the team chat's answer names. */
+      entryId: string | null;
     };
 
 /** What a conversation view needs to have; the server's `ConversationView` is one. */
@@ -180,6 +182,7 @@ type AssistantItem = {
   /** How many messages it had when core asked for a concise rewrite (`[Word limit]`). */
   replacedAt: number | null;
   endedAt: number | null;
+  entryId: string | null;
   lastStopReason: string | undefined;
   lastModelRole: 'assistant' | 'toolResult' | null;
 };
@@ -224,6 +227,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
       checkedAt: null,
       replacedAt: null,
       endedAt: null,
+      entryId: null,
       lastStopReason: undefined,
       lastModelRole: null,
     };
@@ -256,6 +260,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
 
         if (parsed.role === 'assistant') {
           answer = Number(entry.id);
+          current.entryId = entry.id;
           current.lastStopReason = parsed.stopReason;
           current.messages.push({
             id: `${entry.id}.${index}`,
@@ -285,6 +290,7 @@ const outcomeOf = (
   results: Map<string, ToolResult>,
   running: boolean,
   last: boolean,
+  steered: boolean,
   runFailureReason: string | undefined,
 ): TurnOutcome => {
   const allCalls = item.messages.flatMap((message) => callsIn(message.content));
@@ -303,9 +309,11 @@ const outcomeOf = (
 
       return result ? isAbortedToolResult(result) : false;
     }),
-    endedByTerminatingTool: lastCalls.some(
-      (call) => isTerminatingTool(call.name) && results.get(call.id)?.isError === false,
-    ),
+    endedOnTool:
+      steered ||
+      lastCalls.some(
+        (call) => isTerminatingTool(call.name) && results.get(call.id)?.isError === false,
+      ),
   });
 };
 
@@ -339,8 +347,10 @@ export const transcriptOf = (view: ViewLike) => {
       return [{ role: 'user', key: item.key, parts: item.parts, postedBy: item.postedBy }];
     }
 
-    const last = index === items.length - 1;
-    const outcome = outcomeOf(item, results, running, last, failure?.reason);
+    const next = items[index + 1];
+    const last = next === undefined;
+    const steered = next?.role === 'user' && isSteer(next.parts);
+    const outcome = outcomeOf(item, results, running, last, steered, failure?.reason);
 
     const { rows, plan } = rowsAndPlanOf(
       replyParts(withFix(item.messages, item.checkedAt, item.replacedAt)),
@@ -348,10 +358,10 @@ export const transcriptOf = (view: ViewLike) => {
       outcome === 'running',
     );
 
-    const { key, endedAt } = item;
+    const { key, endedAt, entryId } = item;
 
     return rows.length || plan
-      ? [{ role: 'assistant', key, rows, plan, outcome, startedAt: askedAt, endedAt }]
+      ? [{ role: 'assistant', key, rows, plan, outcome, startedAt: askedAt, endedAt, entryId }]
       : [];
   });
 
@@ -359,22 +369,10 @@ export const transcriptOf = (view: ViewLike) => {
 
   return {
     messages,
+    waiting: waitingIn(view.docs),
     running,
     changed: changedRecords(last),
     answer: !running && !failure && last?.role === 'assistant' ? answer : undefined,
     failure: failure && failure.reason !== 'aborted' ? failureOf(failure) : null,
   };
 };
-
-export const userText = (parts: AssistantMessagePart[]) =>
-  parts
-    .flatMap((part) => TextPart.safeParse(part).data?.text ?? [])
-    .join('\n\n')
-    .trim();
-
-export const replyText = (rows: TranscriptRow[]) =>
-  rows
-    .flatMap((row) => (row.kind === 'text' ? [withoutUi(row.text)] : []))
-    .filter(Boolean)
-    .join('\n\n')
-    .trim();

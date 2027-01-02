@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { agentMemoryContract } from './agentMemory';
 import { AssistantModelId } from './assistant';
 import { ApiKey } from './apiKeys';
-import { Id, isoDate, listOf } from './common';
+import { asksFirst, Id, isoDate, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { ApiKeyMcpServers } from './mcpServers';
 import {
@@ -345,6 +345,7 @@ export const agentsContract = {
       summary: 'Restart an agent conversation',
       description:
         'Forget what the agent said in one conversation, so its next message starts afresh. The conversation keeps its plugin and customer. A plugin restarts only the conversations it talks in; 404 for another',
+      spec: asksFirst('permanent'),
     })
     .input(ConversationRef)
     .output(z.object({ ok: z.literal(true) })),

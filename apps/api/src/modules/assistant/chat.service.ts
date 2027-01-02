@@ -1,4 +1,5 @@
 import { completeSimple } from '@earendil-works/pi-ai/compat';
+import type { SubmissionId } from '@earendil-works/pi-durable';
 import type { AssistantMessagePart, AssistantSendRequest } from '@erxes/core-contract';
 import type { AssistantEntriesQuery } from '@erxes/core-contract/assistantEntries';
 import { assistantThreads, caller, type Db, newId, requestOrgId, withOrg } from '@erxes/core-db';
@@ -6,7 +7,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail, notFound } from '~/http/errors';
 import { logger } from '~/logger';
-import { startRun } from '~/modules/agents/agentRun';
+import { startRun, withdrawInput } from '~/modules/agents/agentRun';
 import { removeAgent, stopAgent } from '~/modules/agents/host';
 import { agentNamed } from '~/modules/agents/names';
 import { pluginAgentName, type UsedBy } from '~/modules/agents/agent';
@@ -154,6 +155,16 @@ const titleThread = async (
   );
 };
 
+/** Marks a message sent to join the reply being written, which the reply before it ends at. */
+const STEER_PART: AssistantMessagePart = { type: 'data-steer' };
+
+const refuseElsewhere = (error: unknown): never => {
+  if (error instanceof StorageBusy)
+    throw fail('ASSISTANT_BUSY', 'Another server is writing in this thread; try again shortly');
+
+  throw error;
+};
+
 /**
  * Sends the member's message to a thread's conversation, starting the thread without an id. The
  * reply runs on this server; the panel follows it with `watchThread`.
@@ -172,6 +183,10 @@ export const sendMessage = async (request: AssistantSendRequest) => {
 
   const { thread, usedBy, picked, parts } = await withOrg(orgId, async (tx) => {
     const row = threadId ? await findThread(tx, threadId) : await createThread(tx, request);
+
+    if (row.channelId)
+      throw fail('NOT_ALLOWED', 'Write in the direct chat: its AI employee answers there');
+
     const ran = threadUsedBy(row, employee?.id);
     const usable = await pickedModelKey(tx, { ...modelAsked(request, employee), usedBy: ran });
 
@@ -188,7 +203,12 @@ export const sendMessage = async (request: AssistantSendRequest) => {
       thread: row,
       usedBy: ran,
       picked: usable,
-      parts: [...sender, ...(await withTurnContext(tx, row.id, request.message.parts, turn))],
+      parts: [
+        ...sender,
+        ...(await withTurnContext(tx, row.id, request.message.parts, turn)),
+        ...(request.whenBusy === 'steer' ? [STEER_PART] : []),
+        ...(request.message.id ? [{ type: 'data-id', data: { id: request.message.id } }] : []),
+      ],
     };
   });
 
@@ -202,6 +222,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
     {
       type: 'input',
       requestId: `assistant-reply:${thread.id}:${newId()}`,
+      ...(request.whenBusy ? { whenBusy: request.whenBusy } : {}),
       content: modelInput(parts, contents),
       entry: { kind: MEMBER_ENTRY, data: StoredParts.parse(parts) },
     },
@@ -219,11 +240,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
       });
     }
 
-    if (error instanceof StorageBusy) {
-      throw fail('ASSISTANT_BUSY', 'Another server is writing in this thread; try again shortly');
-    }
-
-    throw error;
+    return refuseElsewhere(error);
   });
 
   if (isShared(thread))
@@ -278,13 +295,34 @@ export const threadEntries = async ({
 };
 
 /** Stops the thread's reply on whichever server writes it; what it wrote stays. */
-export const stopThread = async (client: Db, id: string) => {
-  const { agent, scope } = threadAgent(await findThread(client, id));
+export const stopThread = async (id: string) => {
+  const orgId = requestOrgId();
 
-  await stopAgent(client, agent, scope);
-  await stopSubagents(client, id);
+  // Committed before the run is looked for: a reply about to begin reads it and doesn't.
+  const { agent, scope } = await withOrg(orgId, async (tx) => {
+    const thread = await findThread(tx, id);
+
+    await tx
+      .update(assistantThreads)
+      .set({ stoppedAt: sql`now()` })
+      .where(eq(assistantThreads.id, id));
+
+    return threadAgent(thread);
+  });
+
+  await withOrg(orgId, async (tx) => {
+    await stopAgent(tx, agent, scope);
+    await stopSubagents(tx, id);
+  });
 
   return { ok: true as const };
+};
+
+/** Takes back a message that waits for the reply being written; see `withdrawInput`. */
+export const withdrawMessage = async (id: string, messageId: SubmissionId) => {
+  const { agent, scope } = threadAgent(await withOrg(requestOrgId(), (tx) => findThread(tx, id)));
+
+  return { withdrawn: await withdrawInput(agent, scope, messageId).catch(refuseElsewhere) };
 };
 
 /** Deletes a thread with its conversation. */

@@ -46,7 +46,7 @@ describe('assistant built-in skills', () => {
     expect((await t.owner().automations.list({})).data).toEqual([]);
   });
 
-  it('authors, activates, and manually starts an automation when the member has permission', async () => {
+  it('authors and activates an automation, and starts it once the member approves', async () => {
     const Created = z.object({ result: z.object({ id: z.string() }) });
     let createdId = '';
     let step = 0;
@@ -89,11 +89,10 @@ describe('assistant built-in skills', () => {
         };
       }
 
-      return { text: 'Activated and started.' };
+      return { text: 'Activated. Shall I start it?' };
     });
 
-    await ask('Tag every new customer as vip and run it now');
-    await settle();
+    const { threadId } = await ask('Tag every new customer as vip and run it now');
 
     const [first, skill, checked, , activated, started] = model.chats().slice(-6);
 
@@ -101,7 +100,15 @@ describe('assistant built-in skills', () => {
     expect(skill ? lastToolResult(skill) : '').toContain('automations.activate');
     expect(checked ? lastToolResult(checked) : '').toContain('"problems":[]');
     expect(activated ? lastToolResult(activated) : '').toContain('"status":"active"');
-    expect(started ? lastToolResult(started) : '').toContain('"started":1');
+    expect(started ? lastToolResult(started) : '').toContain('WAITING_FOR_APPROVAL');
+
+    const { data: changes } = await t.owner().assistant.changes({ id: threadId });
+    const starting = changes.find(({ status }) => status === 'waiting');
+
+    expect(starting).toMatchObject({ effect: 'outside' });
+    await t.owner().assistant.decideChange({ id: starting?.id ?? '', decision: 'approve' });
+    await settle();
+    expect((await t.owner().automations.runs({ id: createdId, limit: 10 })).data).toHaveLength(1);
 
     const { data } = await t.owner().automations.list({});
 

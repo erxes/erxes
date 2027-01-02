@@ -4,22 +4,9 @@ import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { assistantOpenState } from '~/modules/assistant/assistantState';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
+import { countOf } from '~/modules/navigation/countOf';
 import { chatOpenState, useChatShown } from './chatState';
-import { isMuted, isUnread } from './UnreadBadge';
-import { useChannels } from './useChat';
-
-/** Mentions of the member, and whether anything is unread, across their conversations. */
-const useUnread = () => {
-  const channels = useChannels().data?.data ?? [];
-
-  return {
-    mentions: channels.reduce((sum, channel) => sum + channel.mentionCount, 0),
-    // Muted conversations stay quiet here; a mention in one still counts.
-    unread: channels.some((channel) => isUnread(channel) && !isMuted(channel)),
-  };
-};
-
-const shown = (count: number) => (count > 99 ? '99+' : String(count));
+import { useUnread } from './useUnread';
 
 /** The top bar's way into chat, with its mentions and unread messages, from any page. */
 export const ChatButton = () => {
@@ -60,7 +47,7 @@ export const ChatButton = () => {
         <IconMessages className="size-4" />
         {mentions > 0 && (
           <span className="absolute top-1 right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-destructive-text px-1 text-3xs leading-none font-semibold text-background">
-            {shown(mentions)}
+            {countOf(mentions)}
           </span>
         )}
         {!mentions && unread && (

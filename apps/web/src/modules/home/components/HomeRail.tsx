@@ -9,12 +9,11 @@ import { AssistantAvatar } from '~/modules/assistant/AssistantAvatar';
 import { useCan } from '~/modules/auth/session';
 import { useNavApps } from '~/modules/navigation/apps';
 import { useAppTabs } from '~/modules/navigation/useAppTabs';
-import { useMayOpenIntegrations } from '~/modules/settings/integrations/catalog';
-import { useCurrentWorks } from '~/modules/assistant/works/useGivenWorks';
+import { useMayOpenIntegrations } from '~/modules/settings/integrations/useMayOpenIntegrations';
 import { useAgents } from '~/modules/settings/agents/useTeamAgent';
 import { HOME_NS } from '../i18n';
-import { needsMember } from '../needsMember';
 import { useEmployees, useStateCaption } from '../useEmployees';
+import { useInbox } from '../useInbox';
 import { RailChannels } from './RailChannels';
 import { WorkingSubagents } from './WorkingSubagents';
 
@@ -33,8 +32,8 @@ const Personal = () => {
   const { t } = useTranslation(HOME_NS);
   const { pathname } = useLocation();
   const chats = useCan()('assistant.chat');
-  const works = useCurrentWorks().data ?? [];
-  const waiting = works.filter(needsMember).length;
+  const { waiting, error } = useInbox();
+  const badge = error ? '!' : waiting || null;
 
   return (
     <Sidebar.Group variant="flush">
@@ -48,7 +47,7 @@ const Personal = () => {
               <IconSun />
               <span>{t('rail.today')}</span>
             </Sidebar.MenuButton>
-            {waiting > 0 && <Sidebar.MenuBadge>{waiting}</Sidebar.MenuBadge>}
+            {badge && <Sidebar.MenuBadge>{badge}</Sidebar.MenuBadge>}
           </Sidebar.MenuItem>
           {chats && (
             <Sidebar.MenuItem>

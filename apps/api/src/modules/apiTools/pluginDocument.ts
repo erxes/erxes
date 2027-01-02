@@ -1,4 +1,7 @@
 import {
+  ASKS_EXTENSION,
+  ASKS_WITH_EXTENSION,
+  ChangeEffect,
   CUSTOMER_TOKEN_SCHEME,
   PEOPLE_ONLY_EXTENSION,
   PERMISSIONS_EXTENSION,
@@ -9,7 +12,13 @@ import { z } from 'zod';
 import { requestOutbound } from '~/lib/outbound';
 import { logger } from '~/logger';
 import type { InstalledPlugin } from './plugins';
-import { type ApiProcedure, carriesCredentials, changesData, isCredentialName } from './catalog';
+import {
+  type ApiProcedure,
+  asksOf,
+  carriesCredentials,
+  changesData,
+  isCredentialName,
+} from './catalog';
 
 const DOCUMENT_TIMEOUT_MS = 10_000;
 
@@ -38,6 +47,8 @@ const Content = z.record(z.string(), z.object({ schema: JsonSchema.default({}) }
 const Operation = z.object({
   operationId: z.string().min(1).optional(),
   [READS_EXTENSION]: z.literal(true).optional(),
+  [ASKS_EXTENSION]: ChangeEffect.optional(),
+  [ASKS_WITH_EXTENSION]: z.string().optional(),
   [PEOPLE_ONLY_EXTENSION]: z.literal(true).optional(),
   [PERMISSIONS_EXTENSION]: z.array(z.string().min(1)).default([]),
   summary: z.string().optional(),
@@ -188,6 +199,8 @@ const procedureOf = (
     description: (operation.description ?? '').slice(0, SUMMARY_MAX),
     input,
     changes: changesData(method, operation),
+    ...asksOf(method, operation),
+    creates: method === 'post' && '201' in operation.responses,
     denied:
       operation[PEOPLE_ONLY_EXTENSION] === true ||
       carriesCredentials([input, schemaOf(answerOf(operation), schemas)]) ||

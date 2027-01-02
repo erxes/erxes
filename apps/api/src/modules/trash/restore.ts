@@ -187,7 +187,12 @@ const restoreItem = async (tx: Db, item: TrashRow) => {
 export const restoreFromTrash = async (client: Db, ids: string[]) => {
   const items = await client.select().from(trash).where(inArray(trash.id, ids));
 
-  const failed: { id: string; reason: string }[] = [];
+  const binned = new Set(items.map(({ id }) => id));
+
+  const failed = ids
+    .filter((id) => !binned.has(id))
+    .map((id) => ({ id, reason: 'It is not in the recycle bin any more' }));
+
   let restored = 0;
 
   // One savepoint after another on the request's connection, so each item fails alone.

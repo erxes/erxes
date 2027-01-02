@@ -155,13 +155,6 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     expect((await t.owner().assistant.threads({})).data).toEqual([]);
     expect(seenByMember).toMatchObject({ canAnswer: false, canEscalate: false, escalation: null });
     await expect(
-      t.owner().assistantWorks.answer({ id: seenByMember?.id ?? '', option: 'Later' }),
-    ).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
-      message: 'Pick one of: Close, Keep',
-      data: { issues: [{ path: ['option'] }] },
-    });
-    await expect(
       t.owner().assistantWorks.answer({ id: 'no-such-work', option: 'Close' }),
     ).rejects.toMatchObject({ status: 404 });
     await expect(

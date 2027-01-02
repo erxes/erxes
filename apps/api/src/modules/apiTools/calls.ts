@@ -9,8 +9,9 @@ import type { AgentFilesOfThread } from '~/modules/agents/workspace/agentFileInd
 import { INTEGRATIONS } from '~/modules/integrations/registry';
 import { type McpProcedure, mcpProcedures, runMcpTool } from '~/modules/mcpClient/mcpTools';
 import { decidePluginKey } from '~/http/keyRules';
-import { coreRouter } from '~/router';
+import { binnedIds } from '~/modules/trash/trash.service';
 import { type ApiProcedure, apiCatalog, needsPerson } from './catalog';
+import { type ChangeGate, gated } from './gate';
 import {
   type IntegrationProcedure,
   integrationProcedures,
@@ -21,6 +22,8 @@ import { callPluginProcedure, callPluginRoute } from './pluginOperations';
 import type { InstalledPlugin } from './plugins';
 import { answered, Denial, describeError, type IssuedReference, refusal } from './results';
 import { rankProcedures } from './search';
+import { servedRouter } from './servedRouter';
+import type { Change } from './undo';
 
 export type { Denial } from './results';
 
@@ -49,6 +52,8 @@ export interface ToolScope {
   /** Turns the records in a result into references the reader can open; the assistant's chat. */
   references?: (schema: unknown, result: unknown) => Promise<IssuedReference[]>;
   refused?: (denial: Denial) => void;
+  /** A chat: its member approves what nobody can take back, and can undo the rest. */
+  changes?: ChangeGate | undefined;
   /**
    * An agent serving a portal's visitors: the guest routes of the plugins on the portal run with
    * the headers `credentials` gives (a portal token). When the conversation is with a customer
@@ -243,7 +248,7 @@ const withReferences = async (scope: ToolScope, schema: unknown, result: unknown
 
 const runCore = async (scope: ToolScope, name: string, input: Record<string, unknown>) => {
   const path = name.split('.');
-  const procedure = getRouter(coreRouter, path);
+  const procedure = getRouter(servedRouter(), path);
 
   if (!isProcedure(procedure)) return refusal('UNKNOWN_PROCEDURE', `No procedure is named ${name}`);
 
@@ -262,6 +267,61 @@ const heard = <R extends object>(scope: ToolScope, result: R) => {
   if (denial) scope.refused?.(denial);
 
   return result;
+};
+
+/** Would the caller's rights let the procedure run? */
+export const mayRun = async (scope: ToolScope, name: string) => {
+  const member = await scope.caller();
+  const entry = member && (await findEntry(scope, name, member));
+
+  return Boolean(entry && !withheld(scope, entry) && mayCall(member, entry));
+};
+
+/** What the gate looks at: the change, and its API read as whoever makes it. */
+const changeOf = async (
+  { orgId, unattended, plugins }: ToolScope,
+  member: Member,
+  entry: Entry,
+  input: Record<string, unknown>,
+): Promise<Change> => {
+  const reading = { orgId, unattended, plugins, caller: () => Promise.resolve(member) };
+  const isCore = apiCatalog().has(entry.name);
+
+  return {
+    entry,
+    input,
+    routes: isPluginEntry(entry)
+      ? (await pluginProcedures(plugins)).filter((route) => route.plugin === entry.plugin)
+      : isCore
+        ? [...apiCatalog().values()]
+        : [],
+    read: async (procedure, values) => {
+      const answer = await callProcedure(reading, procedure, values, 'read');
+
+      return 'result' in answer ? answer.result : undefined;
+    },
+    binned: (ids) => (isCore ? withOrg(orgId, (tx) => binnedIds(tx, ids)) : Promise.resolve([])),
+  };
+};
+
+/** The call gets past its own checks, so a member is asked only about what would run. */
+const wouldRun = async (member: Member, entry: Entry, input: Record<string, unknown>) => {
+  if (!mayCall(member, entry)) return false;
+
+  const procedure = getRouter(servedRouter(), entry.name.split('.'));
+  const schema = isProcedure(procedure) ? procedure['~orpc'].inputSchema : undefined;
+
+  return !(await schema?.['~standard'].validate(input))?.issues;
+};
+
+const refusedInput = ({ check }: Entry, input: Record<string, unknown>) => {
+  try {
+    check?.(input);
+
+    return null;
+  } catch (error) {
+    return describeError(error);
+  }
 };
 
 export const callProcedure = async (
@@ -315,6 +375,10 @@ export const callProcedure = async (
     return refusal('FORBIDDEN', `The agent's access doesn't open ${entry.serverName}`);
   }
 
+  const refused = refusedInput(entry, input);
+
+  if (refused) return refused;
+
   const run = () => {
     if (isAppEntry(entry)) return runIntegrationAction(scope.orgId, name, input);
 
@@ -329,7 +393,14 @@ export const callProcedure = async (
     return callPluginProcedure(scope.orgId, entry, input);
   };
 
-  const result = await enterScope(member, scope.orgId, run);
+  const made = () => enterScope(member, scope.orgId, run);
+
+  const changes = entry.changes && !entry.readsWith?.(input);
+
+  const result =
+    changes && scope.changes && (await wouldRun(member, entry, input))
+      ? await gated(scope.changes, await changeOf(scope, member, entry, input), made)
+      : await made();
 
   if (!result.ok) return heard(scope, result);
 

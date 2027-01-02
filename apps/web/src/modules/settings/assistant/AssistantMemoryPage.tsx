@@ -4,13 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
-import { MemoryManager } from '../agentMind/MemoryManager';
-import { useAssistantMemory, useAssistantSkills } from '../agentMind/mindStores';
+import { AssistantMemoryManager } from '../agentMind/MemoryManagers';
+import { useAssistantSkills } from '../agentMind/mindStores';
 import { SkillsManager } from '../agentMind/SkillsManager';
 
 const MemoryTabs = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'mind' });
-  const memory = useAssistantMemory();
   const skills = useAssistantSkills();
 
   return (
@@ -20,11 +19,7 @@ const MemoryTabs = () => {
         <Tabs.Trigger value="skills">{t('tab-skills', 'Skills')}</Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content value="memory">
-        <MemoryManager
-          store={memory}
-          label={t('auto-memory', 'Auto-memory')}
-          tip={t('auto-memory-tip', 'Your assistant saves lasting facts about how you work')}
-        />
+        <AssistantMemoryManager />
       </Tabs.Content>
       <Tabs.Content value="skills">
         <SkillsManager store={skills} ownTitle={t('my-skills', 'My skills')} />

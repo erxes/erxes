@@ -8,11 +8,12 @@ interface Chat {
   actsAs: string | null;
   workId: string | null;
   background: boolean;
+  channelId: string | null;
 }
 
 /** A member talks with the AI employee here: no record work and no @mention reply. */
-export const talksWithEmployee = ({ actsAs, workId, background }: Chat) =>
-  Boolean(actsAs) && !workId && !background;
+export const talksWithEmployee = ({ actsAs, workId, background, channelId }: Chat) =>
+  Boolean(actsAs) && !workId && (!background || channelId !== null);
 
 /**
  * The member's assistant runs their AI team; an AI employee they talk with, its own workflows.

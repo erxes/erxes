@@ -36,11 +36,25 @@ const ArtifactPanel = lazyNamed(async () => {
   return panel;
 }, 'ArtifactPanel');
 
+// What an AI employee does shows as the assistant's work does, with its code and words.
+const EmployeeMessages = lazyNamed(async () => {
+  const [list] = await Promise.all([
+    import('./EmployeeMessages'),
+    i18n.loadNamespaces('assistant'),
+  ]);
+
+  return list;
+}, 'EmployeeMessages');
+
 const PanelLoading = () => (
   <div className="flex w-full items-start justify-center bg-background p-8 @5xl/record-panel:w-96 @5xl/record-panel:shrink-0 @5xl/record-panel:border-l">
     <Spinner />
   </div>
 );
+
+/** The AI employee the member talks to alone, in their direct chat. */
+const employeeIn = (channel: ChatChannel | undefined) =>
+  channel?.kind === 'direct' ? channel.people.find(({ kind }) => kind === 'agent')?.id : undefined;
 
 /** The open file, or else the thread or details, beside the conversation. */
 const SidePanel = ({ channel }: { channel: ChatChannel }) => {
@@ -133,6 +147,26 @@ const Footer = ({ channel }: { channel: ChatChannel }) => {
   );
 };
 
+/** The messages, with what an AI employee does for them when the member talks to one. */
+const Messages = ({ channel }: { channel: ChatChannel }) => {
+  const nav = useChatNav();
+  const employeeId = employeeIn(channel);
+
+  const list = {
+    channel,
+    highlightId: nav.thread,
+    onOpenThread: nav.openThread,
+  };
+
+  return employeeId ? (
+    <Suspense fallback={<Loading />}>
+      <EmployeeMessages employeeId={employeeId} {...list} />
+    </Suspense>
+  ) : (
+    <MessageList {...list} />
+  );
+};
+
 const Loading = () => (
   <div className="flex flex-1 flex-col gap-4 p-5">
     {[0, 1, 2, 3].map((row) => (
@@ -194,6 +228,7 @@ export const ChannelView = ({
       {renderHeader?.(data && <ChannelTools channel={data} onDetails={onDetails} />)}
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
         <section
+          data-employee={employeeIn(data) && ''}
           className={cn(
             'min-h-0 min-w-0 flex-1 flex-col bg-background',
             side ? 'hidden @5xl/record-panel:flex' : 'flex',
@@ -209,13 +244,10 @@ export const ChannelView = ({
           )}
           {data && (
             <ChatDropZone>
-              <MessageList
-                key={data.id}
-                channel={data}
-                highlightId={nav.thread}
-                onOpenThread={nav.openThread}
-              />
-              <Footer channel={data} />
+              <Messages key={data.id} channel={data} />
+              <div className="in-data-employee:mx-auto in-data-employee:w-full in-data-employee:max-w-3xl">
+                <Footer channel={data} />
+              </div>
             </ChatDropZone>
           )}
           {channel.isError && <Missing error={channel.error} onBack={nav.home} />}

@@ -1,184 +1,8 @@
 // @vitest-environment happy-dom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
-import { act, createElement } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { I18nextProvider } from 'react-i18next';
-import { BrowserRouter } from 'react-router-dom';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import type { AssistantTab } from '../assistantState';
-import { stackRows } from './rowLayout';
-
-vi.mock('~/modules/auth/session', () => ({
-  useCan: () => () => true,
-  useSession: () => ({
-    user: { id: 'user-1', fullName: 'Saraa Bold', username: null, email: 'saraa@example.com' },
-    organization: { country: 'MN' },
-    permissions: [],
-  }),
-}));
-
-const QUESTION = 'Where do our customers come from?';
-
-const server = {
-  /** Sends the server refuses before it takes one. */
-  failures: 0,
-  watch: null as ReadableStreamDefaultController<Uint8Array> | null,
-};
-
-/** The conversation reaches the chat only when a test says so. */
-const deliver = (entries: unknown[], docs: unknown) => {
-  const value = { conversation: { id: 0 }, entries, docs };
-
-  server.watch?.enqueue(
-    new TextEncoder().encode(`event: message\ndata: ${JSON.stringify({ value })}\n\n`),
-  );
-};
-
-const ASKED = {
-  id: 1,
-  conversationId: 0,
-  kind: 'assistant.user',
-  data: [{ type: 'text', text: QUESTION }],
-};
-
-const REPLY = {
-  id: 2,
-  conversationId: 0,
-  kind: 'pi.assistant',
-  model: [{ role: 'assistant', content: [{ type: 'text', text: 'Mostly from Facebook.' }] }],
-};
-
-const RUNNING = { 'pi.live': { run: { taskId: 'run-1' } } };
-
-const ANSWERS: Record<string, () => Response> = {
-  '/core/v1/plugins': () => Response.json({ data: [] }),
-  '/core/v1/assistant/providers': () => Response.json({ data: [{ provider: 'openai' }] }),
-  '/core/v1/assistant/settings': () =>
-    Response.json({ codeMode: false, defaultProvider: null, defaultModel: null }),
-  '/core/v1/assistant/models': () =>
-    Response.json({
-      data: [
-        {
-          provider: 'openai',
-          error: null,
-          models: [
-            { id: 'gpt-a', family: 'gpt', name: 'GPT A', recommended: true, thinking: null },
-          ],
-        },
-      ],
-    }),
-  '/core/v1/assistant/send': () => {
-    if (server.failures === 0) return Response.json({ threadId: 't1' });
-
-    server.failures -= 1;
-
-    return Response.json({ code: 'INTERNAL_SERVER_ERROR', message: 'Busy' }, { status: 500 });
-  },
-  '/core/v1/assistant/threads/t1/watch': () =>
-    new Response(
-      new ReadableStream<Uint8Array>({
-        start: (controller) => {
-          server.watch = controller;
-        },
-      }),
-      { headers: { 'content-type': 'text/event-stream' } },
-    ),
-};
-
-const answer = async (input: RequestInfo | URL) => {
-  const { pathname } = new URL(input instanceof Request ? input.url : String(input));
-
-  return (
-    ANSWERS[pathname]?.() ??
-    Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 })
-  );
-};
-
-let root: Root | undefined;
-
-beforeAll(async () => {
-  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  vi.stubGlobal('fetch', answer);
-  vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  stackRows();
-  await Promise.all([import('../Conversation'), import('~/i18n')]);
-}, 30_000);
-
-beforeEach(() => {
-  server.failures = 0;
-  server.watch = null;
-});
-
-afterEach(() => {
-  act(() => root?.unmount());
-  document.body.innerHTML = '';
-});
-
-/** A blank chat in the side panel, where the question is sent. */
-const sendFirst = async () => {
-  const { i18n, i18nReady } = await import('~/i18n');
-  const { Conversation } = await import('../Conversation');
-
-  await i18nReady;
-  await i18n.loadNamespaces('assistant');
-
-  const container = document.createElement('div');
-  const started: string[] = [];
-
-  document.body.append(container);
-  root = createRoot(container);
-
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-
-  const draw = (tab: AssistantTab) =>
-    root?.render(
-      createElement(
-        QueryClientProvider,
-        { client },
-        createElement(
-          I18nextProvider,
-          { i18n },
-          createElement(
-            BrowserRouter,
-            null,
-            createElement(
-              NuqsAdapter,
-              null,
-              createElement(Conversation, {
-                tab,
-                open: true,
-                onPage: false,
-                onGone: () => undefined,
-                onThreadId: (threadId: string) => {
-                  started.push(threadId);
-                  draw({ ...tab, threadId });
-                },
-              }),
-            ),
-          ),
-        ),
-      ),
-    );
-
-  await act(async () => draw({ key: 'tab-1', threadId: null }));
-  await vi.waitFor(() => expect(container.textContent).toContain('How can I help?'));
-
-  const textarea = container.querySelector('textarea');
-
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
-      textarea,
-      QUESTION,
-    );
-    textarea?.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  await act(async () => textarea?.form?.requestSubmit());
-
-  return { chat: container, started };
-};
-
-const times = (chat: HTMLElement, text: string) => chat.textContent.split(text).length - 1;
+import { act } from 'react';
+import { describe, expect, it, vi } from 'vite-plus/test';
+import { asked, deliver, sendFirst, server, times } from './sendingChat';
+import { QUESTION, REPLY, RUNNING } from './sentEntries';
 
 describe('the first message of a chat', () => {
   it('stays on screen, with the chat at work, until the conversation brings it', async () => {
@@ -190,12 +14,12 @@ describe('the first message of a chat', () => {
     expect(chat.textContent).toContain('Working on it');
     expect(chat.textContent).not.toContain('How can I help?');
 
-    await act(async () => deliver([ASKED], RUNNING));
+    await act(async () => deliver([asked()], RUNNING));
     await vi.waitFor(() => expect(chat.querySelector('[data-row]')).not.toBeNull());
     expect(times(chat, QUESTION)).toBe(1);
     expect(chat.textContent).toContain('Working on it');
 
-    await act(async () => deliver([ASKED, REPLY], {}));
+    await act(async () => deliver([asked(), REPLY], {}));
     await vi.waitFor(() => expect(chat.textContent).toContain('Mostly from Facebook.'));
     expect(times(chat, QUESTION)).toBe(1);
     expect(chat.textContent).not.toContain('Working on it');

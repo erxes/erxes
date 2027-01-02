@@ -157,6 +157,22 @@ export const ASSISTANT_WORK_OUTCOMES = ['done', 'partly', 'not_done'] as const;
 
 export const ASSISTANT_WORK_OPEN = ['working', 'needs_you'] as const;
 
+/** Why a change of an agent's waits for a person: it leaves erxes, or nothing takes it back. */
+export const ASSISTANT_CHANGE_EFFECTS = ['outside', 'permanent'] as const;
+
+/** `always`: also the next ones of its kind, without asking. */
+export const ASSISTANT_CHANGE_DECISIONS = ['approve', 'always', 'decline'] as const;
+
+/** `approved`: about to run. `undone`: the member took it back. */
+export const ASSISTANT_CHANGE_STATUSES = [
+  'waiting',
+  'approved',
+  'declined',
+  'done',
+  'failed',
+  'undone',
+] as const;
+
 /** How a delegated task's temporary sub-agent stands. */
 export const ASSISTANT_SUBAGENT_STATUSES = ['working', 'done', 'failed'] as const;
 

@@ -17,6 +17,8 @@ const AgentFilesView = lazyNamed(() => import('../files/AgentFilesView'), 'Agent
 
 const FilePanel = lazyNamed(() => import('../files/FilePanel'), 'FilePanel');
 
+const MemoryPanel = lazyNamed(() => import('./MemoryPanel'), 'MemoryPanel');
+
 const ArtifactCanvas = lazyNamed(() => import('../artifacts/ArtifactCanvas'), 'ArtifactCanvas');
 
 const Loading = () => (
@@ -48,7 +50,9 @@ const TopBar = ({ chat, width }: { chat: SidepanelChat | null; width: SidepanelW
     <div className="flex h-10 shrink-0 items-center gap-1 border-b bg-background px-2">
       <div className="flex min-w-0 flex-1 items-center gap-0.5">
         <SidepanelTabs />
-        {chat && <AddPanelMenu threadId={chat.threadId} artifacts={chat.artifacts} />}
+        {chat && (
+          <AddPanelMenu threadId={chat.threadId} actsAs={chat.actsAs} artifacts={chat.artifacts} />
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
         {width && (
@@ -94,6 +98,8 @@ const Panel = ({ tab, chat }: { tab: SidepanelTab; chat: SidepanelChat | null })
       );
     case 'subagents':
       return <SubagentsPanel threadId={threadId} />;
+    case 'memory':
+      return <MemoryPanel actsAs={actsAs} />;
     case 'subagent':
       return <SubagentSessionView threadId={tab.threadId} conversationId={tab.conversationId} />;
     case 'artifact': {

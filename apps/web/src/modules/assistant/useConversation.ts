@@ -9,6 +9,7 @@ import { useToast } from 'erxes-ui';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { messageOf, orpc } from '@erxes/core-contract/client';
+import { useSession } from '~/modules/auth/session';
 import {
   type AskedMessage,
   type AssistantTab,
@@ -18,6 +19,7 @@ import {
 } from './assistantState';
 import { agentRefOf } from './chatAgent';
 import type { ComposerBlock, ComposerMessage } from './Composer';
+import { newSentId, sentIdOf } from './messageWords';
 import { sendRequest } from './modelChoice';
 import { withPageMap } from './pageMap';
 import { transcriptOf } from './transcriptRows';
@@ -28,6 +30,7 @@ import { useOutgoing } from './useOutgoing';
 import { useSeenReply } from './useSeenReply';
 import { useSubagentRefresh } from './useSubagents';
 import { conversationOptions, shownView, useThread } from './useThread';
+import { type WaitingMessage, type WhenBusy, wordsBy } from './waitingMessages';
 
 /**
  * Calls `onEnded` when a run stops. A run can end before the panel ever shows it running, so a
@@ -94,6 +97,8 @@ const useRunRefresh = (transcript: ReturnType<typeof transcriptOf>, open: boolea
 
     void client.invalidateQueries({ queryKey: orpc.assistant.thread.key() });
     void client.invalidateQueries({ queryKey: orpc.assistant.threads.key() });
+    void client.invalidateQueries({ queryKey: orpc.assistant.memories.key() });
+    void client.invalidateQueries({ queryKey: orpc.agents.memories.key() });
 
     if (transcript.changed) {
       void client.invalidateQueries({
@@ -103,10 +108,18 @@ const useRunRefresh = (transcript: ReturnType<typeof transcriptOf>, open: boolea
   });
 };
 
-/** Stops a reply; a stop pressed before the thread exists is sent once the thread is known. */
+/** The same while a message is on its way and once it waits. */
+const keyOf = ({ id, parts }: WaitingMessage) => sentIdOf(parts) ?? String(id);
+
+/**
+ * Stops the reply, and once more when a message on its way then got in, which would start the next.
+ * It gives back the member's words that waited, once: Stop may be pressed again before they leave.
+ */
 const useStopReply = (threadId: string | null, sending: boolean) => {
   const { toast } = useToast();
+  const { user } = useSession();
   const wanted = useRef(false);
+  const givenBack = useRef(new Set<string>());
 
   const stopThread = useMutation(
     orpc.assistant.stopThread.mutationOptions({
@@ -120,20 +133,65 @@ const useStopReply = (threadId: string | null, sending: boolean) => {
 
       wanted.current = false;
     },
-    stop: () => {
-      if (sending) wanted.current = true;
-      else if (threadId) stopThread.mutate({ id: threadId });
+    refused: () => {
+      wanted.current = false;
+    },
+    stop: (waiting: WaitingMessage[]) => {
+      if (threadId) stopThread.mutate({ id: threadId });
+
+      wanted.current = sending;
+
+      const left = waiting.filter((message) => !givenBack.current.has(keyOf(message)));
+
+      for (const message of left) givenBack.current.add(keyOf(message));
+
+      return wordsBy(user.id, left);
     },
   };
 };
 
-/** A question asked from elsewhere: for this tab by name, or for any chat with the assistant. */
-const useAsked = (tab: AssistantTab) => {
+/**
+ * A question asked from elsewhere: for this tab by name, or for any chat with the assistant. A
+ * blank chat it is for shows it and takes it, once.
+ */
+const useAsked = (tab: AssistantTab, blank: boolean, page: AssistantPage | null) => {
   const asked = useAtomValue(assistantAskState);
+  const take = useSetAtom(takeAskAction);
+  const mine = asked?.tab === undefined || asked.tab === tab.key;
 
-  const mine = asked?.tab === undefined ? !tab.actsAs : asked.tab === tab.key;
+  const waits = blank && mine && asked !== null;
 
-  return { message: mine ? asked : null, take: useSetAtom(takeAskAction) };
+  return {
+    waits,
+    parts: waits ? partsOf(asWhole(asked, page)) : undefined,
+    take: () => {
+      const message = take();
+
+      return message ? asWhole(message, page) : null;
+    },
+  };
+};
+
+/** The chat's thread, and who answers in it. */
+const useWho = (tab: AssistantTab) => {
+  const thread = useThread(tab.threadId);
+
+  return {
+    thread,
+    agent: agentRefOf(thread.data, tab),
+    actsAs: thread.data?.actsAs ?? null,
+  };
+};
+
+/** What a chat does as its replies come in and end. */
+const useReplies = (
+  transcript: ReturnType<typeof transcriptOf>,
+  threadId: string | null,
+  open: boolean,
+) => {
+  useRunRefresh(transcript, open);
+  useSeenReply(open ? threadId : null, transcript.answer);
+  useSubagentRefresh(transcript);
 };
 
 interface ConversationOptions {
@@ -153,7 +211,7 @@ export const useConversation = ({
   takesAsks,
 }: ConversationOptions) => {
   const model = useModelRun();
-  const thread = useThread(tab.threadId);
+  const { thread, agent, actsAs } = useWho(tab);
   const watch = useQuery(conversationOptions(tab.threadId));
   const [startedEmpty] = useState(tab.threadId === null);
   const transcript = transcriptOf(shownView(watch.data));
@@ -163,58 +221,54 @@ export const useConversation = ({
   const { send, shown } = useOutgoing(transcript, watch.isError);
   const stopper = useStopReply(tab.threadId, send.isPending);
 
-  /** A new chat learns its thread from the reply to its first message, then watches it. */
-  const sent = ({ threadId }: { threadId: string }) => {
-    stopper.started(threadId);
+  const sent = {
+    /** A new chat learns its thread from the reply to its first message, then watches it. */
+    onSuccess: ({ threadId }: { threadId: string }) => {
+      stopper.started(threadId);
 
-    if (threadId !== tab.threadId) onThreadId(threadId);
-    else void watch.refetch({ cancelRefetch: false });
+      if (threadId !== tab.threadId) onThreadId(threadId);
+      else void watch.refetch({ cancelRefetch: false });
+    },
+    onError: stopper.refused,
   };
 
-  useRunRefresh(transcript, open);
-  useSeenReply(open ? tab.threadId : null, transcript.answer);
-  useSubagentRefresh(transcript);
+  useReplies(transcript, tab.threadId, open);
   const armPageActions = useLivePageActions(tab.threadId);
 
-  const agent = agentRefOf(thread.data, tab);
-  const actsAs = thread.data?.actsAs ?? tab.actsAs ?? null;
-
-  const sendParts = (parts: AssistantMessagePart[]) => {
+  const sendParts = (parts: AssistantMessagePart[], when: WhenBusy = 'followUp') => {
     armPageActions(transcript.messages.length);
     send.mutate(
       sendRequest({
         threadId: tab.threadId,
         agent,
         actsAs,
-        parts,
+        message: { id: newSentId(), parts },
         run: agent ? null : model.run,
         locked: model.locked,
+        whenBusy: transcript.running ? when : undefined,
       }),
-      { onSuccess: sent },
+      sent,
     );
   };
 
-  const sendMessage = (message: ComposerMessage) => sendParts(partsOf(message));
+  const sendMessage = (message: ComposerMessage, when?: WhenBusy) =>
+    sendParts(partsOf(message), when);
 
   const unsent = transcript.messages.length === 0 && send.isIdle;
 
-  const blank = takesAsks && !agent && tab.threadId === null && unsent;
-  const asked = useAsked(tab);
-  const waiting = blank && asked.message ? partsOf(asWhole(asked.message, page)) : undefined;
-  const forThis = waiting !== undefined;
+  const asked = useAsked(tab, takesAsks && !agent && tab.threadId === null && unsent, page);
 
   const sendAsked = useEffectEvent(() => {
     const message = asked.take();
 
-    if (message) sendMessage(asWhole(message, page));
+    if (message) sendMessage(message);
   });
 
-  /** It is sent once, in a blank chat with whom it is for. */
   useEffect(() => {
-    if (forThis) sendAsked();
-  }, [forThis]);
+    if (asked.waits) sendAsked();
+  }, [asked.waits]);
 
-  const { messages, busy } = shown(waiting);
+  const { messages, waiting, busy } = shown(asked.parts);
   const block: ComposerBlock = model.noKey ? 'no-key' : null;
 
   return {
@@ -223,7 +277,7 @@ export const useConversation = ({
     actsAs,
     thread,
     watch,
-    transcript: { ...transcript, messages },
+    transcript: { ...transcript, messages, waiting },
     history,
     loaded: startedEmpty || watch.status !== 'pending',
     busy,
@@ -231,9 +285,12 @@ export const useConversation = ({
     send: sendMessage,
     sendError: send.error,
     retry: () => {
-      if (send.variables) send.mutate(send.variables, { onSuccess: sent });
+      if (send.variables) send.mutate(send.variables, sent);
     },
-    stop: stopper.stop,
+    /** The conversation is there to add to, once the message before has reached it. */
+    addsWhileBusy: transcript.running && !send.isPending,
+    /** Stops the reply, and gives back the member's words that waited for it. */
+    stop: () => stopper.stop(waiting),
     actions: {
       busy,
       onAction: (action: AssistantAction, label: string, files: AssistantAttachment[] = []) =>

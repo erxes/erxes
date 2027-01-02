@@ -51,6 +51,7 @@ const orgPath = (organization: string, path: string) =>
 
 export const listOrgRepositories = appAction<GithubKeys, z.output<typeof OrgInput>>({
   key: 'list_org_repositories',
+  reads: true,
   label: 'List the repositories of an organization',
   description: 'Recently updated first',
   fields: [ORG_FIELD, LIMIT_FIELD],
@@ -62,6 +63,7 @@ export const listOrgRepositories = appAction<GithubKeys, z.output<typeof OrgInpu
 
 export const listOrgMembers = appAction<GithubKeys, z.output<typeof OrgInput>>({
   key: 'list_org_members',
+  reads: true,
   label: 'List the members of an organization',
   description: 'Their GitHub usernames',
   fields: [ORG_FIELD, LIMIT_FIELD],
@@ -87,6 +89,7 @@ const UserInput = z.object({ user: words(100), limit: Limit });
 
 export const listUserRepositories = appAction<GithubKeys, z.output<typeof UserInput>>({
   key: 'list_user_repositories',
+  reads: true,
   label: 'List the repositories of a user',
   description: 'Their public repositories, recently updated first',
   fields: [

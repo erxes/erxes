@@ -9,7 +9,7 @@ import { pluginEventsConsumer } from '~/modules/plugins/pluginEvents';
 import { ebarimtConsumer } from '~/modules/ebarimt/consumer';
 import { msdynamicsConsumer } from '~/modules/msdynamics/consumer';
 import { chatBridgesConsumer } from '~/modules/chat/bridges/consumer';
-import { notificationsConsumer, timelineConsumer } from './coreConsumers';
+import { contactOwnersConsumer, notificationsConsumer, timelineConsumer } from './coreConsumers';
 
 type EventRow = typeof events.$inferSelect;
 
@@ -52,6 +52,7 @@ export const consumerJob = (consumer: EventConsumer) =>
 const CONSUMERS: EventConsumer[] = [
   timelineConsumer,
   notificationsConsumer,
+  contactOwnersConsumer,
   webhooksConsumer,
   automationsConsumer,
   pluginEventsConsumer,

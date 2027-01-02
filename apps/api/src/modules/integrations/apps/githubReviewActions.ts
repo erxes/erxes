@@ -115,6 +115,7 @@ const ReviewInput = Repo.extend({ number: Whole, review: Whole });
 
 export const getReview = appAction<GithubKeys, z.output<typeof ReviewInput>>({
   key: 'get_review',
+  reads: true,
   label: 'Get a review',
   description: 'Read a pull request review’s verdict and text',
   fields: [...REPO_FIELDS, PULL_NUMBER, REVIEW_ID],
@@ -150,6 +151,7 @@ const ListInput = Repo.extend({ number: Whole, limit: Limit });
 
 export const listReviews = appAction<GithubKeys, z.output<typeof ListInput>>({
   key: 'list_reviews',
+  reads: true,
   label: 'List the reviews of a pull request',
   description: 'Who reviewed it and how, oldest first',
   fields: [...REPO_FIELDS, PULL_NUMBER, LIMIT_FIELD],

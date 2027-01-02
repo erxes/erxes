@@ -1,7 +1,7 @@
 import type { ChatChannel, ChatMessage, User } from '@erxes/core-contract';
 import { IconPinFilled } from '@tabler/icons-react';
 import { Badge, cn, useFormat } from 'erxes-ui';
-import { Suspense, useState } from 'react';
+import { Suspense, use, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
 import { lazyNamed } from '~/lib/lazyNamed';
@@ -12,6 +12,7 @@ import { PROVIDERS } from './providers';
 import { Quote } from './Quote';
 import { Reactions } from './Reactions';
 import { ReadMark } from './ReadMark';
+import { ChatRunsContext } from './runsContext';
 import { SystemLine } from './SystemLine';
 import { useMessageActions } from './useChat';
 
@@ -20,6 +21,8 @@ const nameOfWriter = (message: ChatMessage) =>
   message.person?.name ?? message.person?.email ?? message.author?.name ?? 'erxes';
 
 const EditBox = lazyNamed(() => import('./EditBox'), 'EditBox');
+
+const RunParts = lazyNamed(() => import('./EmployeeRun'), 'RunParts');
 
 const ThreadSummary = ({ message, onOpen }: { message: ChatMessage; onOpen: () => void }) => {
   const { t } = useTranslation('chat');
@@ -112,6 +115,21 @@ const Gutter = ({ message, grouped }: { message: ChatMessage; grouped: boolean }
   );
 };
 
+/** What an AI employee planned, learned and changed for the message, in its direct chat. */
+const Run = ({ messageId }: { messageId: string }) => {
+  const chat = use(ChatRunsContext);
+  const run = chat?.runs.get(messageId);
+
+  return (
+    chat &&
+    run && (
+      <Suspense fallback={null}>
+        <RunParts run={run} agent={chat.agent} />
+      </Suspense>
+    )
+  );
+};
+
 const EditableBody = ({
   message,
   members,
@@ -129,6 +147,8 @@ const EditableBody = ({
   editing: boolean;
   onDone: () => void;
 }) => {
+  const run = <Run messageId={message.id} />;
+
   const body = (
     <MessageBody
       message={message}
@@ -140,9 +160,13 @@ const EditableBody = ({
   );
 
   return (
-    <Suspense fallback={body}>
-      {editing ? <EditBox message={message} onDone={onDone} /> : body}
-    </Suspense>
+    <>
+      {message.answerId && run}
+      <Suspense fallback={body}>
+        {editing ? <EditBox message={message} onDone={onDone} /> : body}
+      </Suspense>
+      {!message.answerId && run}
+    </>
   );
 };
 

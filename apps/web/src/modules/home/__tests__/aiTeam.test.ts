@@ -109,6 +109,7 @@ const ANSWERS: Record<string, (asked: URLSearchParams) => unknown> = {
       server.works.filter((work) => asked.get('status')?.split(',').includes(work.status) ?? true),
       asked,
     ),
+  '/core/v1/notifications': (asked) => pageOf([], asked),
   '/core/v1/automations': () => ({
     data: [routine('r1', 'active'), routine('r2', 'active'), routine('r3', 'draft')],
   }),
@@ -306,7 +307,7 @@ const labelled = (page: Element, name: string) =>
   page.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
 
 describe('Home', () => {
-  it('asks the assistant first, and opens what waits for the member on a click', async () => {
+  it('asks the assistant first, and lists what waits for the member under the box', async () => {
     const { HomePage } = await import('../HomePage');
 
     server.works = [...WORKS, workOf('user-12', 'done')];
@@ -316,26 +317,27 @@ describe('Home', () => {
     expect(pressed(page)).toEqual(['Ask Assistant']);
     expect(page.querySelector('textarea')?.placeholder).toBe('Ask anything');
 
-    const waiting = page.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    const rowsUnder = (label: string) =>
+      [...page.querySelectorAll(`section[aria-label="${label}"] li`)].map((row) => row.textContent);
 
-    expect(page.querySelector('li')).toBeNull();
-    act(() => waiting?.click());
-    expect(page.querySelectorAll('li')).toHaveLength(1);
-    expect(page.querySelector('li')?.textContent).toContain('user-9');
+    expect(rowsUnder('Needs you')).toEqual([expect.stringContaining('user-9')]);
+    await vi.waitFor(() =>
+      expect(rowsUnder('Finished')).toEqual([expect.stringContaining('user-12')]),
+    );
   });
 
-  it('asks the AI employee whose face is picked, and says the team sees the chat', async () => {
+  it('asks the AI employee whose face is picked, and says only they see the chat', async () => {
     const { HomePage } = await import('../HomePage');
 
     const page = await mount('/', 'Bat', createElement(HomePage));
 
     await vi.waitFor(() => expect(labelled(page, 'Ask Repeats')).not.toBeNull());
-    expect(page.textContent).not.toContain('Your team sees this chat');
+    expect(page.textContent).not.toContain('Only you see this chat');
     act(() => labelled(page, 'Ask Repeats')?.click());
 
     expect(pressed(page)).toEqual(['Ask Repeats']);
     expect(page.querySelector('textarea')?.placeholder).toBe('Message Repeats');
-    expect(page.textContent).toContain('Your team sees this chat');
+    expect(page.textContent).toContain('Only you see this chat');
   });
 
   it('has no box to ask, and no chat in its catalog, for a member who may not chat', async () => {

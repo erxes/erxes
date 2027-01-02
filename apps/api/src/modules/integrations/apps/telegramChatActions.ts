@@ -32,6 +32,7 @@ const ChatInfo = Chat.extend({
 
 const getChat = appAction<TelegramKeys, z.output<typeof ChatRef>>({
   key: 'get_chat',
+  reads: true,
   label: 'Get a chat',
   description: "Look up a chat's title, type, description and invite link",
   fields: [chatField()],
@@ -66,6 +67,7 @@ const Admins = z
 
 const getAdmins = appAction<TelegramKeys, z.output<typeof ChatRef>>({
   key: 'get_admins',
+  reads: true,
   label: 'Get the admins of a chat',
   description: "List a group's or channel's admins, other bots left out",
   fields: [groupField],
@@ -94,6 +96,7 @@ const MemberInfo = Member.transform((member) => ({
 
 const getMember = appAction<TelegramKeys, z.output<typeof MemberRef>>({
   key: 'get_member',
+  reads: true,
   label: 'Check a member',
   description: 'Find out whether someone is in a group or channel, and whether they are an admin',
   fields: [groupField, userField],

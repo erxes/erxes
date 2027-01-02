@@ -1597,6 +1597,48 @@
       "when": 1798562480373,
       "tag": "0227_cheerful_nitro",
       "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1798820448261,
+      "tag": "0228_smart_sersi",
+      "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1798821501583,
+      "tag": "0229_tearful_silhouette",
+      "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1798824038003,
+      "tag": "0230_heavy_hellcat",
+      "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1798835616676,
+      "tag": "0231_zippy_khan",
+      "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1798838687211,
+      "tag": "0232_dizzy_demogoblin",
+      "breakpoints": true
+    },
+    {
+      "idx": 233,
+      "version": "7",
+      "when": 1798840879966,
+      "tag": "0233_thick_ezekiel_stane",
+      "breakpoints": true
     }
   ]
 }

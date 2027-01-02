@@ -7,6 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { idIn } from './sentEntries';
 
 vi.mock('~/modules/auth/session', () => ({
   useCan: () => () => true,
@@ -191,7 +192,9 @@ const AGENT_LINK = '/assistant?agent=shop.helper&instance=item-1';
 const composer = (container: HTMLElement) => container.querySelector('textarea');
 
 const button = (container: HTMLElement, label: string) =>
-  [...container.querySelectorAll('button')].find((each) => each.textContent.includes(label));
+  [...container.querySelectorAll('button')].find((each) =>
+    (each.getAttribute('aria-label') ?? each.textContent).includes(label),
+  );
 
 /** Types `text` in the composer and sends it. */
 const ask = async (container: HTMLElement, text: string) => {
@@ -233,7 +236,7 @@ describe("a plugin's agent in core's chat", () => {
       plugin: 'shop',
       agentKey: 'helper',
       instance: 'item-1',
-      message: { parts: [{ type: 'text', text: 'What is it made of?' }] },
+      message: { id: idIn(sent[0]), parts: [{ type: 'text', text: 'What is it made of?' }] },
     });
 
     await vi.waitFor(() => expect(chat.textContent).toContain("Helper can't answer right now"));

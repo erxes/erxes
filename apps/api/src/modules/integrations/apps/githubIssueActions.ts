@@ -150,6 +150,7 @@ const NumberInput = Repo.extend({ number: Whole });
 
 export const getIssue = appAction<GithubKeys, z.output<typeof NumberInput>>({
   key: 'get_issue',
+  reads: true,
   label: 'Get an issue',
   description: 'Read an issue’s title, text, state, labels and people',
   fields: [...REPO_FIELDS, ISSUE_NUMBER],

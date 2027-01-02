@@ -1,4 +1,10 @@
-import { coreContract, READS_EXTENSION } from '@erxes/core-contract';
+import {
+  ASKS_EXTENSION,
+  ASKS_WITH_EXTENSION,
+  ChangeEffect,
+  coreContract,
+  READS_EXTENSION,
+} from '@erxes/core-contract';
 import {
   type AnyContractProcedure,
   type AnySchema,
@@ -16,7 +22,17 @@ export interface ApiProcedure {
   description: string;
   input: Record<string, unknown>;
   changes: boolean;
+  /** Why an agent in a chat asks the member before it runs, if it does. */
+  asks: ChangeEffect | null;
+  /** The input field without which it needn't ask. */
+  asksWith?: string | undefined;
+  /** It makes a record and answers with it. */
+  creates: boolean;
   denied: boolean;
+  /** Throws what is wrong with the input, for one whose schema core holds outside its contract. */
+  check?: (input: Record<string, unknown>) => void;
+  /** Whether a call with this input only reads, for one that may do either. */
+  readsWith?: (input: Record<string, unknown>) => boolean;
 }
 
 /** Sign-in, of members and customers: kept from every agent with the credential guard below. */
@@ -28,12 +44,14 @@ const PEOPLE_GROUPS = new Set(['assistant', 'saas', 'plugins']);
 const AGENT_READ_PROCEDURES = new Set(['plugins.list']);
 
 const PEOPLE_PROCEDURES = new Set([
+  'assistantWorks.answer',
   'roles.create',
   'roles.update',
   'roles.remove',
   'users.invite',
   'users.inviteMany',
   'users.resendInvitation',
+  'users.allowSignIn',
   'users.update',
   'users.setPassword',
   'users.disable',
@@ -76,11 +94,28 @@ const MarkedRead = z.object({ [READS_EXTENSION]: z.literal(true) });
 export const changesData = (method: string, operation: unknown) =>
   method.toUpperCase() !== 'GET' && !MarkedRead.safeParse(operation).success;
 
+const MarkedAsk = z.object({
+  [ASKS_EXTENSION]: ChangeEffect,
+  [ASKS_WITH_EXTENSION]: z.string().optional(),
+});
+
+/** What nobody can take back: a route that says so, and a DELETE (`restoredBy` finds the rest). */
+export const asksOf = (
+  method: string,
+  operation: unknown,
+): Pick<ApiProcedure, 'asks' | 'asksWith'> => {
+  const marked = MarkedAsk.safeParse(operation).data;
+
+  if (marked) return { asks: marked[ASKS_EXTENSION], asksWith: marked[ASKS_WITH_EXTENSION] };
+
+  return { asks: method.toUpperCase() === 'DELETE' ? 'permanent' : null };
+};
+
 type RouteSpec = AnyContractProcedure['~orpc']['route']['spec'];
 
 const operationOf = (spec: RouteSpec) => (typeof spec === 'function' ? spec({}) : spec);
 
-const words = (name: string) =>
+export const wordsOf = (name: string) =>
   name
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
@@ -88,7 +123,7 @@ const words = (name: string) =>
     .toLowerCase();
 
 export const isCredentialName = (name: string) => {
-  const spaced = words(name);
+  const spaced = wordsOf(name);
 
   return (
     /\b(auth|authentication|authorization|passwords?|tokens?|credentials?|secrets?|oauth|sso|otp)\b/.test(
@@ -171,6 +206,8 @@ const describe = (name: string, procedure: AnyContractProcedure): ApiProcedure =
     description: route.description ?? '',
     input,
     changes: changesData(method, operationOf(route.spec)),
+    ...asksOf(method, operationOf(route.spec)),
+    creates: method === 'POST' && route.successStatus === 201,
     denied:
       SIGN_IN_GROUPS.has(group) ||
       carriesCredentials(name === 'agents.create' ? schemas.map(withoutTokenQuota) : schemas),

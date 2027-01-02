@@ -115,14 +115,36 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     expect(model.lastToolResult()).toContain('(acme)');
   });
 
-  it('opens it on the organisation’s GitHub for an owner, whose role manages it', async () => {
-    const { view } = await ask(t.owner(), callThen(CREATE));
+  it('opens it on the organisation’s GitHub once an owner, whose role manages it, approves', async () => {
+    const opened = issueAuth().length;
+    const { threadId, view } = await ask(t.owner(), callThen(CREATE));
 
     expect(resultsOf(view, 'callApi')).toEqual([
-      expect.objectContaining({ ok: true, changed: true }),
+      expect.objectContaining({ ok: false, code: 'WAITING_FOR_APPROVAL' }),
     ]);
-    expect(model.lastToolResult()).toContain('https://github.com/acme/shop/issues/7');
-    expect(issueAuth().at(-1)).toBe(`Bearer ${APP_TOKEN}`);
+    expect(issueAuth()).toHaveLength(opened);
+
+    const { data } = await t.owner().assistant.changes({ id: threadId });
+
+    expect(data).toMatchObject([
+      {
+        summary: 'GitHub: Create an issue',
+        effect: 'outside',
+        status: 'waiting',
+        facts: [
+          { label: 'Owner', value: 'acme' },
+          { label: 'Repository', value: 'shop' },
+          { label: 'Title', value: 'Restock' },
+        ],
+      },
+    ]);
+
+    const id = data[0]?.id ?? '';
+
+    expect(await t.owner().assistant.decideChange({ id, decision: 'approve' })).toMatchObject({
+      status: 'done',
+    });
+    expect(issueAuth().slice(opened)).toEqual([`Bearer ${APP_TOKEN}`]);
   });
 
   it('refuses the organisation’s GitHub to a member whose role doesn’t manage it', async () => {
@@ -136,6 +158,18 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     );
 
     expect(model.lastToolResult()).toContain('UNKNOWN_PROCEDURE');
+    expect(issueAuth()).toHaveLength(opened);
+  });
+
+  it('asks as well when a field it may leave out comes as null', async () => {
+    const opened = issueAuth().length;
+
+    const { view } = await ask(
+      t.owner(),
+      callThen({ ...CREATE, input: { ...CREATE.input, body: null } }),
+    );
+
+    expect(resultsOf(view, 'callApi')).toMatchObject([{ ok: false, code: 'WAITING_FOR_APPROVAL' }]);
     expect(issueAuth()).toHaveLength(opened);
   });
 

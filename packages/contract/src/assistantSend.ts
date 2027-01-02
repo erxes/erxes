@@ -1,3 +1,4 @@
+import { AGENT_WHEN_BUSY } from '@erxes/core-db/assistantEnums';
 import { z } from 'zod';
 import { AssistantProvider } from './assistantProvider';
 import { Id } from './common';
@@ -15,7 +16,14 @@ export type AssistantMessagePart = z.infer<typeof AssistantMessagePart>;
 export const AssistantSendRequest = z
   .object({
     threadId: Id.optional(),
-    message: z.object({ parts: z.array(AssistantMessagePart).min(1).max(200) }),
+    message: z.object({
+      id: z
+        .string()
+        .regex(/^[\w-]{1,64}$/)
+        .optional()
+        .describe('Names the message: the conversation shows it with this id in a `data-id` part'),
+      parts: z.array(AssistantMessagePart).min(1).max(200),
+    }),
     provider: AssistantProvider.optional(),
     model: AssistantModelId.optional(),
     thinkingLevel: AssistantThinkingLevel.optional().describe(
@@ -26,6 +34,8 @@ export const AssistantSendRequest = z
     instance: AgentConversationKey.optional(),
     /** The AI employee (its team member id) a new conversation is with. */
     actsAs: Id.optional(),
+    /** While a reply is being written: joins it after its current step, or waits for its end. */
+    whenBusy: z.enum(AGENT_WHEN_BUSY).optional(),
   })
   .refine(
     ({ actsAs, threadId, plugin, agentKey, instance }) =>

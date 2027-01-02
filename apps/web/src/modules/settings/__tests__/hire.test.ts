@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { act, createElement } from 'react';
+import { Toaster } from 'erxes-ui';
+import { act, createElement, Fragment } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { button, EMPLOYEE, fill, press } from './employee';
@@ -63,13 +64,18 @@ const open = async () => {
     '/ai-team/new',
     'Member',
     createElement(
-      Routes,
+      Fragment,
       null,
-      createElement(Route, { path: '/ai-team/new', element: createElement(NewAgentPage) }),
-      createElement(Route, {
-        path: '/ai-team/:id',
-        element: createElement('p', null, 'Its profile'),
-      }),
+      createElement(Toaster),
+      createElement(
+        Routes,
+        null,
+        createElement(Route, { path: '/ai-team/new', element: createElement(NewAgentPage) }),
+        createElement(Route, {
+          path: '/ai-team/:id',
+          element: createElement('p', null, 'Its profile'),
+        }),
+      ),
     ),
   );
 };
@@ -79,6 +85,7 @@ describe('hiring an AI employee', () => {
     const page = await open();
 
     expect(button('Hire')?.disabled).toBe(true);
+    expect(page.querySelector('textarea')).toBeNull();
     await fill(page.querySelector('input'), 'Maya');
     await act(async () => button('Hire')?.click());
     await vi.waitFor(() => expect(page.textContent).toBe('Its profile'));

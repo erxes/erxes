@@ -1,6 +1,7 @@
 import type { ChatPerson } from '@erxes/core-contract';
 import { type CHAT_BRIDGE_PROVIDERS, CHAT_RUNNING_ROLES } from '@erxes/core-db/enums';
 import {
+  assistantThreads,
   caller,
   chatBridges,
   chatChannels,
@@ -103,6 +104,8 @@ const selectChannels = (client: Db) => {
       lastMessage: lastMessageFor(mine),
       bridges: bridgeProviders(),
       canManage,
+      assistantThreadId: sql<string | null>`(SELECT ${assistantThreads.id} FROM ${assistantThreads}
+        WHERE ${assistantThreads.channelId} = ${chatChannels.id} AND ${assistantThreads.userId} = ${caller('user').userId})`,
       canPost: sql<boolean>`(${chatChannels.archivedAt} IS NULL AND ${mine.userId} IS NOT NULL
         AND (${chatChannels.posting} = 'everyone' OR ${canManage}))`,
     })

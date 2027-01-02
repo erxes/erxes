@@ -8,23 +8,25 @@ import {
 import { IconArrowUp, IconAt } from '@tabler/icons-react';
 import { Button, IconTip } from 'erxes-ui';
 import { atom, useAtom } from 'jotai';
-import { type KeyboardEvent, use, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, Suspense, use, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { AttachButton, AttachedFiles, useAttachments } from '~/modules/activity/NoteAttachments';
 import { MentionSuggestions } from '~/modules/activity/MentionSuggestions';
 import { useMentions } from '~/modules/activity/useMentions';
-import { PickButton } from '~/modules/assistant/ComposerAttachments';
+import { PickButton } from '~/modules/assistant/PickButton';
 import { usePickingFor } from '~/modules/assistant/pickerSession';
 import { type Picked, usePagePicker } from '~/modules/assistant/usePagePicker';
 import { useDroppedFiles } from './ChatDropZone';
 import { ChatNavContext } from './chatState';
 import { EmojiPicker } from './EmojiPicker';
-import { PickedParts } from './PickedParts';
 import { ReplyingBar, useReplying } from './Quote';
 import { useTypingSignal } from './typing';
 import { useMentionPeople, useSendMessage } from './useChat';
 import { RecordButton, RecordingBar, useVoiceRecorder } from './VoiceRecorder';
+
+const PickedParts = lazyNamed(() => import('./PickedParts'), 'PickedParts');
 
 const personName = (person: ChatPerson) => person.name ?? person.email ?? '';
 
@@ -322,7 +324,11 @@ export const Composer = ({
             {personOption}
           </MentionSuggestions>
         )}
-        <PickedParts picker={picker} />
+        {picker.items.length > 0 && (
+          <Suspense fallback={null}>
+            <PickedParts picker={picker} />
+          </Suspense>
+        )}
         {(attachments.files.length > 0 || attachments.uploading > 0) && (
           <AttachedFiles
             files={attachments.files}

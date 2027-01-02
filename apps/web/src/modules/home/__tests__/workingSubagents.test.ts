@@ -47,6 +47,7 @@ const ANSWERS: Record<string, () => unknown> = {
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
   '/core/v1/assistant/providers': () => ({ data: [{ provider: 'openai', label: 'OpenAI' }] }),
   '/core/v1/assistant/works/given': () => ({ data: [], pageInfo: LAST_PAGE }),
+  '/core/v1/notifications': () => ({ data: [], pageInfo: LAST_PAGE }),
   '/core/v1/assistant/subagents': () => ({ data: server.subagents }),
 };
 

@@ -1,10 +1,19 @@
 import { section } from '@earendil-works/pi-durable';
-import { MemoryContent, MemoryKey } from '@erxes/core-contract/agentMemory';
+import { MEMORY_MAX } from '@erxes/core-contract/agentMemory';
+import { MemoryContent, MemoryKey, type MemoryNote } from '@erxes/core-contract/memoryNote';
 import { withOrg } from '@erxes/core-db';
 import { z } from 'zod';
+import { lockKeys } from '~/lib/locks';
 import { describeError, refusal } from '~/modules/apiTools/results';
 import { agentTool } from '../tool';
-import { forgetMemory, type MemoryScope, recentMemories, saveMemory } from './memory.service';
+import {
+  forgetMemory,
+  type MemoryScope,
+  memoryUnder,
+  recentMemories,
+  saveMemory,
+  searchMemories,
+} from './memory.service';
 
 export interface MemorySetup extends MemoryScope {
   orgId: string;
@@ -40,7 +49,8 @@ const linesOf = (rows: { key: string; content: string }[], budget: { left: numbe
 const memoryText = async (setup: MemorySetup) => {
   if (!(await enabledNow(setup))) return undefined;
 
-  const rows = await withOrg(setup.orgId, (tx) => recentMemories(tx, setup, PROMPT_ROWS));
+  const all = await withOrg(setup.orgId, (tx) => recentMemories(tx, setup, MEMORY_MAX * 2));
+  const rows = all.slice(0, PROMPT_ROWS);
   const budget = { left: PROMPT_CHARS };
 
   const general = linesOf(
@@ -52,6 +62,8 @@ const memoryText = async (setup: MemorySetup) => {
     rows.filter((row) => row.customerId !== null),
     budget,
   );
+
+  const unlisted = all.length - general.length - customer.length;
 
   const facts =
     setup.customerId === null
@@ -67,10 +79,32 @@ const memoryText = async (setup: MemorySetup) => {
     READ_RULES,
     ...(setup.canWrite ? [WRITE_RULES] : []),
     facts.length ? facts.join('\n') : 'Nothing is remembered yet.',
+    ...(unlisted > 0
+      ? [
+          `${unlisted} older facts are remembered too. Call searchMemory before you say you don't know something about the person, their work or their rules.`,
+        ]
+      : []),
   ].join('\n\n');
 };
 
-const memoryTools = (setup: MemorySetup) => [
+const searchTool = (setup: MemorySetup) =>
+  agentTool({
+    name: 'searchMemory',
+    description:
+      'Search everything remembered from earlier conversations, the older facts your instructions leave out too.',
+    input: z.object({
+      query: z.string().trim().min(1).max(200).describe('A few words the fact may hold'),
+    }),
+    execute: async ({ query }) => {
+      if (!(await enabledNow(setup))) return MEMORY_OFF;
+
+      const found = await withOrg(setup.orgId, (tx) => searchMemories(tx, setup, query));
+
+      return { ok: true as const, facts: found.map(({ key, content }) => ({ key, content })) };
+    },
+  });
+
+const writeTools = (setup: MemorySetup) => [
   agentTool({
     name: 'remember',
     description:
@@ -82,10 +116,13 @@ const memoryTools = (setup: MemorySetup) => [
     execute: async ({ key, content }) => {
       if (!(await enabledNow(setup))) return MEMORY_OFF;
 
-      return withOrg(setup.orgId, async (tx) => {
+      return withOrg(setup.orgId, async (tx): Promise<MemoryNote> => {
+        await lockKeys(tx, [`memory:${setup.ownerId}:${setup.customerId}:${key}`]);
+
+        const before = await memoryUnder(tx, setup, key);
         const row = await saveMemory(tx, setup, { key, content }, 'agent');
 
-        return { ok: true as const, key: row.key, content: row.content };
+        return { ok: true, id: row.id, key: row.key, content: row.content, before };
       }).catch(describeError);
     },
   }),
@@ -96,17 +133,19 @@ const memoryTools = (setup: MemorySetup) => [
     execute: async ({ key }) => {
       if (!(await enabledNow(setup))) return MEMORY_OFF;
 
-      return withOrg(setup.orgId, async (tx) => ({
-        ok: true as const,
+      return withOrg(setup.orgId, async (tx): Promise<MemoryNote> => ({
+        ok: true,
+        id: null,
         key,
-        forgot: await forgetMemory(tx, setup, key),
+        content: null,
+        before: await forgetMemory(tx, setup, key),
       }));
     },
   }),
 ];
 
 export const memoryExtension = (setup: MemorySetup) => ({
-  tools: setup.enabled && setup.canWrite ? memoryTools(setup) : [],
+  tools: setup.enabled ? [searchTool(setup), ...(setup.canWrite ? writeTools(setup) : [])] : [],
   sections: setup.enabled ? [section('memory', () => memoryText(setup))] : [],
   shouldReopen: async () => (await enabledNow(setup)) !== setup.enabled,
 });

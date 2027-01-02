@@ -22,6 +22,23 @@ const contactLabel = async (client: Db, targetType: ActivityTarget, targetId: st
   return row?.name ?? undefined;
 };
 
+/** A customer's or company's name; undefined for a plugin's record, which core can't name. */
+export const contactName = async (client: Db, targetType: string, targetId: string) =>
+  isCoreTarget(targetType) ? contactLabel(client, targetType, targetId) : undefined;
+
+/** Who owns a customer or company now, kept so until the transaction ends. */
+export const contactOwner = async (client: Db, targetType: ActivityTarget, targetId: string) => {
+  const table = targetType === 'customer' ? customers : companies;
+
+  const [row] = await client
+    .select({ ownerId: table.ownerId })
+    .from(table)
+    .where(eq(table.id, targetId))
+    .for('share');
+
+  return row?.ownerId ?? null;
+};
+
 export const recordRef = async (client: Db, targetType: string, targetId: string) => {
   const id = encodeURIComponent(targetId);
 

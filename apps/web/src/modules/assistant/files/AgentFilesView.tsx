@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { useFileDrop } from '../useFileDrop';
-import { DropOverlay } from '../ComposerAttachments';
+import { DropOverlay } from '../DropOverlay';
 import { FileTree } from './FileTree';
 import { treeOf } from './fileTreeModel';
 import { useAgentFiles, useUploadFiles } from './useAgentFiles';

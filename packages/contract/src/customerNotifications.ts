@@ -3,7 +3,7 @@ import { customerNotifications } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { cursorPageOf, CursorQuery, Id, isoDate, QueryFlag } from './common';
+import { asksFirst, cursorPageOf, CursorQuery, Id, isoDate, QueryFlag } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { MarkReadInput } from './notifications';
 import { AppLink, DedupeKey, EntityType, EventType } from './platform';
@@ -106,6 +106,7 @@ export const customerNotificationsContract = {
     .route({
       method: 'POST',
       path: '/customer-notifications',
+      spec: asksFirst('outside'),
       successStatus: 201,
       summary: 'Notify customers',
       description:

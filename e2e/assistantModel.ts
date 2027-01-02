@@ -7,7 +7,8 @@ import {
 } from '../apps/api/src/__tests__/fakeModel';
 import { planReply } from './assistantPlanModel';
 import { CONTACTS_TOUR } from './assistantTourSteps';
-import { addCustomer, type Turn, turnOf } from './assistantTurn';
+import { addCustomer, deleteTag, type Turn, turnOf } from './assistantTurn';
+import { workReply } from './assistantWorkModel';
 import { workspaceReply } from './assistantWorkspaceModel';
 
 export const MODEL_KEY = 'e2e-fake-model-key';
@@ -234,7 +235,7 @@ export const script = (request: ChatRequest): Reply => {
 
   if (name) return addCustomer(name, turn);
 
-  const workspace = workspaceReply(turn);
+  const workspace = deleteTag(turn) ?? workReply(turn) ?? workspaceReply(turn);
 
   if (workspace) return workspace;
 
@@ -299,6 +300,11 @@ export const script = (request: ChatRequest): Reply => {
   // Two seconds a word: long enough to see the AI employee typing in team chat.
   if (turn.asked.includes('Plan the launch week'))
     return { text: 'Launch week is planned.', delayMs: 2000 };
+
+  if (turn.asked.startsWith('Check the launch list'))
+    return turn.calls.length === 0
+      ? { tool: 'searchApi', input: { query: 'launch list' } }
+      : { text: 'The launch list is checked, every line of it.', delayMs: 2000 };
 
   if (turn.asked.startsWith('What is in the file')) return readAttached(turn);
 

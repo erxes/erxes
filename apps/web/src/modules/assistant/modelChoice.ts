@@ -1,6 +1,7 @@
-import type { AssistantMessagePart, AssistantProvider, coreContract } from '@erxes/core-contract';
+import type { AssistantProvider, AssistantSendRequest, coreContract } from '@erxes/core-contract';
 import type { InferContractRouterOutputs } from '@orpc/contract';
 import type { ChatAgentRef, PickedModel } from './assistantState';
+import type { WhenBusy } from './waitingMessages';
 
 type Catalog = InferContractRouterOutputs<typeof coreContract>['assistant']['models']['data'];
 
@@ -59,30 +60,33 @@ export const modelToRun = ({ providers, preferred, catalog, picked }: Choice): M
 };
 
 /**
- * What `assistant.send` gets: the message, its thread (or, starting one with a plugin's agent or
- * an AI employee, who that is), and the model that will run. An AI employee runs on its own.
+ * What `assistant.send` gets: the message, its thread (or, starting one with a plugin's agent, which
+ * one), and the model that will run. An AI employee's thread (`actsAs`) runs on its own.
  */
 export const sendRequest = ({
   threadId,
   agent,
   actsAs = null,
-  parts,
+  message,
   run,
   locked = false,
+  whenBusy,
 }: {
   threadId: string | null;
   agent: ChatAgentRef | null;
   actsAs?: string | null;
-  parts: AssistantMessagePart[];
+  message: AssistantSendRequest['message'];
   run: Pick<ModelRun, 'provider' | 'model'> | null;
   locked?: boolean;
+  /** For a message added while it replies. */
+  whenBusy?: WhenBusy;
 }) => {
-  const starts = actsAs ? { actsAs } : (agent ?? {});
   const chosen = actsAs ? null : run;
 
   return {
-    ...(threadId ? { threadId } : starts),
-    message: { parts },
+    ...(threadId ? { threadId } : agent),
+    message,
+    ...(whenBusy ? { whenBusy } : {}),
     ...(chosen && !locked ? { provider: chosen.provider } : {}),
     ...(chosen?.model && !locked ? { model: chosen.model } : {}),
   };

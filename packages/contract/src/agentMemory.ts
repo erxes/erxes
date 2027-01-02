@@ -5,7 +5,7 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { Id, isoDate } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
-import { MEMORY_CONTENT_MAX } from './memoryLimits';
+import { MemoryContent, MemoryKey } from './memoryNote';
 import { SKILL_NAME } from './skillNames';
 
 export const MEMORY_MAX = 100;
@@ -13,13 +13,6 @@ export const MEMORY_MAX = 100;
 export const SKILLS_MAX = 50;
 
 export const MEMORIES_LISTED_MAX = 1000;
-
-export const MemoryKey = z
-  .string()
-  .trim()
-  .regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, 'lower case letters, digits, - and _');
-
-export const MemoryContent = z.string().trim().min(1).max(MEMORY_CONTENT_MAX);
 
 export const SkillName = z.string().trim().regex(SKILL_NAME, 'lower case letters, digits and -');
 

@@ -1,4 +1,4 @@
-import { connectFakeModel, openAssistant } from './assistantPanel';
+import { connectFakeModel, openAssistant, openChats } from './assistantPanel';
 import { expect, expectAccessible, test } from './fixtures';
 
 test('an admin picks the default model, and the assistant starts on it', async ({ page, api }) => {
@@ -50,7 +50,10 @@ test('an admin turns on calculating over many records from the model page', asyn
 
 test('Assistant settings opens the model page for an admin', async ({ page }) => {
   await page.goto('/assistant');
-  await page.getByRole('link', { name: 'Assistant settings' }).first().click();
+
+  const chats = await openChats(page);
+
+  await chats.getByRole('link', { name: 'Assistant settings' }).click();
 
   await expect(page).toHaveURL(/\/settings\/assistant-model$/);
   await expect(

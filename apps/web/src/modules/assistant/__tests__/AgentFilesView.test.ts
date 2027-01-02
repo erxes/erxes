@@ -7,6 +7,8 @@ import { mount, setUpSettings, unmount } from '~/modules/settings/__tests__/sett
 import { agentFileAt } from './agentFile';
 import { chatBeside, press, seen, tabsOf } from './sidepanelHarness';
 
+vi.mock('~/modules/auth/session', () => ({ useCan: () => () => true }));
+
 const BRIEF = agentFileAt('reports/2026-12/morning-brief.md', {
   writtenBySubagent: 'Write the brief',
 });

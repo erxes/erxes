@@ -52,10 +52,12 @@ test('a question from Home stays out of the open side panel', async ({ page }) =
   await expect(panel.getByRole('heading', { name: 'How can I help?' })).toBeVisible();
 });
 
-test('a member asks an AI employee by its face', async ({ page, api }) => {
+test('a member asks an AI employee by its face, in their own chat with it', async ({
+  page,
+  api,
+}) => {
   const name = `Sara${unique()}`;
-
-  await hire(api, name);
+  const { id } = await hire(api, name);
 
   const { main } = homeOf(page);
 
@@ -67,14 +69,13 @@ test('a member asks an AI employee by its face', async ({ page, api }) => {
   if (await more.isVisible()) await more.click();
 
   await main.getByRole('button', { name: `Ask ${name}` }).click();
-  await expect(main.getByText('Your team sees this chat')).toBeVisible();
+  await expect(main.getByText('Only you see this chat')).toBeVisible();
   await expectAccessible(page);
 
   await ask(main, 'Hello there');
+  await expect(page).toHaveURL(`/ai-team/${id}`);
+  await expect(main.getByText('Hello there')).toBeVisible();
   await expect(main.getByText('Hello! How can I help?')).toBeVisible();
-  await expect(
-    main.getByRole('region', { name: 'Assistant' }).getByText(name, { exact: true }),
-  ).toBeVisible();
 });
 
 test('a member puts their chat on Home as a tile and finds it there again', async ({ page }) => {

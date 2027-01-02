@@ -23,7 +23,7 @@ const DEFAULT_LOOK: AssistantAppearance = {
   expression: 'attentive',
 };
 
-/** Home › New AI employee: name it, pick a role, and start telling it what to do in chat. */
+/** Home › New AI employee: name it and pick a role. Its chat asks for the rest. */
 export const NewAgentPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { defaultRole } = useInviteRoles();
@@ -56,7 +56,7 @@ export const NewAgentPage = () => {
             <p className="text-sm text-muted-foreground">
               {t(
                 'hire-text',
-                'Give it a name and a role. Tell it what to do in chat and it will remember.',
+                'Give it a name and a role. It then asks you in chat what to do first.',
               )}
             </p>
           </header>

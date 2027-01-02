@@ -12,6 +12,7 @@ export interface HireDraft {
   look: AssistantAppearance;
 }
 
+/** Hires an AI employee and opens its chat, where it asks what to do first. */
 export const useHire = (role: string) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { toast } = useToast();
@@ -20,10 +21,10 @@ export const useHire = (role: string) => {
 
   const create = useMutation(
     orpc.agents.create.mutationOptions({
-      onSuccess: (agent) => {
+      onSuccess: ({ id }) => {
         void client.invalidateQueries({ queryKey: orpc.agents.list.key() });
         void client.invalidateQueries({ queryKey: orpc.users.key() });
-        void navigate(paths.aiTeam.of(agent.id));
+        void navigate(paths.aiTeam.of(id));
       },
       onError: (failure) =>
         toast({
@@ -34,7 +35,7 @@ export const useHire = (role: string) => {
     }),
   );
 
-  const hire = ({ name, look }: HireDraft) => {
+  const hire = ({ name, look }: HireDraft) =>
     create.mutate({
       name: name.trim(),
       instructions: '',
@@ -48,7 +49,6 @@ export const useHire = (role: string) => {
       monthlyTokenLimit: null,
       role,
     });
-  };
 
   return { hire, pending: create.isPending };
 };

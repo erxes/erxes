@@ -1,7 +1,10 @@
 import { cn, Spinner } from 'erxes-ui';
 import { lazy, Suspense } from 'react';
 import { AgentByline, BESIDE_FACE } from './AgentByline';
+import { ApprovalRow } from './changes/ApprovalRow';
+import { UndoRow } from './changes/UndoRow';
 import { CopyButton } from './CopyButton';
+import { MemoryRow } from './MemoryRow';
 import { PageActionCard } from './PageActionCard';
 import { PlanCard } from './PlanCard';
 import { Reply, type ReplyActions } from './Reply';
@@ -9,7 +12,8 @@ import { RunTrace } from './RunTrace';
 import { useSharedChat } from './sharedChat';
 import type { ActivityRow } from './stepLabels';
 import { ThinkingLine } from './ThinkingLine';
-import { replyText, type TranscriptMessage, type TranscriptRow } from './transcriptRows';
+import { replyText } from './messageWords';
+import type { TranscriptMessage, TranscriptRow } from './transcriptRows';
 
 const ArtifactRow = lazy(() =>
   import('./artifacts/ArtifactCard').then((module) => ({ default: module.ArtifactRow })),
@@ -57,6 +61,10 @@ const Row = ({
       );
     case 'pageAction':
       return <PageActionCard action={row.action} rowKey={row.key} />;
+    case 'memory':
+      return <MemoryRow note={row.note} settled={!(last && actions.busy)} />;
+    case 'approval':
+      return <ApprovalRow changeId={row.changeId} />;
   }
 };
 
@@ -100,6 +108,7 @@ export const AssistantTurn = ({
           />
         </div>
       ))}
+      {!working && <UndoRow rows={rows} startedAt={startedAt} endedAt={endedAt} />}
       {!working && text && (
         <div
           className={cn(

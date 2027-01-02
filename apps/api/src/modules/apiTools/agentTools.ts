@@ -14,6 +14,7 @@ import {
 } from './calls';
 import { ASSISTANT_CODE_LIMITS, programGate } from './codeMode';
 import { opensFiles, readOwnFile } from './fileAccess';
+import type { ChangeGate } from './gate';
 import { programLimits, runApiProgram } from './program';
 import { bounded, longResult, outlineOf, refusal, RESULT_FILES } from './results';
 
@@ -28,13 +29,21 @@ export const CODE_MODE_INSTRUCTIONS = `Code mode is on: runCode runs a JavaScrip
 
 type Caller = Awaited<ReturnType<ToolScope['caller']>>;
 
-export type AgentToolScope = Omit<ToolScope, 'caller'> & {
+/** The call a change belongs to: what the agent said it does, and whether a program makes it. */
+export interface ChangeSource {
+  title: string | undefined;
+  program: boolean;
+}
+
+export type AgentToolScope = Omit<ToolScope, 'caller' | 'changes'> & {
   caller: (call: AgentToolCall) => Promise<Caller>;
+  changes?: (call: AgentToolCall, source: ChangeSource) => ChangeGate;
   keepsLongResults?: true;
 };
 
-const forCall = (scope: AgentToolScope, call: AgentToolCall): ToolScope => ({
+const forCall = (scope: AgentToolScope, call: AgentToolCall, source?: ChangeSource): ToolScope => ({
   ...scope,
+  changes: source && scope.changes?.(call, source),
   caller: () => scope.caller(call),
   stopped: call.signal,
   runsOn: async () => (await call.api.agent(call.context)).model,
@@ -91,8 +100,8 @@ export const apiTools = (scope: AgentToolScope) => [
     description:
       'Run one erxes API procedure with your permissions. Pass the procedure name from searchApi and one input object.',
     input: CallApiInput,
-    execute: async ({ procedure, input }, call) => {
-      const tools = forCall(scope, call);
+    execute: async ({ procedure, input, title }, call) => {
+      const tools = forCall(scope, call, { title, program: false });
       const answer = await callProcedure(tools, procedure, input, await kindForCall(call));
 
       return scope.keepsLongResults ? keptAsFile(tools, procedure, answer) : bounded(answer);
@@ -157,8 +166,8 @@ export const runCode = (scope: AgentToolScope) =>
           'What this program does, in a few plain words the member reads in the chat, e.g. "Total sales by month" or "Check ledger accounts". Always give it.',
         ),
     }),
-    execute: async ({ code }, call) => {
-      const tools = forCall(scope, call);
+    execute: async ({ code, title }, call) => {
+      const tools = forCall(scope, call, { title, program: true });
 
       return runApiProgram(tools, code, {
         kind: await kindForCall(call),

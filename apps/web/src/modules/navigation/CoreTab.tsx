@@ -1,6 +1,7 @@
 import { IconSettings } from '@tabler/icons-react';
 import { Button, cn, Tooltip } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
+import { useNarrowScreen } from '~/modules/appearance/useAppearance';
 import { AssistantButton } from '~/modules/assistant/AssistantButton';
 import { pickingState } from '~/modules/assistant/pickerSession';
 import { ChatButton } from '~/modules/chat/ChatButton';
@@ -8,7 +9,7 @@ import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
 import { GlobalSearch } from '~/modules/search/GlobalSearch';
 import { SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
-import { CoreTabAppSwitcher } from './CoreTabAppSwitcher';
+import { AppGridButton, CoreTabAppSwitcher } from './CoreTabAppSwitcher';
 import { CoreTabAppTabs } from './CoreTabAppTabs';
 import { CoreTabOrganizations } from './CoreTabOrganizations';
 import { CoreTabPickerTab } from './CoreTabPickerTab';
@@ -41,6 +42,8 @@ export const CoreTab = ({
   const settingsLabel = appLabel(SETTINGS_APP);
   const { routeApp, tabs, open, close, closeOthers, closeToRight, move } = useAppTabs(apps);
   const picking = useAtomValue(pickingState) !== null;
+  // A phone opens the apps and chat from the tabs at its foot.
+  const phone = useNarrowScreen();
   const Bar = vertical ? 'nav' : 'header';
 
   return (
@@ -55,7 +58,11 @@ export const CoreTab = ({
           )}
         >
           <CoreTabOrganizations />
-          <CoreTabAppSwitcher apps={apps} activeId={routeApp?.id} onSelect={open} />
+          {!phone && (
+            <CoreTabAppSwitcher apps={apps} activeId={routeApp?.id} onSelect={open}>
+              <AppGridButton />
+            </CoreTabAppSwitcher>
+          )}
           <CoreTabAppTabs
             tabs={tabs}
             activeId={picking ? undefined : routeApp?.id}
@@ -75,7 +82,7 @@ export const CoreTab = ({
             <GlobalSearch apps={[...apps, SETTINGS_APP]} appLabel={appLabel} onOpenApp={open} />
             {!picking && <AssistantButton />}
             <NotificationsBell />
-            {!picking && <ChatButton />}
+            {!picking && !phone && <ChatButton />}
             <CoreTabTooltip label={settingsLabel}>
               <Button
                 type="button"

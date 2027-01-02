@@ -76,6 +76,7 @@ export const useNotificationList = ({
     hasMore: query.hasNextPage,
     loadingMore: query.isFetchingNextPage,
     loadMore: () => void query.fetchNextPage(),
+    retry: () => void query.refetch(),
   };
 };
 

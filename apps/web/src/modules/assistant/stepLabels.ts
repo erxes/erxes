@@ -178,6 +178,11 @@ const FIXED: Record<string, (t: TFunction<'assistant'>) => Record<Status, string
     done: t('step.ask-done', 'Asked the team'),
     failed: t('step.ask-failed', 'Could not ask the team'),
   }),
+  searchMemory: (t) => ({
+    running: t('step.memory-search-running', 'Searching its memory'),
+    done: t('step.memory-search-done', 'Searched its memory'),
+    failed: t('step.memory-search-failed', 'Could not search its memory'),
+  }),
   finishWork: (t) => ({
     running: t('step.finish-running', 'Finishing up'),
     done: t('step.finish-done', 'Finished the work'),

@@ -1,6 +1,6 @@
 import { IconGridDots } from '@tabler/icons-react';
 import { Button, Popover } from 'erxes-ui';
-import { Suspense, useState } from 'react';
+import { type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lazyNamed } from '~/lib/lazyNamed';
 import type { NavApp } from './apps';
@@ -49,45 +49,64 @@ const AppGroup = ({
     </section>
   ) : null;
 
-/** The grid button: the member's favorites, then every app and plugin, grouped. */
+/** The top bar's way to every app. */
+export const AppGridButton = () => {
+  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
+
+  return (
+    <CoreTabTooltip label={t('open-app', 'Open app')}>
+      <Popover.Trigger
+        render={
+          <Button
+            type="button"
+            size="icon"
+            variant="nav"
+            aria-label={t('open-app', 'Open app')}
+            className="relative shrink-0"
+          />
+        }
+      >
+        <IconGridDots className="size-4" />
+      </Popover.Trigger>
+    </CoreTabTooltip>
+  );
+};
+
+/** The member's favorites, then every app and plugin, grouped, opened by `children`'s trigger. */
 export const CoreTabAppSwitcher = ({
   apps,
   activeId,
   onSelect,
+  onLeave,
+  children,
 }: {
   apps: NavApp[];
   activeId?: string;
   onSelect: (app: NavApp) => void;
+  /** An app or a favorite was picked. */
+  onLeave?: () => void;
+  children: ReactNode;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const [open, setOpen] = useState(false);
   const side = useCoreTabSide();
 
-  const select = (app: NavApp) => {
+  const leave = () => {
     setOpen(false);
+    onLeave?.();
+  };
+
+  const select = (app: NavApp) => {
+    leave();
     onSelect(app);
   };
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <CoreTabTooltip label={t('open-app', 'Open app')}>
-        <Popover.Trigger
-          render={
-            <Button
-              type="button"
-              size="icon"
-              variant="nav"
-              aria-label={t('open-app', 'Open app')}
-              className="relative shrink-0"
-            />
-          }
-        >
-          <IconGridDots className="size-4" />
-        </Popover.Trigger>
-      </CoreTabTooltip>
+      {children}
       <Popover.Content align="start" side={side} sideOffset={8} variant="compact" className="w-80">
         <Suspense fallback={null}>
-          <FavoritesList onOpen={() => setOpen(false)} />
+          <FavoritesList onOpen={leave} />
         </Suspense>
         <AppGroup
           label={t('plugins', 'Plugins')}

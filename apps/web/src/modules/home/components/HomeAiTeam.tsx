@@ -169,29 +169,34 @@ const Invite = ({ manages }: { manages: boolean }) => {
 };
 
 /** The AI employees: each card explains its job, active routines and opens its workspace. */
-export const HomeAiTeam = () => {
+export const AiTeamCards = () => {
   const { t } = useTranslation(HOME_NS);
   const manages = useCan()('assistant.manage');
   const { loading, failed, employees } = useEmployees();
 
-  const renderContent = () => {
-    if (failed) return <DashboardWidgetEmptyState>{t('error')}</DashboardWidgetEmptyState>;
+  if (failed) return <DashboardWidgetEmptyState>{t('error')}</DashboardWidgetEmptyState>;
 
-    if (loading) return <DashboardWidgetListSkeleton />;
+  if (loading) return <DashboardWidgetListSkeleton />;
 
-    if (employees.length === 0) return <Invite manages={manages} />;
+  if (employees.length === 0) return <Invite manages={manages} />;
 
-    return (
-      <div className="flex flex-col">
-        <ul className="grid gap-2 @lg:grid-cols-2 @3xl:grid-cols-3">
-          {employees.map((employee) => (
-            <EmployeeCard key={employee.id} employee={employee} />
-          ))}
-        </ul>
-        {manages && employees.length <= 2 && <HireMoreStrip />}
-      </div>
-    );
-  };
+  return (
+    <div className="flex flex-col">
+      <ul className="grid gap-2 @lg:grid-cols-2 @3xl:grid-cols-3">
+        {employees.map((employee) => (
+          <EmployeeCard key={employee.id} employee={employee} />
+        ))}
+      </ul>
+      {manages && employees.length <= 2 && <HireMoreStrip />}
+    </div>
+  );
+};
+
+/** The AI team as a tile of Home. */
+export const HomeAiTeam = () => {
+  const { t } = useTranslation(HOME_NS);
+  const manages = useCan()('assistant.manage');
+  const { employees } = useEmployees();
 
   return (
     <section className="home-panel flex h-full min-w-0 flex-col overflow-hidden rounded-2xl">
@@ -218,7 +223,7 @@ export const HomeAiTeam = () => {
         )}
       </header>
       <div className="styled-scroll @container flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
-        {renderContent()}
+        <AiTeamCards />
       </div>
     </section>
   );

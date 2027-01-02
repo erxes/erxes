@@ -1,14 +1,15 @@
-import type { AssistantWork, GivenWorksQuery } from '@erxes/core-contract';
+import type { AnswerWorkInput, AssistantWork, GivenWorksQuery } from '@erxes/core-contract';
 import type { z } from 'zod';
-import { assistantThreads, assistantWorks, caller, type Db, newId, users } from '@erxes/core-db';
+import { assistantWorks, caller, type Db, newId, users } from '@erxes/core-db';
 import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { keysetPage } from '~/lib/keyset';
 import { can } from '~/http/access';
 import { fail, notAllowed, notFound } from '~/http/errors';
-import { agentAmong, nameOfAgent, recordRef } from '~/modules/activities/noteMentions';
+import { nameOfAgent, recordRef } from '~/modules/activities/noteMentions';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
 import { enqueueJob } from '~/modules/jobs/jobs';
+import { markRecordRead } from '~/modules/notifications/inbox.service';
 import { notify } from '~/modules/notifications/notifications.service';
 import { permissionCatalog } from '~/modules/roles/roles.service';
 import { WORK_QUEUE } from '../names';
@@ -26,48 +27,32 @@ export type WorkRow = typeof assistantWorks.$inferSelect;
 const ofRecord = (recordType: string, recordId: string) =>
   and(eq(assistantWorks.recordType, recordType), eq(assistantWorks.recordId, recordId));
 
-export const queueTurn = (client: Db, orgId: string, payload: TurnPayload) =>
-  enqueueJob(client, { orgId, queue: WORK_QUEUE, payload });
+/** What a work that moves on sets: news for who gave it, whatever they did with it before. */
+export const moved = () => ({ updatedAt: new Date(), reviewedAt: null, snoozedUntil: null });
 
-/** An agent was assigned a record: its work and chat begin, unless one is open. */
-const startWork = async (
-  tx: Db,
-  orgId: string,
-  work: {
-    recordType: string;
-    recordId: string;
-    recordName?: string;
-    askedBy: string;
-    agentId: string;
-    title: string;
-  },
-) => {
+export const queueTurn = async (client: Db, orgId: string, next: Omit<TurnPayload, 'turnId'>) => {
+  const payload: TurnPayload = { ...next, turnId: newId() };
+
+  await client
+    .update(assistantWorks)
+    .set({ turnId: payload.turnId })
+    .where(eq(assistantWorks.id, next.workId));
+  await enqueueJob(client, { orgId, queue: WORK_QUEUE, payload });
+};
+
+/** The work going on on a record. */
+export const openWork = async (tx: Db, record: { recordType: string; recordId: string }) => {
   const [open] = await tx
-    .select({ id: assistantWorks.id })
+    .select({ id: assistantWorks.id, agentId: assistantWorks.agentId })
     .from(assistantWorks)
     .where(
       and(
-        ofRecord(work.recordType, work.recordId),
+        ofRecord(record.recordType, record.recordId),
         inArray(assistantWorks.status, [...ASSISTANT_WORK_OPEN]),
       ),
     );
 
-  if (open) return;
-
-  const threadId = newId();
-  const id = newId();
-  const { title, ...row } = work;
-  const { link } = await recordRef(tx, work.recordType, work.recordId);
-
-  await tx.insert(assistantThreads).values({
-    id: threadId,
-    userId: work.askedBy,
-    actsAs: work.agentId,
-    title: work.recordName ?? title,
-    background: true,
-  });
-  await tx.insert(assistantWorks).values({ ...row, id, threadId, link });
-  await queueTurn(tx, orgId, { workId: id, memberId: work.askedBy });
+  return open;
 };
 
 const titles = {
@@ -106,9 +91,25 @@ export const announce = async (tx: Db, work: WorkRow, status: keyof typeof title
     link: record.link,
     entityType: work.recordType,
     entityId: work.recordId,
-    dedupeKey: `work:${work.id}:${status}:${work.updatedAt.getTime()}`,
+    dedupeKey: `work:${work.id}:${status}:${(work.snoozedUntil ?? work.updatedAt).getTime()}`,
     data: { record: name ?? null, context: name ? status : undefined, agent },
   });
+};
+
+/** The caller dealt with a work, so what told them of it is read. */
+export const readNotices = (tx: Db, work: Pick<WorkRow, 'recordType' | 'recordId'>) =>
+  markRecordRead(tx, {
+    kind: 'core.assistant.work',
+    entityType: work.recordType,
+    entityId: work.recordId,
+  });
+
+export const nameOf = async (tx: Db, userId: string | null) => {
+  const [row] = userId
+    ? await tx.select({ name: users.fullName }).from(users).where(eq(users.id, userId))
+    : [];
+
+  return row?.name ?? 'A teammate';
 };
 
 /** The result was written with permissions this member lacks: they see the work, not what it says. */
@@ -138,6 +139,7 @@ const viewWith = (
     denied: work.denied,
     agentId: work.agentId,
     askedBy: work.askedBy,
+    threadId: work.threadId,
     answeredBy: work.answeredBy,
     canEscalate: mayEscalate(work, latest),
     escalation: latest ? escalationView(latest) : null,
@@ -165,7 +167,7 @@ export const getWork = async (tx: Db, record: { recordType: string; recordId: st
  * The works the caller gave, latest change first. Each is one they were told of as it went
  * (`announce`), so the list asks no record again whether they still see it.
  */
-export const listGivenWorks = async (tx: Db, { status, ...query }: GivenWorksQuery) => {
+export const listGivenWorks = async (tx: Db, { status, inbox, ...query }: GivenWorksQuery) => {
   const page = await keysetPage(
     tx,
     {
@@ -174,7 +176,11 @@ export const listGivenWorks = async (tx: Db, { status, ...query }: GivenWorksQue
       createdAt: assistantWorks.updatedAt,
       scope: eq(assistantWorks.askedBy, caller('user').userId),
     },
-    status && inArray(assistantWorks.status, status),
+    and(
+      status && inArray(assistantWorks.status, status),
+      inbox ? isNull(assistantWorks.reviewedAt) : undefined,
+      inbox ? isNull(assistantWorks.snoozedUntil) : undefined,
+    ),
     query,
     (where, orderBy, limit) =>
       tx
@@ -223,8 +229,18 @@ export const workTarget = async (tx: Db, id: string) => {
   return work;
 };
 
-/** Someone allowed to picks an option; the next turn runs with their rights. */
-export const answerWork = async (tx: Db, orgId: string, id: string, option: string) => {
+/** Someone answers the question they saw: a change is approved only as an answer to its own. */
+export const assertAsks = (question: WorkRow['question'], changeId: string | undefined) => {
+  if (question?.approval?.changeId !== changeId)
+    throw fail('NOT_ALLOWED', 'The AI employee asks something else by now: look again');
+};
+
+/** Someone allowed to answers; the next turn runs with their rights. */
+export const answerWork = async (
+  tx: Db,
+  orgId: string,
+  { id, option, changeId }: AnswerWorkInput,
+) => {
   const me = caller('user');
 
   const [work] = await tx
@@ -245,40 +261,32 @@ export const answerWork = async (tx: Db, orgId: string, id: string, option: stri
       `${await nameOfAgent(tx, work.agentId)} is not waiting for an answer`,
     );
 
-  if (!question.options.includes(option)) {
-    const message = `Pick one of: ${question.options.join(', ')}`;
-
-    throw fail('INVALID_INPUT', message, { issues: [{ path: ['option'], message }] });
-  }
+  assertAsks(question, changeId);
 
   if (question.permission && !can(me, question.permission)) throw notAllowed(question.permission);
 
-  const [who] = await tx
-    .select({ name: users.fullName })
-    .from(users)
-    .where(eq(users.id, me.userId));
-
   const [row] = await tx
     .update(assistantWorks)
-    .set({ status: 'working', question: null, answeredBy: me.userId, updatedAt: new Date() })
+    .set({ status: 'working', question: null, answeredBy: me.userId, ...moved() })
     .where(eq(assistantWorks.id, id))
     .returning();
 
   await queueTurn(tx, orgId, {
     workId: id,
     memberId: me.userId,
-    input: `${who?.name ?? 'A teammate'} answered "${question.text}": ${option}`,
+    input: `${await nameOf(tx, me.userId)} answered "${question.text}": ${option}`,
   });
+  await readNotices(tx, work);
 
   if (!row) throw notFound('Work');
 
   return viewOf(tx, row);
 };
 
-const closeWork = async (tx: Db, record: { recordType: string; recordId: string }) => {
+export const closeWork = async (tx: Db, record: { recordType: string; recordId: string }) => {
   const stopped = await tx
     .update(assistantWorks)
-    .set({ status: 'stopped', question: null, updatedAt: new Date() })
+    .set({ status: 'stopped', question: null, ...moved() })
     .where(
       and(
         ofRecord(record.recordType, record.recordId),
@@ -294,30 +302,4 @@ export const stopWork = async (tx: Db, record: { recordType: string; recordId: s
   await assertTimelineAccess(tx, record.recordType, record.recordId);
 
   return closeWork(tx, record);
-};
-
-export const followAssignment = async (
-  tx: Db,
-  orgId: string,
-  record: { recordType: string; recordId: string },
-  assigned: { userIds: string[]; by?: string; title: string; recordName?: string },
-) => {
-  const agentId = await agentAmong(tx, assigned.userIds);
-
-  if (!agentId) {
-    await closeWork(tx, record);
-
-    return undefined;
-  }
-
-  if (assigned.by)
-    await startWork(tx, orgId, {
-      ...record,
-      recordName: assigned.recordName,
-      askedBy: assigned.by,
-      agentId,
-      title: assigned.title,
-    });
-
-  return agentId;
 };

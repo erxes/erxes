@@ -15,6 +15,7 @@ import { chatBridges, chatChannels, chatMembers, chatMessages } from '@erxes/cor
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { AssistantArtifact } from './assistantParts';
+import { CHAT_BODY_MAX } from './chatLimits';
 import { Id, isoDate } from './common';
 
 /** The most files an AI employee attaches to one chat answer. */
@@ -146,6 +147,8 @@ export const ChatChannel = createSelectSchema(chatChannels, {
     canManage: z.boolean(),
     /** The caller may write top-level messages in it. */
     canPost: z.boolean(),
+    /** The assistant thread an AI employee answers the caller's direct chat in, once it did. */
+    assistantThreadId: z.string().nullable(),
   });
 
 export type ChatChannel = z.infer<typeof ChatChannel>;
@@ -274,6 +277,8 @@ export const ChatMessage = createSelectSchema(chatMessages, {
     createdAt: true,
   })
   .extend({
+    /** An AI employee's answer, as the `<thread>:<entry>` that wrote it: its steps are there. */
+    answerId: z.string().nullable(),
     /** The member or AI employee who wrote it (null for a bridged or system message). */
     person: ChatPerson.nullable(),
     /** The schedule set on the automation that posted this message, when it runs on a schedule. */
@@ -287,7 +292,7 @@ export const ChatMessage = createSelectSchema(chatMessages, {
 
 export type ChatMessage = z.infer<typeof ChatMessage>;
 
-export const ChatMessageBody = z.string().trim().min(1).max(8000);
+export const ChatMessageBody = z.string().trim().min(1).max(CHAT_BODY_MAX);
 
 export const ChatBridge = createSelectSchema(chatBridges, {
   id: Id,

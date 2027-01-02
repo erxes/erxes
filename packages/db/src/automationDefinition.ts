@@ -1,4 +1,5 @@
 import {
+  AI_GOAL_MAX,
   CONDITION_MATCHES,
   CONDITION_OPERATORS,
   CONTENT_TYPES,
@@ -341,7 +342,7 @@ const AiStep = z.object({
   id: StepId,
   type: z.literal('ai'),
   agentId: z.string().max(64),
-  goal: z.string().trim().max(4000),
+  goal: z.string().trim().max(AI_GOAL_MAX),
   label: Label,
 });
 

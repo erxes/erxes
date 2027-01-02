@@ -19,6 +19,8 @@ export interface MemoryStore {
   enabled: boolean | undefined;
   rows: AgentMemory[] | undefined;
   loading: boolean;
+  /** What it remembers is being read again, after a change. */
+  refreshing: boolean;
   busy: boolean;
   setEnabled: (enabled: boolean) => void;
   save: (draft: MemoryDraft, done?: () => void) => void;
@@ -55,6 +57,7 @@ export const useAgentMemory = (agentId: string, enabled: boolean): MemoryStore =
     enabled,
     rows: query.data?.data,
     loading: query.isPending,
+    refreshing: query.isFetching,
     busy: save.isPending || remove.isPending || clear.isPending || update.isPending,
     setEnabled: (memory) => update.mutate({ ...input, memory }),
     save: (draft, done) => save.mutate({ ...input, ...draft }, { onSuccess: done }),
@@ -76,6 +79,7 @@ export const useAssistantMemory = (): MemoryStore => {
     enabled: query.data?.enabled,
     rows: query.data?.data,
     loading: query.isPending,
+    refreshing: query.isFetching,
     busy: save.isPending || remove.isPending || clear.isPending || setEnabled.isPending,
     setEnabled: (enabled) => setEnabled.mutate({ enabled }),
     save: (draft, done) => save.mutate(draft, { onSuccess: done }),

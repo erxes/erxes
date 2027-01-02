@@ -5,6 +5,7 @@ import { COMMON_ERRORS, ERRORS } from './errors';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import {
+  asksFirst,
   CursorQuery,
   DESCRIPTION_MAX,
   EmailAddress,
@@ -236,6 +237,7 @@ export const companiesContract = {
     .route({
       method: 'POST',
       path: '/companies/merge',
+      spec: asksFirst('permanent'),
       summary: 'Merge companies',
       description:
         'Merge companies into `keepId` (owners and admins), as for customers; the others’ names become extra names',

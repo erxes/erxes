@@ -1,4 +1,9 @@
-import type { ConversationId, EntryId, EntryRecord } from '@earendil-works/pi-durable';
+import type {
+  ConversationId,
+  EntryId,
+  EntryRecord,
+  SubmissionId,
+} from '@earendil-works/pi-durable';
 import { ASSISTANT_SUBAGENT_STATUSES, ENTRY_ORDERS } from '@erxes/core-db/assistantEnums';
 import { assistantSubagents } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
@@ -20,6 +25,13 @@ const AssistantConversationId = z.coerce
   .int()
   .positive()
   .pipe(z.custom<ConversationId>((value) => Number.isSafeInteger(value)));
+
+/** A message waiting for the reply being written to read it. */
+const AssistantMessageId = z.coerce
+  .number()
+  .int()
+  .positive()
+  .pipe(z.custom<SubmissionId>((value) => Number.isSafeInteger(value)));
 
 /** A thread, or with `conversationId` the session of one of its sub-agents. */
 export const AssistantWatchQuery = z.object({
@@ -78,6 +90,16 @@ export const assistantEntriesContract = {
     })
     .input(AssistantEntriesQuery)
     .output(z.object({ entries: z.array(AssistantEntry), more: z.boolean() })),
+  withdraw: base
+    .route({
+      method: 'DELETE',
+      path: '/assistant/threads/{id}/waiting/{messageId}',
+      summary: 'Take back a waiting message',
+      description:
+        "Takes back a message sent while a reply was being written, before the reply reads it: messageId is its id in the view's docs['pi.inbox'].items. withdrawn is false when it was already read",
+    })
+    .input(z.object({ id: Id, messageId: AssistantMessageId }))
+    .output(z.object({ withdrawn: z.boolean() })),
   subagents: base
     .route({
       method: 'GET',

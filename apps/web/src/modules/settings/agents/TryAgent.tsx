@@ -60,6 +60,7 @@ const answerMessage = (key: string, text: string): TranscriptMessage => ({
   outcome: 'done',
   startedAt: null,
   endedAt: null,
+  entryId: null,
 });
 
 /**
@@ -111,7 +112,11 @@ const useTryChat = (agent: SavedAgent) => {
     busy: ask.isPending,
     send,
     retry: () => failure && run(failure.ask),
-    stop: () => ask.reset(),
+    stop: () => {
+      ask.reset();
+
+      return '';
+    },
   };
 };
 

@@ -1,4 +1,4 @@
-import { ask, connectFakeModel } from './assistantPanel';
+import { ask, connectFakeModel, openChats } from './assistantPanel';
 import { hire, pastSession } from './employee';
 import { coreClient, expect, expectAccessible, test, unique } from './fixtures';
 import { signInAsNewMember } from './newMember';
@@ -112,10 +112,10 @@ test('the assistant keeps employee sessions out of personal history', async ({ p
   await expect(page).toHaveURL(/[?&]thread=/);
 
   const own = new URL(page.url()).searchParams.get('thread') ?? '';
-  const rail = main.getByRole('navigation', { name: 'Conversations' });
+  const chats = await openChats(page);
 
-  await expect(rail.locator(`a[href$="thread=${own}"]`)).toBeVisible();
-  await expect(rail.locator(`a[href$="thread=${thread}"]`)).toBeHidden();
+  await expect(chats.locator(`a[href$="thread=${own}"]`)).toBeVisible();
+  await expect(chats.locator(`a[href$="thread=${thread}"]`)).toBeHidden();
 });
 
 test('two people write in one chat with an AI employee, and it says who wrote what', async ({
@@ -222,6 +222,8 @@ test('the employee page and Chat share one private DM per member', async ({
 
   await page.getByRole('link', { name: new RegExp(name) }).click();
   await expect(page).toHaveURL(`/ai-team/${id}`);
+  // The channel stays on screen until the employee's page has loaded.
+  await expect(main.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible();
   await expect(followUp).toBeVisible();
   const message = main.locator('[id^="message-"]').filter({ hasText: question });
   await message.hover();

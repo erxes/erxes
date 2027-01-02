@@ -35,6 +35,7 @@ export const paths = {
     `/channels/${id(channelId)}${threadId ? `?thread=${id(threadId)}` : ''}`,
   /** AI employees: each opens from Home's rail, which lists them. */
   aiTeam: {
+    root: '/ai-team',
     new: '/ai-team/new',
     of: (agentId: string) => `/ai-team/${id(agentId)}`,
     tab: (agentId: string, tab: string) => `/ai-team/${id(agentId)}?tab=${id(tab)}`,

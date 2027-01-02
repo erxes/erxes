@@ -3,6 +3,7 @@ import {
   defineTool,
   type EntryRecord,
   LiveDoc,
+  ROOT_CONVERSATION_ID,
   type ToolExecutionApi,
 } from '@earendil-works/pi-durable';
 import { z } from 'zod';
@@ -11,6 +12,7 @@ export interface AgentToolCall {
   callId: string;
   api: ToolExecutionApi;
   context: Context;
+  /** The messages the agent answers now; in a subagent, those its own run was started for. */
   runInputs: () => Promise<(EntryRecord | undefined)[]>;
   signal: AbortSignal | undefined;
 }
@@ -28,7 +30,7 @@ interface AgentToolSpec<Input extends z.ZodObject> {
 }
 
 const runInputs = async (api: ToolExecutionApi) => {
-  const live = await api.snapshot(LiveDoc, api.conversationId, BACKGROUND_CONTEXT);
+  const live = await api.snapshot(LiveDoc, ROOT_CONVERSATION_ID, BACKGROUND_CONTEXT);
   const inputs = live?.run?.inputs ?? [];
 
   return api.commit(async (tx) => {

@@ -38,6 +38,8 @@ export interface NewMessage {
   voice?: ChatVoice | undefined;
   /** The AI workflow that posted this message. */
   automation?: { id: string; name: string } | undefined;
+  /** The AI employee's reply it is, posted once however many messages it answers. */
+  replyId?: string | undefined;
   /** A message from a bridged app: no writer in erxes. */
   bridged?: {
     bridgeId: string;
@@ -50,7 +52,7 @@ export interface NewMessage {
 /**
  * Saves a message and what follows from it in the conversation: the thread's count, the
  * conversation's last activity, closed direct conversations reopened, and the writer's read
- * mark. Answers null when a bridged message already arrived.
+ * mark. Answers null when a bridged message or an AI employee's reply is there already.
  */
 export const insertMessage = async (client: Db, input: NewMessage) => {
   const userId = input.bridged ? null : caller('user').userId;
@@ -71,7 +73,7 @@ export const insertMessage = async (client: Db, input: NewMessage) => {
       voice: input.voice,
       source: input.bridged?.source ?? 'erxes',
       bridgeId: input.bridged?.bridgeId,
-      externalId: input.bridged?.externalId,
+      externalId: input.bridged?.externalId ?? input.replyId,
       author: input.bridged?.author,
       automationId: input.automation?.id,
       automationName: input.automation?.name,

@@ -7,7 +7,7 @@ import { keysetPage } from '~/lib/keyset';
 import { matchEveryWord } from '~/lib/search';
 import { withParticipants } from './threadMembers.service';
 
-const callersThread = () => eq(assistantThreads.userId, caller('user').userId);
+export const callersThread = () => eq(assistantThreads.userId, caller('user').userId);
 
 /** Only the thread owner can acknowledge their reply notification. */
 export const ownThread = () => and(callersThread(), eq(assistantThreads.background, false));
@@ -17,7 +17,11 @@ export const sharedThread = () =>
   and(isNotNull(assistantThreads.actsAs), eq(assistantThreads.background, false));
 
 /** The chats the member sees: their own with the assistant, and the shared ones. */
-export const visibleThread = () => or(ownThread(), sharedThread());
+const listedThread = () => or(ownThread(), sharedThread());
+
+/** What the member may read: those, and what an AI employee does for them behind their direct chat. */
+export const visibleThread = () =>
+  or(listedThread(), and(callersThread(), isNotNull(assistantThreads.channelId)));
 
 type NewThread = Pick<
   typeof assistantThreads.$inferInsert,
@@ -82,7 +86,7 @@ export const listThreads = (client: Db, query: AssistantThreadsQuery) =>
       table: assistantThreads,
       id: assistantThreads.id,
       createdAt: assistantThreads.updatedAt,
-      scope: visibleThread(),
+      scope: listedThread(),
     },
     and(
       heldWith(query),

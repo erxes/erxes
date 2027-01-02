@@ -12,6 +12,8 @@ export * from './assistant';
 
 export * from './assistantArtifacts';
 
+export * from './assistantChanges';
+
 export * from './assistantParts';
 
 export * from './assistantThreads';
@@ -21,6 +23,8 @@ export * from './assistantWorks';
 export * from './activityEntries';
 
 export * from '@erxes/core-db/automationDefinition';
+
+export { AI_GOAL_MAX } from '@erxes/core-db/enums';
 
 export * from './automation';
 

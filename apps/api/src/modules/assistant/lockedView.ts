@@ -222,7 +222,7 @@ const scrub = (value: JsonValue): JsonValue => {
   return result;
 };
 
-const SHOWN_DOCS = new Set(['pi.live']);
+const SHOWN_DOCS = new Set(['pi.live', 'pi.inbox']);
 
 const docsOf = (view: JsonObject) => {
   const docs = view['docs'];

@@ -35,6 +35,13 @@ export const openAssistant = async (page: Page, path = '/') => {
   return page.getByRole('complementary', { name: 'Assistant' });
 };
 
+/** The assistant page's chats, in the menu its header opens. */
+export const openChats = async (page: Page) => {
+  await page.getByRole('main').getByRole('button', { name: 'Conversations' }).click();
+
+  return page.getByRole('navigation', { name: 'Conversations' });
+};
+
 export const ask = async (panel: Locator, text: string) => {
   await panel.getByRole('textbox', { name: 'Message' }).fill(text);
   await panel.getByRole('textbox', { name: 'Message' }).press('Enter');

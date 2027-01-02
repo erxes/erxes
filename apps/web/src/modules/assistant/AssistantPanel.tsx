@@ -3,6 +3,7 @@ import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
+import { DOCK_CLASS } from '~/modules/side-panel/dock';
 import { useRecordPageNavigation } from '~/modules/side-panel/panelNavigation';
 import {
   recordPagePath,
@@ -85,7 +86,7 @@ export const AssistantPanel = ({ open }: { open: boolean }) => {
       id="assistant-panel"
       label={t('title', 'Assistant')}
       hidden={!open}
-      className="absolute top-12 right-2 bottom-2 z-30 rounded-xl border shadow-xl max-md:fixed max-md:inset-0 max-md:z-50 max-md:w-full max-md:rounded-none max-md:border-0"
+      className={DOCK_CLASS}
       width={width}
       maxWidth={ASSISTANT_WIDTH.max}
       onWidthChange={setWidth}

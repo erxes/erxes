@@ -1,6 +1,6 @@
 import type { ChatChannel, ChatMessage } from '@erxes/core-contract';
 import { messageOf } from '@erxes/core-contract/client';
-import { Button, Spinner, useFormat } from 'erxes-ui';
+import { Button, cn, Spinner, useFormat } from 'erxes-ui';
 import { isSameDay, isToday, isYesterday } from 'date-fns';
 import { Fragment, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -126,30 +126,51 @@ const useReadMark = (channel: ChatChannel, newestId: string | undefined) => {
   }, [channel.id, joined, newestId, mutate]);
 };
 
+/**
+ * Where "new" starts: after the last read as the conversation was opened, kept while it stays open.
+ * What arrives while the reader looks on is not new.
+ */
+const useFirstUnread = (channel: ChatChannel, messages: ChatMessage[], isLoaded: boolean) => {
+  const [readUpTo] = useState(() => channel.membership?.lastReadAt ?? null);
+  const [openedAt, setOpenedAt] = useState<string | null>(null);
+
+  if (isLoaded && openedAt === null) setOpenedAt(messages.at(-1)?.createdAt ?? '');
+
+  return readUpTo && openedAt
+    ? messages.find(
+        (message) =>
+          message.createdAt > readUpTo &&
+          message.createdAt <= openedAt &&
+          message.kind === 'message' &&
+          message.userId !== null,
+      )?.id
+    : undefined;
+};
+
 /** A conversation's messages, newest at the bottom, older ones loading as the reader scrolls up. */
 export const MessageList = ({
   channel,
   highlightId,
   onOpenThread,
+  intro = <ChannelIntro channel={channel} />,
+  doing,
+  offer,
 }: {
   channel: ChatChannel;
   highlightId: string | null;
   onOpenThread: (id: string) => void;
+  /** What stands above the first message. */
+  intro?: ReactNode;
+  /** What the AI employee of a direct chat does while it writes. */
+  doing?: ReactNode;
+  /** What it offers under its last answer. */
+  offer?: ReactNode;
 }) => {
   const { t } = useTranslation('chat');
   const members = useMemberMap();
   const query = useMessages(channel.id);
   const messages = oldestFirst(query.data?.pages);
-  // Where "new" starts: the last read as the conversation was opened, kept while it stays open.
-  const [readUpTo] = useState(() => channel.membership?.lastReadAt ?? null);
-
-  const firstUnread = readUpTo
-    ? messages.find(
-        (message) =>
-          message.createdAt > readUpTo && message.kind === 'message' && message.userId !== null,
-      )?.id
-    : undefined;
-
+  const firstUnread = useFirstUnread(channel, messages, query.isSuccess);
   const readBy = useReadBy(channel);
 
   const target = useJumpTarget(
@@ -177,18 +198,13 @@ export const MessageList = ({
       aria-live="polite"
       aria-label={t('messages', 'Messages')}
     >
-      <div className="flex flex-col pb-4">
-        {query.isPending && (
-          <div className="flex justify-center p-10">
+      <div className="flex flex-col pb-4 in-data-employee:mx-auto in-data-employee:w-full in-data-employee:max-w-3xl">
+        {(query.isPending || query.isFetchingNextPage) && (
+          <div className={cn('flex justify-center', query.isPending ? 'p-10' : 'p-3')}>
             <Spinner />
           </div>
         )}
-        {query.isFetchingNextPage && (
-          <div className="flex justify-center p-3">
-            <Spinner />
-          </div>
-        )}
-        {!query.isPending && !query.hasNextPage && <ChannelIntro channel={channel} />}
+        {!query.isPending && !query.hasNextPage && intro}
         {messages.map((message, index) => {
           const previous = messages[index - 1];
           const newDay = isNewDay(previous, message);
@@ -212,7 +228,8 @@ export const MessageList = ({
             </Fragment>
           );
         })}
-        <TypingRow channelId={channel.id} messages={messages} members={members} />
+        <TypingRow channelId={channel.id} messages={messages} members={members} doing={doing} />
+        {offer}
       </div>
     </div>
   );

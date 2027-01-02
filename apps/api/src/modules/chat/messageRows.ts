@@ -59,6 +59,9 @@ export const selectMessages = (client: Db) =>
     .select({
       ...getTableColumns(chatMessages),
       person: sql<ChatPerson | null>`CASE WHEN ${writer.id} IS NULL THEN NULL ELSE ${personJson(writer)} END`,
+      answerId: sql<
+        string | null
+      >`CASE WHEN ${chatMessages.source} = 'erxes' THEN ${chatMessages.externalId} END`,
       automationSchedule: automationScheduleOf(),
       replyTo: quoteOf(),
       reactions: reactionsOf(),

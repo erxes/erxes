@@ -414,6 +414,16 @@
         }
       }
     },
+    "withdraw": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/assistant/threads/{id}/waiting/{messageId}"
+        }
+      }
+    },
     "subagents": {
       "~orpc": {
         "errorMap": {},
@@ -674,6 +684,56 @@
         }
       }
     },
+    "changes": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/threads/{id}/changes"
+        }
+      }
+    },
+    "decideChange": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/changes/{id}/decision"
+        }
+      }
+    },
+    "undoChanges": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/threads/{id}/changes/undo"
+        }
+      }
+    },
+    "allowances": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/allowances"
+        }
+      }
+    },
+    "removeAllowance": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/assistant/allowances/{id}"
+        }
+      }
+    },
     "probeMcpServer": {
       "~orpc": {
         "errorMap": {},
@@ -796,6 +856,16 @@
         }
       }
     },
+    "give": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/works"
+        }
+      }
+    },
     "get": {
       "~orpc": {
         "errorMap": {},
@@ -813,6 +883,36 @@
         "route": {
           "method": "POST",
           "path": "/assistant/works/{id}/answer"
+        }
+      }
+    },
+    "review": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/works/{id}/review"
+        }
+      }
+    },
+    "snooze": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/works/{id}/snooze"
+        }
+      }
+    },
+    "redo": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/works/{id}/redo"
         }
       }
     },

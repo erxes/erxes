@@ -100,6 +100,7 @@ describe('PlanCard UI rendering', () => {
       outcome: 'running',
       startedAt: Date.now(),
       endedAt: null,
+      entryId: null,
     };
 
     const container = await render(

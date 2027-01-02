@@ -18,8 +18,8 @@ export const useHomeChat = () => {
   // A chat started here keeps its key as it gets its thread, so it carries on in place.
   const chat = started?.threadId === threadId ? started : threadId && { key: threadId, threadId };
 
-  const ask = ({ text, mentions, files }: ComposerMessage, actsAs: string | undefined) => {
-    const tab = { ...blankTab(), actsAs };
+  const ask = ({ text, mentions, files }: ComposerMessage) => {
+    const tab = blankTab();
 
     setAsk({ text, mentions, files, tab: tab.key });
     // Home stays until the chat can draw, with no blank between them.

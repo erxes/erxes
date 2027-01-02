@@ -14,13 +14,20 @@ import type { TDashboardWidget } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { HomeAiTeam } from '../../components/HomeAiTeam';
-import { HomeAssistantChat } from '../../components/HomeAssistantChat';
-import { HomeLatestWork, HomeNeedsYou } from '../../components/HomeWorks';
 import { HOME_NS } from '../../i18n';
 import type { TDashboardWidgetDefinition } from '../types/dashboardTypes';
 import { LEAD_REPORT_WIDGETS } from '~/modules/reports/leads/leadWidgets';
 
 const HomeApps = lazyNamed(() => import('../../components/HomeApps'), 'HomeApps');
+
+const HomeAssistantChat = lazyNamed(
+  () => import('../../components/HomeAssistantChat'),
+  'HomeAssistantChat',
+);
+
+const HomeNeedsYou = lazyNamed(() => import('../../components/HomeWorks'), 'HomeNeedsYou');
+
+const HomeLatestWork = lazyNamed(() => import('../../components/HomeWorks'), 'HomeLatestWork');
 
 const HomeContactsOverview = lazyNamed(
   () => import('../../components/HomeContactsOverview'),

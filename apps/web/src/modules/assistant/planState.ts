@@ -162,7 +162,8 @@ export interface TurnOutcomeInput {
   lastModelRole: 'assistant' | 'toolResult' | null;
   hasUnresolvedCalls: boolean;
   hasAbortedTool: boolean;
-  endedByTerminatingTool: boolean;
+  /** A tool result ends the turn as it should: the tool closes it, or the member's words came in. */
+  endedOnTool: boolean;
 }
 
 /** Classifies a turn's real lifecycle state for both live and historical turns. */
@@ -174,7 +175,7 @@ export const turnOutcomeOf = ({
   lastModelRole,
   hasUnresolvedCalls,
   hasAbortedTool,
-  endedByTerminatingTool,
+  endedOnTool,
 }: TurnOutcomeInput): TurnOutcome => {
   if (last && running) return 'running';
 
@@ -190,7 +191,7 @@ export const turnOutcomeOf = ({
     return 'failed';
   }
 
-  if (lastModelRole === 'toolResult' && !endedByTerminatingTool) return 'failed';
+  if (lastModelRole === 'toolResult' && !endedOnTool) return 'failed';
 
   return 'done';
 };

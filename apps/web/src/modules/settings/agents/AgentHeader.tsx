@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { EditableAgentBloub } from '~/modules/assistant/AgentBloub';
 import { useEmployeeState } from '~/modules/assistant/works/useEmployeeState';
+import { useStateCaption } from '~/modules/home/useEmployees';
 import { type AgentMode, employeeOf } from './agentModes';
 import type { SavedAgent } from './savedAgent';
 
@@ -89,6 +90,23 @@ const NewTry = ({ onNewTry }: { onNewTry: () => void }) => {
   );
 };
 
+const STATE_BADGES = { needs: 'warning', working: 'info' } as const;
+
+/** What an AI employee does now, when it works or waits for the member. */
+const StatePill = ({ userId }: { userId: string }) => {
+  const state = useEmployeeState()(userId);
+  const caption = useStateCaption()(state);
+  const { dot } = state;
+
+  return (
+    (dot === 'needs' || dot === 'working') && (
+      <Badge variant={STATE_BADGES[dot]} size="sm" className="ml-2 shrink-0">
+        {caption.text}
+      </Badge>
+    )
+  );
+};
+
 /** Who the page is about, with the way back to today: its face says what it does now. */
 const Who = ({
   saved,
@@ -130,6 +148,7 @@ const Who = ({
               ) : (
                 <Breadcrumb.Page variant="text">{saved.name}</Breadcrumb.Page>
               )}
+              {saved.userId && <StatePill userId={saved.userId} />}
             </span>
           </Breadcrumb.Item>
         )}

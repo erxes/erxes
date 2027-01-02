@@ -107,11 +107,14 @@ const Covered = ({ chat, children }: LayoutProps) => {
   );
 };
 
-/** The employee's file tree already fills the page. Only previews open in its panel. */
-export const FilePreviewLayout = ({ children }: { children: ReactNode }) => {
+/**
+ * A page with its side panel: for `chat`, or null where the page itself is the file tree and only
+ * previews open in the panel.
+ */
+export const SidepanelLayout = ({ chat, children }: LayoutProps) => {
   const Layout = useSidepanel().docked ? Docked : Covered;
 
-  return <Layout chat={null}>{children}</Layout>;
+  return <Layout chat={chat}>{children}</Layout>;
 };
 
 /**
@@ -143,12 +146,10 @@ export const CanvasLayout = ({
       }
     : null;
 
-  const Layout = docked ? Docked : Covered;
-
   return (
     <ArtifactThreadContext value={threadId}>
       <ArtifactCanvasContext value={control}>
-        <Layout chat={chat}>{children}</Layout>
+        <SidepanelLayout chat={chat}>{children}</SidepanelLayout>
       </ArtifactCanvasContext>
     </ArtifactThreadContext>
   );

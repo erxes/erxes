@@ -4,7 +4,7 @@ import { oc } from '@orpc/contract';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { CursorQuery, cursorPageOf, Id, isoDate } from './common';
+import { asksFirst, CursorQuery, cursorPageOf, Id, isoDate } from './common';
 
 export const TrashItem = createSelectSchema(trash, {
   id: Id,
@@ -78,6 +78,7 @@ export const trashContract = {
     .route({
       method: 'POST',
       path: '/trash/purge',
+      spec: asksFirst('permanent'),
       summary: 'Delete contacts for good',
       description: 'Delete for good now (privacy requests; owners)',
     })

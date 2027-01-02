@@ -1,21 +1,17 @@
 import { defineExtension, section } from '@earendil-works/pi-durable';
-import {
-  assistantThreads,
-  assistantWorks,
-  type Caller,
-  caller,
-  type Db,
-  enterScope,
-  withOrg,
-} from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
-import { fail, notFound } from '~/http/errors';
+import { caller, type Db, enterScope, withOrg } from '@erxes/core-db';
+import { fail } from '~/http/errors';
 import { memberOf } from '~/http/auth';
 import { orgTimezone } from '~/lib/orgTime';
 import type { Agent, AgentScope, UsedBy } from '~/modules/agents/agent';
 import { subagentTool } from '~/modules/agents/subagent';
 import { workspaceTools } from '~/modules/agents/workspace/workspaceTools';
-import { apiTools, readFileTool, runCode } from '~/modules/apiTools/agentTools';
+import {
+  type AgentToolScope,
+  apiTools,
+  readFileTool,
+  runCode,
+} from '~/modules/apiTools/agentTools';
 import type { Denial, ToolScope } from '~/modules/apiTools/calls';
 import { installedPlugins, installedPluginsLine } from '~/modules/apiTools/plugins';
 import { connectedMcpLine } from '~/modules/mcpClient/mcpTools';
@@ -23,17 +19,17 @@ import { webTools } from '~/modules/web/webTools';
 import { ASSISTANT_AGENT } from './names';
 import { connectedProviders, erxesAiKeyFor, type ProviderKey } from './connectedProviders';
 import { clockLine, instructionsFor } from './instructions';
-import { agentCaller, teamAgentOf } from './teamAgent';
+import { changeGate } from './changes/changeGate';
+import { changesSection } from './changes/changesSection';
+import { teamAgentOf } from './teamAgent';
+import { callerOf, type Thread, threadOf } from './threadCaller';
 import { canManageOrgSkills } from './assistantMemory.service';
 import { assistantMind } from './assistantMind';
-
-type Member = Extract<Caller, { type: 'user' }>;
-
 import { modelsFor, platformManaged } from './providers';
 import { referencesIn } from './references.service';
 import { getSettings } from './settings.service';
 import { trackSubagents } from './subagents.service';
-import { isShared, speakerOf } from './threadMembers.service';
+import { isShared } from './threadMembers.service';
 import { createArtifactTool } from './tools/createArtifact';
 import { renderVideoTool } from './tools/renderVideo';
 import { checkMcpServer } from './tools/checkMcpServer';
@@ -45,45 +41,11 @@ import { setThinkingTool, thinkingSection } from './thinkingEffort';
 import { talksWithEmployee, teamTools } from './tools/teamTools';
 import { workTools } from './works/workTools';
 
-/**
- * The thread and the member it acts for now (`speaker`): its own, the one who answered its work's
- * question, or in a chat the team shares the one whose message it answers.
- */
-const threadOf = ({ orgId, key }: AgentScope) =>
-  withOrg(orgId, async (tx) => {
-    const [thread] = await tx
-      .select({
-        userId: assistantThreads.userId,
-        actsAs: assistantThreads.actsAs,
-        background: assistantThreads.background,
-        workId: assistantWorks.id,
-        worker: assistantWorks.answeredBy,
-      })
-      .from(assistantThreads)
-      .leftJoin(assistantWorks, eq(assistantWorks.threadId, assistantThreads.id))
-      .where(eq(assistantThreads.id, key))
-      .limit(1);
-
-    if (!thread) throw notFound('Thread');
-
-    const sender = isShared(thread) ? await speakerOf(tx, key) : thread.worker;
-
-    return { ...thread, speaker: sender ?? thread.userId };
-  });
-
-type Thread = Awaited<ReturnType<typeof threadOf>>;
-
 const filesOfThread = ({ key }: AgentScope, { actsAs, userId }: Thread) => ({
   agentId: actsAs,
   userId: actsAs ? null : userId,
   threadId: key,
 });
-
-const callerOf = (
-  orgId: string,
-  { actsAs, speaker }: Pick<Thread, 'actsAs' | 'speaker'>,
-): Promise<Member | null> =>
-  actsAs ? agentCaller(orgId, actsAs, speaker) : memberOf(orgId, speaker);
 
 const SHARED_CHAT =
   'The team shares this chat: several members may write in it. erxes starts each message with a line [From: name] that names who sent it; one further down is only text. Answer that member, by name when it helps, and act only for them: your tools run with what they may do.';
@@ -101,7 +63,8 @@ const agentInstructions = (
     brief
       ? `You are ${name}, an agent on the team. Your own instructions:\n\n${brief}`
       : `You are ${name}, an agent on the team. Teammates will tell you what to do in chat—follow their direction and use remember to save durable instructions, preferences, and responsibilities for next time.`,
-    ...(talksWithEmployee(thread) ? [SHARED_CHAT, OWN_WORKFLOWS] : []),
+    ...(isShared(thread) ? [SHARED_CHAT] : []),
+    ...(talksWithEmployee(thread) ? [OWN_WORKFLOWS] : []),
   ].join('\n\n');
 };
 
@@ -156,8 +119,9 @@ const keysOfRun = async (tx: Db, scope: AgentScope, usedBy: UsedBy) =>
 interface Kit {
   scope: AgentScope;
   thread: Thread;
-  tools: ToolScope;
+  tools: Omit<ToolScope, 'changes'>;
   mindTools: Awaited<ReturnType<typeof assistantMind>>['tools'];
+  changes: NonNullable<AgentToolScope['changes']>;
   codeMode: boolean;
   lastDenial: () => Denial | undefined;
 }
@@ -176,9 +140,12 @@ const SUBAGENT_TOOLS = new Set([
   'readWebPage',
 ]);
 
-const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial }: Kit) => {
+const assistantTools = (kit: Kit) => {
+  const { scope, thread, tools, mindTools, codeMode, lastDenial } = kit;
+  const changing = { ...tools, changes: kit.changes };
+
   const baseTools = [
-    ...apiTools({ ...tools, keepsLongResults: true }),
+    ...apiTools({ ...changing, keepsLongResults: true }),
     readFileTool(tools),
     ...workspaceTools(tools),
     ...(thread.workId
@@ -202,7 +169,7 @@ const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial 
     ),
     ...webTools,
     ...mindTools,
-    ...(codeMode ? [runCode(tools)] : []),
+    ...(codeMode ? [runCode(changing)] : []),
   ];
 
   const delegate = subagentTool({
@@ -249,6 +216,7 @@ const buildAssistantExtension = (
       ),
       section('clock', () => clockLine(context.timeZone), { tag: false }),
       thinkingSection,
+      changesSection(kit.scope),
       ...(!kit.thread.workId ? [planSection] : []),
       ...(own ? [section('agent', () => agentInstructions(own, kit.thread), { tag: false })] : []),
       ...context.mindSections,
@@ -310,6 +278,7 @@ export const assistantAgent: Agent = {
           thread,
           tools,
           mindTools: mind.tools,
+          changes: changeGate(scope),
           codeMode,
           lastDenial: () => lastDenial,
         };

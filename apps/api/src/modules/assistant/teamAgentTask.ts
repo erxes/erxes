@@ -1,9 +1,9 @@
-import type { InputSubmissionDraft } from '@earendil-works/pi-durable';
+import type { InputSubmissionDraft, UserInput } from '@earendil-works/pi-durable';
 import { assistantThreads, type Db, enterScope, newId, withOrg } from '@erxes/core-db';
 import { fail } from '~/http/errors';
 import { logger } from '~/logger';
 import { askAgentRun } from '~/modules/agents/agentRun';
-import { stopAgent } from '~/modules/agents/host';
+import { stopAgent, whenFree } from '~/modules/agents/host';
 import { employeeLink } from '~/modules/agents/links';
 import { agentNamed } from '~/modules/agents/names';
 import { refuseOverLimit } from '~/modules/agents/usage';
@@ -30,8 +30,10 @@ export const askTeamAgent = async (
   task: {
     agentId: string;
     title: string;
-    content: string;
+    content: UserInput;
     entry: InputSubmissionDraft['entry'];
+    /** Sent while the thread's reply is being written: joins it (`steer`) instead of waiting. */
+    whenBusy?: 'steer';
     check?: (tx: Db) => Promise<unknown>;
     threadId?: string | undefined;
     background?: boolean;
@@ -39,6 +41,8 @@ export const askTeamAgent = async (
     fromMember?: boolean;
     /** Aborts when whoever waits for the answer is stopped: the reply stops too. */
     signal?: AbortSignal | undefined;
+    /** Whether the member stopped it before it could begin. */
+    stopped?: () => Promise<boolean>;
   },
 ) => {
   const assistant = await agentCaller(orgId, task.agentId, memberId);
@@ -82,19 +86,36 @@ export const askTeamAgent = async (
 
   task.signal?.addEventListener('abort', stop, { once: true });
 
-  const { reply, run } = await askAgentRun(
-    agentNamed(ASSISTANT_AGENT),
-    { orgId, key: threadId },
-    { type: 'input', content: task.content, entry: task.entry },
-    {
-      model: { provider: key.provider, modelId: key.model },
-      thinkingLevel: initialThinkingLevel(key.provider, key.model, 'autonomous'),
-    },
-  ).finally(() => task.signal?.removeEventListener('abort', stop));
+  const assistantAgent = agentNamed(ASSISTANT_AGENT);
+  const scope = { orgId, key: threadId };
+
+  const isStopped = async () => task.signal?.aborted === true || (await task.stopped?.()) === true;
+
+  const ask = () =>
+    askAgentRun(
+      assistantAgent,
+      scope,
+      {
+        type: 'input',
+        content: task.content,
+        entry: task.entry,
+        ...(task.whenBusy ? { whenBusy: task.whenBusy } : {}),
+      },
+      {
+        model: { provider: key.provider, modelId: key.model },
+        thinkingLevel: initialThinkingLevel(key.provider, key.model, 'autonomous'),
+      },
+      isStopped,
+    );
+
+  const { reply, run, answeredBy } = await whenFree(assistantAgent, scope, ask).finally(() =>
+    task.signal?.removeEventListener('abort', stop),
+  );
 
   return {
     answer: reply.answer,
     artifacts: madeArtifacts(run),
+    answeredBy,
     threadId,
     employeeId: agent?.id ?? null,
     permissions: assistant.permissions,

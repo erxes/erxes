@@ -1,4 +1,6 @@
 import { act } from 'react';
+import { vi } from 'vite-plus/test';
+import { setUpSettings } from './settingsHarness';
 
 export const AT = '2026-12-20T08:00:00.000Z';
 
@@ -150,3 +152,19 @@ export const fill = (field: HTMLInputElement | HTMLTextAreaElement | null, text:
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')?.set?.call(field, text);
     field.dispatchEvent(new Event('input', { bubbles: true }));
   });
+
+/** Answers core's calls with `answer` and loads the employee's page with what it opens lazily, so
+ * a test waits for the page alone. */
+export const setUpEmployeePage = async (answer: (request: Request) => Promise<Response>) => {
+  await setUpSettings();
+  vi.stubGlobal('fetch', answer);
+
+  const { i18n } = await import('~/i18n');
+
+  await Promise.all([
+    import('../agents/AgentPage'),
+    import('../agents/EmployeeDirect'),
+    import('~/modules/chat/EmployeeMessages'),
+    i18n.loadNamespaces(['assistant', 'chat']),
+  ]);
+};

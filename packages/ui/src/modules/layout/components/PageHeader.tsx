@@ -9,7 +9,7 @@ const pageHeaderVariants = cva(
   {
     variants: {
       variant: {
-        default: 'h-10 gap-8 overflow-auto',
+        default: 'h-10 gap-3 overflow-auto',
         // Grows to a second line when the title and actions don't fit on one.
         wrap: 'h-auto min-h-10 flex-wrap gap-x-3 gap-y-1 overflow-visible py-1',
       },
@@ -30,7 +30,7 @@ const PageHeaderRoot = ({
   separatorClassName?: string;
 } & VariantProps<typeof pageHeaderVariants> &
   React.RefAttributes<HTMLDivElement>) => (
-  <div ref={ref} {...props}>
+  <div ref={ref} {...props} className="@container/page-header">
     <header className={cn(pageHeaderVariants({ variant }), className)}>{children}</header>
     <Separator className={cn('w-auto flex-none', separatorClassName)} />
   </div>
@@ -65,8 +65,13 @@ const PageHeaderStart = ({
   </div>
 );
 
+// A narrow page, such as one beside the docked assistant, keeps its actions and drops their hotkeys.
 const PageHeaderEnd = ({ ref, children, className, ...props }: React.ComponentProps<'div'>) => (
-  <div ref={ref} className={cn('flex items-center gap-3', className)} {...props}>
+  <div
+    ref={ref}
+    className={cn('flex items-center gap-3 @max-2xl/page-header:[&_kbd]:hidden', className)}
+    {...props}
+  >
     {children}
   </div>
 );

@@ -7,6 +7,9 @@ export const RUN_STATUSES = ['running', 'waiting', ...FINISHED_RUN_STATUSES] as 
 export const RUN_STEP_STATUSES = ['succeeded', 'failed', 'skipped'] as const;
 
 /** Whether a record may enter an automation again: every time, once, or once a day. */
+/** The longest task an AI step of a workflow holds, in characters. */
+export const AI_GOAL_MAX = 4000;
+
 export const REENTRY_RULES = ['always', 'once', 'daily'] as const;
 
 export const DELAY_UNITS = ['minutes', 'hours', 'days'] as const;

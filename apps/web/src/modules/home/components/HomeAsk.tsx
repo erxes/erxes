@@ -1,4 +1,5 @@
-import { IconUsers } from '@tabler/icons-react';
+import { CHAT_BODY_MAX } from '@erxes/core-contract/chatLimits';
+import { IconLock } from '@tabler/icons-react';
 import { cn, IconTip } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -104,6 +105,7 @@ export const HomeAsk = ({
         model={null}
         agentName={picked?.name ?? null}
         placeholder={picked ? undefined : t('ask.placeholder')}
+        bodyMax={picked ? CHAT_BODY_MAX : undefined}
         busy={false}
         block={noKey ? 'no-key' : null}
         blockShown={false}
@@ -112,15 +114,15 @@ export const HomeAsk = ({
         to={faces}
         onHidePage={() => undefined}
         onSend={onSend}
-        onStop={() => undefined}
+        onStop={() => ''}
       />
       {noKey && <KeyNotice />}
       {/* Holds its line, so a pick moves nothing. */}
       <p className="flex h-4 items-center gap-1.5 text-xs text-muted-foreground">
         {picked && (
           <>
-            <IconUsers aria-hidden className="size-3.5" />
-            {t('ask.shared')}
+            <IconLock aria-hidden className="size-3.5" />
+            {t('ask.private')}
           </>
         )}
       </p>

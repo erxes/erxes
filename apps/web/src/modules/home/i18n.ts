@@ -77,7 +77,8 @@ const en = {
     one: 'Ask {{name}}',
     more: '+{{rest}} in the AI team',
     placeholder: 'Ask anything',
-    shared: 'Your team sees this chat',
+    private: 'Only you see this chat',
+    retry: 'Try again',
   },
   work: {
     needs: 'Needs you',
@@ -89,6 +90,12 @@ const en = {
     hire: 'Hire',
     'needs-explainer': 'When an AI employee has a question or needs sign-off, it pauses here.',
     'recent-heading': 'Recently handled',
+  },
+  inbox: {
+    finished: 'Finished',
+    dismiss: 'Dismiss',
+    'show-all': 'Show all {{count}}',
+    'show-more': 'Show more',
   },
   team: {
     'default-brief': 'Dedicated AI teammate ready to chat or run scheduled routines.',
@@ -170,7 +177,8 @@ const mn: typeof en = {
     one: 'Асуух: {{name}}',
     more: '+{{rest}} AI ажилтан',
     placeholder: 'Юу ч асуугаарай',
-    shared: 'Багийнхан харна',
+    private: 'Энэ чатыг зөвхөн та харна',
+    retry: 'Дахин оролдох',
   },
   work: {
     needs: 'Таныг хүлээж байна',
@@ -182,6 +190,12 @@ const mn: typeof en = {
     hire: 'Ажилд авах',
     'needs-explainer': 'AI ажилтанд асуулт гарах эсвэл баталгаажуулалт хэрэгтэй үед энд зогсдог.',
     'recent-heading': 'Сүүлд гүйцэтгэсэн',
+  },
+  inbox: {
+    finished: 'Дууссан',
+    dismiss: 'Хаах',
+    'show-all': 'Бүгдийг харах ({{count}})',
+    'show-more': 'Цааш нь харах',
   },
   team: {
     'default-brief': 'Чатлах эсвэл тогтмол ажил гүйцэтгэхэд бэлэн AI ажилтан.',

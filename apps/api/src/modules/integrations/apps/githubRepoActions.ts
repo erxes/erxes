@@ -27,6 +27,7 @@ const Repository = z.object({
 
 export const getRepository = appAction<GithubKeys, Repo>({
   key: 'get_repository',
+  reads: true,
   label: 'Get a repository',
   description: 'Read a repository’s description, default branch and counts',
   fields: REPO_FIELDS,
@@ -75,6 +76,7 @@ const License = z.object({
 
 export const getLicense = appAction<GithubKeys, Repo>({
   key: 'get_license',
+  reads: true,
   label: 'Get the license of a repository',
   description: 'Which license the repository’s license file holds',
   fields: REPO_FIELDS,
@@ -120,6 +122,7 @@ const Profile = z.object({
 
 export const getCommunityProfile = appAction<GithubKeys, Repo>({
   key: 'get_community_profile',
+  reads: true,
   label: 'Get the community profile of a repository',
   description: 'How complete its README, license, contributing guide and templates are',
   fields: REPO_FIELDS,
@@ -176,6 +179,7 @@ const trafficOf = async (keys: GithubKeys, input: Repo, path: string) =>
 
 export const listPopularPaths = appAction<GithubKeys, Repo>({
   key: 'list_popular_paths',
+  reads: true,
   label: 'List the most viewed pages of a repository',
   description: `The top 10 pages over the last 14 days; ${PUSH_ACCESS}`,
   fields: REPO_FIELDS,
@@ -197,6 +201,7 @@ export const listPopularPaths = appAction<GithubKeys, Repo>({
 
 export const listReferrers = appAction<GithubKeys, Repo>({
   key: 'list_referrers',
+  reads: true,
   label: 'List the top referrers of a repository',
   description: `The top 10 sites sending visitors over the last 14 days; ${PUSH_ACCESS}`,
   fields: REPO_FIELDS,

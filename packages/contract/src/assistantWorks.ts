@@ -1,8 +1,9 @@
 import { AGENT_ESCALATION_STATUSES, ASSISTANT_WORK_STATUSES } from '@erxes/core-db/assistantEnums';
+import { ChangeEffect, ChangeFacts } from './assistantChanges';
 import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { CursorQuery, cursorPageOf, Id, isoDate } from './common';
+import { CursorQuery, cursorPageOf, Id, isoDate, QueryBoolean } from './common';
 import { COMMON_ERRORS } from './errors';
 import { PermissionAction } from './roles';
 import { TimelineTarget } from './timelines';
@@ -11,6 +12,8 @@ export const AssistantWorkQuestion = z.object({
   text: z.string().trim().min(1).max(500),
   options: z.array(z.string().trim().min(1).max(80)).min(2).max(4),
   permission: PermissionAction.optional(),
+  /** It asks to approve a change: the first option approves it, the second always, the last declines. */
+  approval: z.object({ changeId: Id, effect: ChangeEffect, facts: ChangeFacts }).optional(),
 });
 
 /**
@@ -48,6 +51,8 @@ export const AssistantWork = z.object({
   denied: z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) }).nullable(),
   agentId: Id,
   askedBy: Id,
+  /** What the AI employee did is there: `assistant.changes` lists what its giver can undo. */
+  threadId: Id,
   answeredBy: Id.nullable(),
   /** The member who gave it may ask who holds the permission it was refused for them. */
   canEscalate: z.boolean(),
@@ -73,11 +78,30 @@ const WorkStatusList = z
   .transform((value) => value.split(',').map((status) => status.trim()))
   .pipe(z.array(z.enum(ASSISTANT_WORK_STATUSES)));
 
-export const GivenWorksQuery = CursorQuery.extend({ status: WorkStatusList.optional() });
+export const GivenWorksQuery = CursorQuery.extend({
+  status: WorkStatusList.optional(),
+  inbox: QueryBoolean.optional(),
+});
 
 export type GivenWorksQuery = z.infer<typeof GivenWorksQuery>;
 
 const RecordRef = z.object({ recordType: TimelineTarget, recordId: Id });
+
+export const GiveWorkInput = RecordRef.extend({
+  agentId: Id,
+  note: z.string().trim().min(1).max(2000),
+});
+
+export type GiveWorkInput = z.infer<typeof GiveWorkInput>;
+
+export const AnswerWorkInput = z.object({
+  id: Id,
+  option: z.string().trim().min(1).max(2000),
+  /** The change the question they saw asks to approve. */
+  changeId: Id.optional(),
+});
+
+export type AnswerWorkInput = z.infer<typeof AnswerWorkInput>;
 
 const base = oc.errors(COMMON_ERRORS);
 
@@ -88,10 +112,20 @@ export const assistantWorksContract = {
       path: '/assistant/works/given',
       summary: 'What AI employees do for the member',
       description:
-        "Every work the caller gave an AI employee by assigning it a record, latest change first: what waits for an answer, what runs and what ended, each with the record's name and link. Only the caller's own. status keeps the works in one of the statuses given, separated by commas",
+        "Every work the caller gave an AI employee by assigning it a record, latest change first: what waits for an answer, what runs and what ended, each with the record's name and link. Only the caller's own. status keeps the works in one of the statuses given, separated by commas; inbox leaves out those the caller reviewed or snoozed",
     })
     .input(GivenWorksQuery)
     .output(cursorPageOf(AssistantWorkGiven)),
+  give: base
+    .route({
+      method: 'POST',
+      path: '/assistant/works',
+      summary: 'Give an AI employee work on a record',
+      description:
+        'The AI employee (agentId, its team member id) works on what the note asks, on a customer, company or plugin record the caller sees; they hear when it needs them or ends. 403 NOT_ALLOWED when the record has other work going on',
+    })
+    .input(GiveWorkInput)
+    .output(AssistantWork),
   get: base
     .route({
       method: 'GET',
@@ -108,9 +142,39 @@ export const assistantWorksContract = {
       path: '/assistant/works/{id}/answer',
       summary: 'Answer an AI employee',
       description:
-        "Pick one of the options of its question. Members whose role allows the question's permission answer; the work goes on with their rights",
+        "Pick one of the options of its question, or answer in your own words. Members whose role allows the question's permission answer; the work goes on with their rights. A question that asks to approve a change takes its `changeId`: 403 NOT_ALLOWED when the work asks something else by now, or the change is still being made",
     })
-    .input(z.object({ id: Id, option: z.string().trim().min(1).max(80) }))
+    .input(AnswerWorkInput)
+    .output(AssistantWork),
+  review: base
+    .route({
+      method: 'POST',
+      path: '/assistant/works/{id}/review',
+      summary: 'Accept or dismiss a work that ended',
+      description:
+        'Takes a work the caller gave out of their inbox, once it ended. 403 NOT_ALLOWED while it goes on',
+    })
+    .input(z.object({ id: Id }))
+    .output(AssistantWork),
+  snooze: base
+    .route({
+      method: 'POST',
+      path: '/assistant/works/{id}/snooze',
+      summary: 'Snooze a work',
+      description:
+        'Takes a work the caller gave out of their inbox until then, when they are told of it again; sooner when the work changes. 400 INVALID_INPUT for a time that passed',
+    })
+    .input(z.object({ id: Id, until: z.iso.datetime() }))
+    .output(AssistantWork),
+  redo: base
+    .route({
+      method: 'POST',
+      path: '/assistant/works/{id}/redo',
+      summary: 'Send a work back',
+      description:
+        'The AI employee goes on with a work the caller gave, once it ended, with what the note says to do differently. 403 NOT_ALLOWED while it goes on, or when the record has other work going on',
+    })
+    .input(z.object({ id: Id, note: z.string().trim().min(1).max(2000).optional() }))
     .output(AssistantWork),
   stop: base
     .route({

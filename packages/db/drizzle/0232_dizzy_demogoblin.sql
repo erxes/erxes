@@ -1,0 +1,1 @@
+ALTER TABLE "core_assistant_threads" ADD COLUMN "stopped_at" timestamp with time zone;
