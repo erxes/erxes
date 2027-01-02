@@ -17,6 +17,10 @@ const Inbox = z.object({
 /** When a waiting message is read: after the reply's current step, or once the reply ends. */
 export type WhenBusy = 'steer' | 'followUp';
 
+/** What the press that sends a message asks for: Ctrl or ⌘ makes it wait for the reply's end. */
+export const whenOf = (press: { ctrlKey: boolean; metaKey: boolean }): WhenBusy =>
+  press.ctrlKey || press.metaKey ? 'followUp' : 'steer';
+
 export interface WaitingMessage {
   /** Its id to take it back by; null while it is on its way to the server. */
   id: number | null;

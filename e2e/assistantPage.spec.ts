@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { ask, connectFakeModel, openChats } from './assistantPanel';
+import { ask, connectFakeModel, openAssistant, openChats } from './assistantPanel';
 import { expect, expectAccessible, test, unique } from './fixtures';
 
 test.beforeEach(connectFakeModel);
@@ -99,4 +99,32 @@ test('a chat is renamed in its header and deleted from its row, leaving a new ch
   await expect(
     main.getByRole('heading', { name: /^Good (morning|afternoon|evening)/ }),
   ).toBeVisible();
+});
+
+test('one button sends, steers the reply being written and stops it', async ({ page }) => {
+  const panel = await openAssistant(page);
+  const box = panel.getByRole('textbox', { name: 'Message' });
+  const send = panel.getByRole('button', { name: 'Send', exact: true });
+  const stop = panel.getByRole('button', { name: 'Stop', exact: true });
+
+  await box.fill('Plan the launch week');
+  await send.click();
+  await expect(stop).toBeVisible();
+  await expect(send).toBeHidden();
+
+  await box.fill('Hello there');
+  await expect(stop).toBeHidden();
+  await expectAccessible(page);
+
+  // Its second click lands on Stop, which takes Send's place, and stops nothing.
+  await send.dblclick();
+  await expect(panel.getByText('It reads this after its current step')).toBeVisible();
+  await expect(stop).toBeVisible();
+  await expect(panel.getByText('Hello! How can I help?')).toBeVisible({ timeout: 20_000 });
+  await expect(panel.getByText('Launch week is planned.')).toBeVisible();
+
+  await ask(panel, 'Plan the launch week again');
+  await stop.click();
+  await expect(stop).toBeHidden();
+  await expect(send).toBeDisabled();
 });

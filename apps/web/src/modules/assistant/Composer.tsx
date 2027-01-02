@@ -16,13 +16,13 @@ import { ModelPicker } from './ModelPicker';
 import { PageContextChip } from './PageContextChip';
 import { PickButton } from './PickButton';
 import { useManagedAi } from './providers';
-import { SendButtons } from './SendButtons';
+import { SendButton } from './SendButton';
 import type { Attachments } from './useAttachments';
 import { useComposerMentions } from './useComposerMentions';
 import type { ModelRunState } from './useModelRun';
 import { useFileDrop } from './useFileDrop';
 import { usePagePicker } from './usePagePicker';
-import type { WhenBusy } from './waitingMessages';
+import { type WhenBusy, whenOf } from './waitingMessages';
 
 export type ComposerBlock = 'no-key' | null;
 
@@ -71,10 +71,10 @@ const useDraft = (
   const { files } = attachments;
   const { selections } = picker;
   const settled = !attachments.uploading && !picker.capturing;
-  const hasContent = text.trim().length > 0 || files.length > 0 || selections.length > 0;
   const message = text.trim();
+  const empty = !message && !files.length && !selections.length;
   const over = withRecordLinks(message, mentions.inText(message)).length - bodyMax;
-  const ready = canSend && settled && hasContent && over <= 0;
+  const ready = canSend && settled && !empty && over <= 0;
 
   const send = (when: WhenBusy) => {
     if (!ready) return;
@@ -91,7 +91,19 @@ const useDraft = (
     if (words) setText((typed) => [words, typed].filter(Boolean).join('\n\n'));
   };
 
-  return { text, setText, textarea, mentions, attachments, picker, over, ready, send, restore };
+  return {
+    text,
+    setText,
+    textarea,
+    mentions,
+    attachments,
+    picker,
+    over,
+    empty,
+    ready,
+    send,
+    restore,
+  };
 };
 
 const composerKey = (
@@ -104,7 +116,7 @@ const composerKey = (
     stop();
   } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
     event.preventDefault();
-    send(event.altKey ? 'followUp' : 'steer');
+    send(whenOf(event));
   }
 };
 
@@ -226,7 +238,7 @@ export const Composer = ({
         {to}
         <span className="flex-1" />
         {model && agentName === null && !locked && <ModelPicker state={model} disabled={busy} />}
-        <SendButtons busy={busy} ready={draft.ready} onSend={draft.send} onStop={stop} />
+        <SendButton busy={busy} draft={draft} onStop={stop} />
       </div>
     </form>
   );
