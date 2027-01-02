@@ -1,0 +1,10 @@
+# `vp run check` holds the code rules. DeepSource reads what it doesn't: secrets and Dockerfiles.
+version = 1
+
+test_patterns = ["**/__tests__/**", "**/*.test.*", "e2e/**"]
+
+[[analyzers]]
+name = "secrets"
+
+[[analyzers]]
+name = "docker"
