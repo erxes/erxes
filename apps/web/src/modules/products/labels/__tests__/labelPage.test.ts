@@ -146,3 +146,12 @@ describe('label pages', () => {
     expect(text).toContain('<img src=x> & "co"');
   });
 });
+
+it('uses the remaining width for a photo only when a short label can fit it beside the bars', () => {
+  const short = { style: 'image', heightMm: 10 } as const;
+  const fits = draw([label()], { ...short, widthMm: 44.75 });
+  const narrow = draw([label()], { ...short, widthMm: 44.5 });
+  expect(fits.images).toHaveLength(1);
+  expect(narrow.images).toHaveLength(0);
+  expect(narrow.text).toContain('4006381333931');
+});
