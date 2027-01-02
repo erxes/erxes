@@ -46,10 +46,13 @@ export const textOf = (view: ConversationView) => {
     : '';
 };
 
-/** No run is going, and the member's last message has its answer. */
+/** No run is going, and the member's last message has its answer; a summary may follow it. */
 const settled = (view: ConversationView) =>
   liveOf(view)?.run === undefined &&
-  messagesOf(view).findLast((message) => message.role !== 'system')?.role !== 'user';
+  view.entries
+    .filter((entry) => entry.head === undefined)
+    .flatMap((entry) => entry.model ?? [])
+    .findLast((message) => message.role !== 'system')?.role !== 'user';
 
 /** The calls the model made to `tool`, with their arguments. */
 export const callsTo = (view: ConversationView, tool: string) =>

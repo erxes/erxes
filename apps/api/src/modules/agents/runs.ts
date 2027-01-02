@@ -196,7 +196,9 @@ export const usageOf = (entries: readonly EntryRecord[]): RunUsage => {
   };
 };
 
-const isInput = (entry: EntryRecord) => entry.model?.[0]?.role === 'user';
+/** A summary of older messages also reads as the user's, but sets the conversation's `head`. */
+const isInput = (entry: EntryRecord) =>
+  entry.head === undefined && entry.model?.[0]?.role === 'user';
 
 /**
  * Refuses searchApi and callApi once `FAILURES_MAX` calls of the run failed, so the agent hands

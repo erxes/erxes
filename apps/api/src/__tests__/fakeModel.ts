@@ -63,9 +63,17 @@ export const textOf = (content: ChatRequest['messages'][number]['content']) =>
 const isTitleRequest = (request: ChatRequest) =>
   request.messages.some((message) => textOf(message.content).includes('short title'));
 
-/** The new time sent when a minute passes during a reply, which would come after a tool's result. */
-const isClockUpdate = (message: ChatRequest['messages'][number]) =>
-  textOf(message.content).startsWith('Updated system prompt section "clock"');
+/**
+ * The new time sent when a minute passes during a reply, which would come after a tool's result.
+ * One that also tells of another section stays.
+ */
+const isClockUpdate = (message: ChatRequest['messages'][number]) => {
+  const sections = textOf(message.content).match(
+    /^(Updated|Removed) system prompt section "\w+"/gm,
+  );
+
+  return sections?.length === 1 && sections[0].endsWith('"clock"');
+};
 
 export const firstWords: Titles = (prompt) =>
   prompt
@@ -96,6 +104,14 @@ export const systemOf = (request: ChatRequest) =>
     .filter((message) => message.role === 'system')
     .map((message) => textOf(message.content))
     .join('\n');
+
+export const isSummaryRequest = (request: ChatRequest) =>
+  systemOf(request).includes('context summarization');
+
+/** Messages that are together more than the recent tokens a summary keeps word for word. */
+export const LONG_REPORTS = ['North', 'East', 'South', 'West'].map(
+  (side) => `${side}: ${'stock report line '.repeat(1600)}`,
+);
 
 const toolResultsSinceQuestion = (request: ChatRequest) =>
   request.messages
