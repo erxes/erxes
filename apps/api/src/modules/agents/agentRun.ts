@@ -5,6 +5,7 @@ import { fail } from '~/http/errors';
 import { fixedWindow } from '~/http/rateLimit';
 import type { Agent, AgentScope } from './agent';
 import { runEntries, shownBlocks } from './blocks';
+import { compactionFor } from './compaction';
 import { withHarness } from './host';
 import { handOffOf, modelOf, replyOf, runFailureText } from './runs';
 
@@ -27,9 +28,9 @@ const countRun = async (orgId: string) => {
 type Root = Awaited<ReturnType<Harness['root']>>;
 
 /**
- * Opens the root conversation for a run, counted (`countRun`), applies `change` to its agent
- * and hands it to `use` while the Harness is open. Rejects with `StorageBusy` while another
- * server runs the conversation.
+ * Opens the root conversation for a run, counted (`countRun`), applies `change` and its model's
+ * compaction to its agent, and hands it to `use` while the Harness is open. Rejects with
+ * `StorageBusy` while another server runs the conversation.
  */
 const inRoot = async <T>(
   agent: Agent,
@@ -39,10 +40,15 @@ const inRoot = async <T>(
 ) => {
   await countRun(scope.orgId);
 
-  return withHarness(agent, scope, async (harness) => {
+  return withHarness(agent, scope, async (harness, models) => {
     const root = await harness.root(BACKGROUND_CONTEXT);
 
-    if (change) await root.configure(change, BACKGROUND_CONTEXT);
+    const model = change?.model ?? (await root.agent(BACKGROUND_CONTEXT)).model;
+
+    await root.configure(
+      { ...change, compaction: compactionFor(models, model) },
+      BACKGROUND_CONTEXT,
+    );
 
     return use(root);
   });

@@ -1,4 +1,5 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
+import type { Models } from '@earendil-works/pi-ai';
 import {
   configure,
   createRegistry,
@@ -23,6 +24,7 @@ const log = logger.child({ component: 'agents' });
 
 interface Running {
   harness: Harness;
+  models: Models;
   holds: number;
   watchers: number;
   idle?: NodeJS.Timeout;
@@ -90,7 +92,7 @@ export const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) =
         await root.configure({ maxTurns: null }, BACKGROUND_CONTEXT);
     }
 
-    return { harness, shouldReopen: setup.shouldReopen };
+    return { harness, models: setup.models, shouldReopen: setup.shouldReopen };
   } catch (error) {
     await storage.close(BACKGROUND_CONTEXT).catch(() => undefined);
     throw error;
@@ -143,9 +145,10 @@ const closeWhenIdle = (storageKey: string, entry: Running) => {
 };
 
 const start = (agent: Agent, scope: AgentScope, storageKey: string) => {
-  const started = open(agent, scope, false).then(({ harness, shouldReopen }) => {
+  const started = open(agent, scope, false).then(({ harness, models, shouldReopen }) => {
     const entry: Running = {
       harness,
+      models,
       holds: 0,
       watchers: 0,
       ...(shouldReopen ? { shouldReopen } : {}),
@@ -220,6 +223,7 @@ const hold = (storageKey: string, entry: Running, kind: 'holds' | 'watchers') =>
 
   return {
     harness: entry.harness,
+    models: entry.models,
     release: () => {
       entry[kind] -= 1;
       settle(storageKey, entry);
@@ -255,19 +259,19 @@ export const holdHere = async (agent: Agent, scope: AgentScope) => {
 export const watchHold = (agent: Agent, scope: AgentScope) => acquire(agent, scope, 'watchers');
 
 /**
- * Runs `fn` with the conversation's Harness on this server, opening it when no server runs it.
- * Rejects with `StorageBusy` while another server does. The Harness stays open while `fn` runs,
- * and closes once nothing uses or runs it for a minute.
+ * Runs `fn` with the conversation's Harness and its models on this server, opening it when no
+ * server runs it. Rejects with `StorageBusy` while another server does. The Harness stays open
+ * while `fn` runs, and closes once nothing uses or runs it for a minute.
  */
 export const withHarness = async <T>(
   agent: Agent,
   scope: AgentScope,
-  fn: (harness: Harness) => Promise<T>,
+  fn: (harness: Harness, models: Models) => Promise<T>,
 ) => {
   const held = await acquire(agent, scope, 'holds');
 
   try {
-    return await fn(held.harness);
+    return await fn(held.harness, held.models);
   } finally {
     held.release();
   }
