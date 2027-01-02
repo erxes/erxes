@@ -5,7 +5,8 @@ import { defineIntegration, GatewayError } from '@erxes/plugin-sdk/integrations'
  * Development and tests: nothing leaves the server. Core's `test-pay` sets
  * `testPaid` on the invoice; `testCheckFails` makes checks fail, as an
  * unreachable gateway does; `testPaymentIds` offers candidate payments, as
- * transfers matching on a bank statement do; `testRefundFails` makes refunds fail.
+ * transfers matching on a bank statement do; `testRefundFails` makes refunds fail;
+ * `testRefundPending` leaves them pending, with ids `refundStatus` reads their end from.
  */
 export const test = defineIntegration({
   key: 'test',
@@ -48,7 +49,18 @@ export const test = defineIntegration({
       if (state.testRefundFails === true)
         throw new GatewayError('The test gateway refused the refund');
 
+      if (typeof state.testRefundPending === 'string')
+        return { refundId: state.testRefundPending, pending: true };
+
       return { refundId: `refund_${paymentId}_${amount}` };
+    },
+    async refundStatus(_client, refundId) {
+      if (refundId === 'refund_unreachable')
+        throw new GatewayError('The test gateway is unreachable');
+
+      if (refundId === 'refund_succeeded') return 'succeeded';
+
+      return refundId === 'refund_failed' ? 'failed' : 'pending';
     },
   },
 });

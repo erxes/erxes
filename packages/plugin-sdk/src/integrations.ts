@@ -78,4 +78,6 @@ export {
   type GatewayInvoice,
   type PaymentCheck,
   type RefundInput,
+  type RefundResult,
+  type RefundStatus,
 } from './integrations/types';

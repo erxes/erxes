@@ -1,4 +1,4 @@
-import type { Invoice } from '@erxes/core-contract';
+import type { Invoice, Refund } from '@erxes/core-contract';
 import { IconReceiptRefund } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -17,14 +17,14 @@ import {
   useMoney,
   useToast,
 } from 'erxes-ui';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan } from '~/modules/auth/session';
 import { EbarimtReceipts } from './EbarimtReceipts';
 import { useIntegrationText } from '../integrations/IntegrationStatusBadge';
-import { STATUS_BADGE } from './invoiceStatus';
+import { REFUND_BADGE, STATUS_BADGE } from './invoiceStatus';
 
 const GatewayName = ({ gatewayKey }: { gatewayKey: string }) => {
   const listed = useQuery(orpc.integrations.list.queryOptions());
@@ -34,10 +34,68 @@ const GatewayName = ({ gatewayKey }: { gatewayKey: string }) => {
   return integration ? textOf(integration).name : gatewayKey;
 };
 
-const Refunds = ({ invoice }: { invoice: Invoice }) => {
+/** How often an open invoice asks again while the gateway hasn't finished one of its refunds. */
+const PENDING_POLL_MS = 10_000;
+
+const anyPending = (refunds?: { data: Refund[] }) =>
+  refunds?.data.some((item) => item.status === 'pending') ?? false;
+
+const useRefunds = (id: string) =>
+  useQuery(
+    orpc.payments.refunds.queryOptions({
+      input: { id },
+      refetchInterval: (query) =>
+        anyPending(query.state.data) || query.state.status === 'error' ? PENDING_POLL_MS : false,
+    }),
+  );
+
+/**
+ * The invoice as it stands now, not as the list showed it: asked again while a refund is
+ * pending, once more after the last one ended (or when the first refunds load finds none
+ * pending), and again while the last ask failed, so its refundable amount follows.
+ */
+const useCurrentInvoice = (opened: Invoice, refunds: ReturnType<typeof useRefunds>) => {
+  const client = useQueryClient();
+  const pending = anyPending(refunds.data);
+  const loaded = refunds.isSuccess;
+  // Until the refunds load, a refund may have been pending when the invoice was read.
+  const wasPending = useRef(true);
+
+  const current = useQuery(
+    orpc.payments.getInvoice.queryOptions({
+      input: { id: opened.id },
+      placeholderData: opened,
+      refetchInterval: (query) =>
+        pending || query.state.status === 'error' ? PENDING_POLL_MS : false,
+    }),
+  );
+
+  // A request already on its way may have read the invoice before the refund ended: drop it
+  // and ask again, so the amount the refund held comes back.
+  useEffect(() => {
+    if (!loaded) return;
+
+    if (wasPending.current && !pending) {
+      const queryKey = orpc.payments.getInvoice.queryKey({ input: { id: opened.id } });
+
+      void client.cancelQueries({ queryKey }).then(() => client.refetchQueries({ queryKey }));
+    }
+
+    wasPending.current = pending;
+  }, [client, loaded, opened.id, pending]);
+
+  return current;
+};
+
+const Refunds = ({
+  invoice,
+  refunds,
+}: {
+  invoice: Invoice;
+  refunds: ReturnType<typeof useRefunds>;
+}) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const money = useMoney();
-  const refunds = useQuery(orpc.payments.refunds.queryOptions({ input: { id: invoice.id } }));
 
   return (
     <QueryState query={refunds} isEmpty={({ data }) => !data.length}>
@@ -45,7 +103,7 @@ const Refunds = ({ invoice }: { invoice: Invoice }) => {
         <ul className="divide-y rounded-lg border text-sm">
           {data.map((item) => (
             <li key={item.id} className="flex items-center gap-2 p-2">
-              <Badge variant={item.status === 'succeeded' ? 'success' : 'destructive'}>
+              <Badge variant={REFUND_BADGE[item.status]}>
                 {t(`refund-status.${item.status}`, item.status)}
               </Badge>
               <span className="font-medium">{money(item.amount, invoice.currency)}</span>
@@ -92,10 +150,15 @@ const useRefund = (invoice: Invoice, onDone: () => void) => {
           return;
         }
 
+        const amount = money(refund.amount, invoice.currency);
+
         toast({
-          title: t('refunded', 'Refunded {{amount}}', {
-            amount: money(refund.amount, invoice.currency),
-          }),
+          title:
+            refund.status === 'pending'
+              ? t('refund-pending', 'The gateway is still processing the refund of {{amount}}', {
+                  amount,
+                })
+              : t('refunded', 'Refunded {{amount}}', { amount }),
         });
         onDone();
       },
@@ -196,10 +259,19 @@ const RefundForm = ({ invoice, onDone }: { invoice: Invoice; onDone: () => void 
 };
 
 /** One invoice: what was paid, its metadata and refunds, and a refund form for those allowed. */
-export const InvoiceDetails = ({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) => {
+export const InvoiceDetails = ({
+  invoice: opened,
+  onClose,
+}: {
+  invoice: Invoice;
+  onClose: () => void;
+}) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const can = useCan();
   const money = useMoney();
+  const refunds = useRefunds(opened.id);
+  const current = useCurrentInvoice(opened, refunds);
+  const invoice = current.data ?? opened;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -238,12 +310,19 @@ export const InvoiceDetails = ({ invoice, onClose }: { invoice: Invoice; onClose
             </Badge>
           </dd>
         </dl>
+        {current.isError && (
+          <p role="alert" className="text-xs text-destructive-text">
+            {t('invoice-stale', 'Could not refresh this invoice: {{error}}', {
+              error: messageOf(current.error),
+            })}
+          </p>
+        )}
         {Object.keys(invoice.metadata).length > 0 && (
           <pre className="max-h-32 overflow-auto rounded bg-muted p-2 text-xs">
             {JSON.stringify(invoice.metadata, null, 2)}
           </pre>
         )}
-        <Refunds invoice={invoice} />
+        <Refunds invoice={invoice} refunds={refunds} />
         {can('ebarimt.view') && <EbarimtReceipts invoice={invoice} />}
         {can('payments.refund') && invoice.refundable.amount > 0 && (
           <RefundForm invoice={invoice} onDone={onClose} />

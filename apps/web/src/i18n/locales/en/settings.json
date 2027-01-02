@@ -1009,6 +1009,7 @@
     "change-currency": "Change",
     "refund-refused": "The gateway refused the refund",
     "refunded": "Refunded {{amount}}",
+    "refund-pending": "The gateway is still processing the refund of {{amount}}",
     "refund-failed": "Could not refund",
     "amount": "Amount",
     "paid": "Paid",
@@ -1031,6 +1032,7 @@
     "refund-manual": "Already paid back outside erxes (record only)",
     "refund-full-only": "This gateway refunds whole payments only. Refund part of it outside erxes and record it.",
     "refund-confirm": "Refund {{amount}}",
+    "invoice-stale": "Could not refresh this invoice: {{error}}",
     "save-failed": "Could not save",
     "default-gateway-description": "Invoices from core and every plugin go through the default, unless they name a gateway or it doesn’t take their currency.",
     "add": "Connect a gateway",
@@ -1051,6 +1053,7 @@
       "failed": "Failed"
     },
     "refund-status": {
+      "pending": "Pending",
       "succeeded": "Succeeded",
       "failed": "Failed"
     },
