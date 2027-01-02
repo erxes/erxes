@@ -12,7 +12,15 @@ import {
   userPartsOf,
 } from './assistantChat';
 import { adminDb, useTestDatabase } from './db';
-import { connectProvider, fakeModel, inSteps, systemOf, userTextOf } from './fakeModel';
+import {
+  connectProvider,
+  fakeModel,
+  inSteps,
+  isSummaryRequest,
+  LONG_REPORTS,
+  systemOf,
+  userTextOf,
+} from './fakeModel';
 import { settle } from './settle';
 import { type CoreClient, useTwoOrgs } from './support';
 import { teamAgent } from './teamAgent';
@@ -198,6 +206,34 @@ describe('a chat the team shares with an AI employee', { timeout: 120_000 }, () 
     // Two replies each, and the title of the chat the owner started.
     await expect.poll(() => repliesTo(t.ids.owner)).toBe(3);
     expect(await repliesTo(t.ids.member)).toBe(2);
+  });
+
+  it('counts a summary for the member whose message started it, not one who writes meanwhile', async () => {
+    model.script((request) =>
+      isSummaryRequest(request)
+        ? { text: 'Stock so far.', delayMs: 1500, tokens: { prompt: 777, completion: 7 } }
+        : {
+            text: 'Noted.',
+            tokens: {
+              prompt: userTextOf(request)?.includes('West: ') ? 130_000 : 1000,
+              completion: 5,
+            },
+          },
+    );
+
+    const { threadId } = await start(t.owner(), 'Here is our stock');
+
+    for (const report of [...LONG_REPORTS, 'Go on']) await go(t.owner(), threadId, report);
+
+    await go(t.member(), threadId, 'Thanks');
+
+    const summaries = () =>
+      adminDb()
+        .select({ userId: aiUsage.userId })
+        .from(aiUsage)
+        .where(and(eq(aiUsage.conversation, threadId), eq(aiUsage.inputTokens, 777)));
+
+    await expect.poll(summaries, { timeout: 10_000 }).toEqual([{ userId: t.ids.owner }]);
   });
 
   it('goes on after the last sender left, for the one who writes next', async () => {

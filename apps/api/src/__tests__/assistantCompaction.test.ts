@@ -5,10 +5,8 @@ import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { chat, follow, textOf, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
 import { useErxesGateway } from './erxesGateway';
-import { type ChatRequest, systemOf, textOf as contentOf } from './fakeModel';
+import { type ChatRequest, isSummaryRequest, LONG_REPORTS, textOf as contentOf } from './fakeModel';
 import { useTwoOrgs } from './support';
-
-const isSummary = (request: ChatRequest) => systemOf(request).includes('context summarization');
 
 /** The summary is in the conversation, so the next request sends it. */
 const isSummarised = (view: ConversationView) =>
@@ -16,11 +14,6 @@ const isSummarised = (view: ConversationView) =>
 
 const sentText = (request: ChatRequest | undefined) =>
   request?.messages.map((message) => contentOf(message.content)).join('\n') ?? '';
-
-/** Together more than the recent tokens a summary keeps word for word. */
-const REPORTS = ['North', 'East', 'South', 'West'].map(
-  (side) => `${side}: ${'stock report line '.repeat(1600)}`,
-);
 
 describe('a long assistant chat', () => {
   useTestDatabase();
@@ -47,14 +40,14 @@ describe('a long assistant chat', () => {
     const before = gateway.chats().length;
 
     gateway.script((request) =>
-      isSummary(request)
+      isSummaryRequest(request)
         ? { text: 'They asked about the blue warehouse.', tokens: { prompt: 777, completion: 7 } }
         : { text: 'Noted', tokens: { prompt, completion: 10 } },
     );
 
     const { threadId } = await say('Look at the blue warehouse');
 
-    for (const report of REPORTS) await say(report, threadId);
+    for (const report of LONG_REPORTS) await say(report, threadId);
 
     if (prompt > 128_000) await follow(t.member(), threadId, isSummarised);
 
@@ -64,12 +57,12 @@ describe('a long assistant chat', () => {
 
     return {
       threadId,
-      summaries: gateway.chats().slice(before).filter(isSummary).length,
+      summaries: gateway.chats().slice(before).filter(isSummaryRequest).length,
       last: sentText(
         gateway
           .chats()
           .slice(before)
-          .findLast((request) => !isSummary(request)),
+          .findLast((request) => !isSummaryRequest(request)),
       ),
     };
   };

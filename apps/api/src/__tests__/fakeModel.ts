@@ -105,6 +105,14 @@ export const systemOf = (request: ChatRequest) =>
     .map((message) => textOf(message.content))
     .join('\n');
 
+export const isSummaryRequest = (request: ChatRequest) =>
+  systemOf(request).includes('context summarization');
+
+/** Messages that are together more than the recent tokens a summary keeps word for word. */
+export const LONG_REPORTS = ['North', 'East', 'South', 'West'].map(
+  (side) => `${side}: ${'stock report line '.repeat(1600)}`,
+);
+
 const toolResultsSinceQuestion = (request: ChatRequest) =>
   request.messages
     .slice(request.messages.findLastIndex((message) => message.role === 'user') + 1)

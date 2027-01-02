@@ -110,7 +110,7 @@ export const recordUsage = async ({ orgId, key }: AgentScope, usedBy: UsedBy, re
   });
 };
 
-const recorder = (scope: AgentScope, usedBy: UsedByNow) => async (message: AssistantMessage) => {
+const record = async (scope: AgentScope, usedBy: UsedByNow, message: AssistantMessage) => {
   try {
     await recordUsage(scope, await usedByNow(usedBy), message);
   } catch (error) {
@@ -119,21 +119,22 @@ const recorder = (scope: AgentScope, usedBy: UsedByNow) => async (message: Assis
 };
 
 export const usageHook = (scope: AgentScope, usedBy: UsedByNow) =>
-  hook(GenerationTask, { afterResponse: recorder(scope, usedBy) });
+  hook(GenerationTask, { afterResponse: (message) => record(scope, usedBy, message) });
 
 /**
  * `models` with the tokens of a long conversation's summaries recorded too. The harness asks for
  * them with `completeSimple`, outside the replies `usageHook` sees.
  */
 export const withSummaryUsage = (models: Models, scope: AgentScope, usedBy: UsedByNow): Models => {
-  const record = recorder(scope, usedBy);
   const completeSimple = models.completeSimple.bind(models);
 
   return Object.assign(models, {
     completeSimple: async (...request: Parameters<typeof completeSimple>) => {
+      // Another member may write in a shared chat before the summary is done.
+      const askedBy = await usedByNow(usedBy);
       const message = await completeSimple(...request);
 
-      await record(message);
+      await record(scope, askedBy, message);
 
       return message;
     },
