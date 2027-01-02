@@ -154,7 +154,7 @@ export const storepay = defineIntegration({
       });
 
       if (answer.status !== 'Success')
-        throw new GatewayError(`StorePay kept the loan: ${why(answer)}`);
+        throw new GatewayError(`StorePay kept the loan: ${why(answer)}`, 400);
 
       return { refundId: null };
     },

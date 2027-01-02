@@ -9,7 +9,6 @@ import {
   fromAmountInput,
   Input,
   Label,
-  RelativeDateDisplay,
   Spinner,
   Switch,
   Textarea,
@@ -19,12 +18,12 @@ import {
 } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { QueryState } from '~/components/QueryState';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan } from '~/modules/auth/session';
 import { EbarimtReceipts } from './EbarimtReceipts';
 import { useIntegrationText } from '../integrations/IntegrationStatusBadge';
 import { STATUS_BADGE } from './invoiceStatus';
+import { InvoiceRefunds } from './InvoiceRefunds';
 
 const GatewayName = ({ gatewayKey }: { gatewayKey: string }) => {
   const listed = useQuery(orpc.integrations.list.queryOptions());
@@ -32,43 +31,6 @@ const GatewayName = ({ gatewayKey }: { gatewayKey: string }) => {
   const integration = listed.data?.data.find((item) => item.key === gatewayKey);
 
   return integration ? textOf(integration).name : gatewayKey;
-};
-
-const Refunds = ({ invoice }: { invoice: Invoice }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'payments' });
-  const money = useMoney();
-  const refunds = useQuery(orpc.payments.refunds.queryOptions({ input: { id: invoice.id } }));
-
-  return (
-    <QueryState query={refunds} isEmpty={({ data }) => !data.length}>
-      {({ data }) => (
-        <ul className="divide-y rounded-lg border text-sm">
-          {data.map((item) => (
-            <li key={item.id} className="flex items-center gap-2 p-2">
-              <Badge variant={item.status === 'succeeded' ? 'success' : 'destructive'}>
-                {t(`refund-status.${item.status}`, item.status)}
-              </Badge>
-              <span className="font-medium">{money(item.amount, invoice.currency)}</span>
-              {item.pointsAmount !== null && (
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {t('refund-points', '+ {{amount}} in points', {
-                    amount: money(item.pointsAmount, invoice.currency),
-                  })}
-                </span>
-              )}
-              <span className="truncate text-muted-foreground">{item.error ?? item.reason}</span>
-              <span className="ml-auto text-xs text-muted-foreground">
-                {item.method === 'manual' ? t('manual', 'manual') : t('via-gateway', 'gateway')} ·{' '}
-                <RelativeDateDisplay value={item.createdAt} render={<span />}>
-                  <RelativeDateDisplay.Value value={item.createdAt} />
-                </RelativeDateDisplay>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </QueryState>
-  );
 };
 
 const useRefund = (invoice: Invoice, onDone: () => void) => {
@@ -92,10 +54,30 @@ const useRefund = (invoice: Invoice, onDone: () => void) => {
           return;
         }
 
+        const amount = money(refund.amount, invoice.currency);
+
+        if (refund.status === 'pending' && !refund.gatewayRefundId) {
+          toast({
+            variant: 'destructive',
+            title: t('refund-unanswered', 'The gateway gave no clear answer'),
+            description: t(
+              'refund-unanswered-description',
+              'Look for the refund in its dashboard, then settle it here.',
+            ),
+          });
+          // What is left to refund changed: the form would offer the held amount again.
+          onDone();
+
+          return;
+        }
+
         toast({
-          title: t('refunded', 'Refunded {{amount}}', {
-            amount: money(refund.amount, invoice.currency),
-          }),
+          title:
+            refund.status === 'pending'
+              ? t('refund-pending', 'The gateway is still processing the refund of {{amount}}', {
+                  amount,
+                })
+              : t('refunded', 'Refunded {{amount}}', { amount }),
         });
         onDone();
       },
@@ -243,7 +225,7 @@ export const InvoiceDetails = ({ invoice, onClose }: { invoice: Invoice; onClose
             {JSON.stringify(invoice.metadata, null, 2)}
           </pre>
         )}
-        <Refunds invoice={invoice} />
+        <InvoiceRefunds invoice={invoice} onSettled={onClose} />
         {can('ebarimt.view') && <EbarimtReceipts invoice={invoice} />}
         {can('payments.refund') && invoice.refundable.amount > 0 && (
           <RefundForm invoice={invoice} onDone={onClose} />

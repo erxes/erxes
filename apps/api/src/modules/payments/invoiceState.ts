@@ -20,7 +20,7 @@ import { publishCoreEvents } from '~/modules/events/events.service';
 import { INTEGRATIONS } from '~/modules/integrations/registry';
 import { withSecret } from '~/modules/secrets/vault';
 import { gatewayAt } from './gateways.service';
-import { pointsRefunded } from './pointsRefunded';
+import { moneyPending, pointsRefunded } from './pointsRefunded';
 
 const log = logger.child({ component: 'payments' });
 
@@ -48,7 +48,7 @@ export const gatewayAmount = (invoice: Pick<InvoiceRow, 'amount' | 'pointsAmount
 /**
  * Invoices as the API answers them: the payer's part of `payment` (the rest is
  * the gateway's own state), the gateway's kind and the money that can still be
- * refunded (what points paid goes back as points).
+ * refunded (what points paid goes back as points, and a pending refund holds its money).
  */
 export const selectInvoices = (client: Db) =>
   client
@@ -67,7 +67,7 @@ export const selectInvoices = (client: Db) =>
         amount: sql<number>`case when ${paymentInvoices.status} = 'paid'
           then coalesce(${paymentInvoices.paidAmount}, ${paymentInvoices.amount})
             - coalesce(${paymentInvoices.pointsAmount}, 0)
-            - (${paymentInvoices.refundedAmount} - ${pointsRefunded})
+            - (${paymentInvoices.refundedAmount} - ${pointsRefunded}) - ${moneyPending}
           else 0 end`.mapWith(Number),
         gateway: refundKind,
       },

@@ -27,6 +27,7 @@ export const PAYMENT_ACCESS = {
   'payments.invoices': needs('payments.manage'),
   'payments.refund': { member: 'payments.refund', plugin: 'payments:write' },
   'payments.refunds': { member: 'payments.manage', plugin: 'payments:read' },
+  'payments.settleRefund': needs('payments.refund'),
   'payments.settings': needs('payments.manage'),
   'payments.saveSettings': needs('payments.manage'),
   'payments.payTestInvoice': needs('payments.manage'),

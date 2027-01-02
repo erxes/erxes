@@ -94,6 +94,20 @@ const loyaltySentence = (entry: AuditEntry, label: string, language: string) => 
   return null;
 };
 
+const refundSentence = (
+  action: string,
+  label: string,
+  metadata: Record<string, unknown>,
+  language: string,
+) => {
+  const amount = refundAmount(metadata, language);
+
+  if (action === 'payment.refund_failed')
+    return `marked the refund of ${amount} of ${label} as failed`;
+
+  return `refunded ${amount} of ${label}${metadata.method === 'manual' ? ' (paid back outside erxes)' : ''}: ${textOf(metadata.reason)}`;
+};
+
 /**
  * One readable sentence for an entry ("changed Bold's role from Member to
  * Admin"); the actor's name is shown next to it. Plugin actions read from
@@ -126,7 +140,8 @@ export const auditSentence = (entry: AuditEntry, language: string): string => {
     case 'audit.stream_removed':
       return `stopped streaming the audit log to ${label}`;
     case 'payment.refunded':
-      return `refunded ${refundAmount(metadata, language)} of ${label}${metadata.method === 'manual' ? ' (paid back outside erxes)' : ''}: ${textOf(metadata.reason)}`;
+    case 'payment.refund_failed':
+      return refundSentence(entry.action, label, metadata, language);
     case 'payment.default_gateway_changed':
       return entry.targetLabel
         ? `made ${entry.targetLabel} the default payment gateway`

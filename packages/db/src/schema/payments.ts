@@ -169,7 +169,8 @@ export const paymentInvoices = pgTable(
  * Money given back for a paid invoice: through the gateway when it can
  * (`gateway`), or recorded after the organisation paid it back itself
  * (`manual`). Only succeeded refunds count towards `refunded_amount`, with the
- * points they record.
+ * points they record; what a pending one asks for can't be refunded again until
+ * the gateway says how it ended.
  */
 export const paymentRefunds = pgTable(
   'payment_refunds',
@@ -190,6 +191,8 @@ export const paymentRefunds = pgTable(
     status: text({ enum: REFUND_STATUSES }).notNull(),
     gatewayRefundId: text(),
     error: text(),
+    /** What the invoice still sells once it succeeded, for its receipt; null: unchanged. */
+    keptLines: jsonb().$type<InvoiceLine[]>(),
     /** `user` or `plugin`, and who. */
     requestedByType: text({ enum: ACTOR_TYPES }).notNull(),
     requestedBy: text(),

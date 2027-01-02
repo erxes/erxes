@@ -61,9 +61,18 @@ export interface RefundInput {
   note: string;
   callbackUrl?: string;
   state: Record<string, unknown>;
-  /** The same for a retry of the same refund (invoice and dedupe key), for the gateway's idempotency key. */
+  /** One per refund, the same when its request is sent again, for the gateway's idempotency key. */
   requestId?: string;
 }
+
+export interface RefundResult {
+  /** The gateway's id for the refund, when it gives one. */
+  refundId: string | null;
+  /** The gateway took the refund but hasn't finished it: core asks `refundStatus` until it has. */
+  pending?: boolean;
+}
+
+export type RefundStatus = 'pending' | 'succeeded' | 'failed';
 
 export class GatewayError extends Error {
   constructor(
